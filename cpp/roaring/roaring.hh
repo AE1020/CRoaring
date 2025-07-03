@@ -47,7 +47,9 @@ A C++ header for Roaring Bitmaps.
 #define ROARING_HAS_STD_EXPECTED 1
 #endif
 
-namespace roaring {
+namespace roaring {  // `using namespace` inside applies to this scope only
+
+using namespace api;  // roaring.h C APIs are put in roaring::api in C++
 
 #ifdef ROARING_HAS_STD_EXPECTED
 /**
@@ -72,7 +74,7 @@ using RoaringSetBitForwardIterator = RoaringSetBitBiDirectionalIterator;
 class BulkContext {
    public:
     friend class Roaring;
-    using roaring_bitmap_bulk_context_t = api::roaring_bulk_context_t;
+    using roaring_bitmap_bulk_context_t = roaring_bulk_context_t;
     BulkContext() : context_{nullptr, 0, 0, 0} {}
 
     BulkContext(const BulkContext &) = delete;
@@ -85,8 +87,6 @@ class BulkContext {
 };
 
 class Roaring {
-    typedef api::roaring_bitmap_t roaring_bitmap_t;  // class-local name alias
-
    public:
     /**
      * Create an empty bitmap in the existing memory for the class.
@@ -95,14 +95,14 @@ class Roaring {
     Roaring() : roaring{} {
         // The empty constructor roaring{} silences warnings from pedantic
         // static analyzers.
-        api::roaring_bitmap_init_cleared(&roaring);
+        roaring_bitmap_init_cleared(&roaring);
     }
 
     /**
      * Construct a bitmap from a list of 32-bit integer values.
      */
     Roaring(size_t n, const uint32_t *data) : Roaring() {
-        api::roaring_bitmap_add_many(&roaring, n, data);
+        roaring_bitmap_add_many(&roaring, n, data);
     }
 
     /**
@@ -127,11 +127,11 @@ class Roaring {
      * It may throw std::runtime_error if there is insufficient memory.
      */
     Roaring(const Roaring &r) : Roaring() {
-        if (!api::roaring_bitmap_overwrite(&roaring, &r.roaring)) {
+        if (!roaring_bitmap_overwrite(&roaring, &r.roaring)) {
             ROARING_TERMINATE("failed roaring_bitmap_overwrite in constructor");
         }
-        api::roaring_bitmap_set_copy_on_write(
-            &roaring, api::roaring_bitmap_get_copy_on_write(&r.roaring));
+        roaring_bitmap_set_copy_on_write(
+            &roaring, roaring_bitmap_get_copy_on_write(&r.roaring));
     }
 
     /**
@@ -146,7 +146,7 @@ class Roaring {
         // those bits were pointers into the structure memory itself.  If such
         // things were possible, a roaring_bitmap_move() API would be needed.
         //
-        api::roaring_bitmap_init_cleared(&r.roaring);
+        roaring_bitmap_init_cleared(&r.roaring);
     }
 
     /**
@@ -169,11 +169,11 @@ class Roaring {
      * It may throw std::runtime_error if there is insufficient memory.
      */
     Roaring &operator=(const Roaring &r) {
-        if (!api::roaring_bitmap_overwrite(&roaring, &r.roaring)) {
+        if (!roaring_bitmap_overwrite(&roaring, &r.roaring)) {
             ROARING_TERMINATE("failed memory alloc in assignment");
         }
-        api::roaring_bitmap_set_copy_on_write(
-            &roaring, api::roaring_bitmap_get_copy_on_write(&r.roaring));
+        roaring_bitmap_set_copy_on_write(
+            &roaring, roaring_bitmap_get_copy_on_write(&r.roaring));
         return *this;
     }
 
@@ -182,12 +182,12 @@ class Roaring {
      * discard the current content.
      */
     Roaring &operator=(Roaring &&r) noexcept {
-        api::roaring_bitmap_clear(&roaring);  // free this class's allocations
+        roaring_bitmap_clear(&roaring);  // free this class's allocations
 
         // !!! See notes in the Move Constructor regarding roaring_bitmap_move()
         //
         roaring = r.roaring;
-        api::roaring_bitmap_init_cleared(&r.roaring);
+        roaring_bitmap_init_cleared(&r.roaring);
 
         return *this;
     }
@@ -214,7 +214,7 @@ class Roaring {
     /**
      * Add value x
      */
-    void add(uint32_t x) noexcept { api::roaring_bitmap_add(&roaring, x); }
+    void add(uint32_t x) noexcept { roaring_bitmap_add(&roaring, x); }
 
     /**
      * Add value x
@@ -222,28 +222,28 @@ class Roaring {
      * existing.
      */
     bool addChecked(uint32_t x) noexcept {
-        return api::roaring_bitmap_add_checked(&roaring, x);
+        return roaring_bitmap_add_checked(&roaring, x);
     }
 
     /**
      * Add all values in range [min, max)
      */
     void addRange(const uint64_t min, const uint64_t max) noexcept {
-        return api::roaring_bitmap_add_range(&roaring, min, max);
+        return roaring_bitmap_add_range(&roaring, min, max);
     }
 
     /**
      * Add all values in range [min, max]
      */
     void addRangeClosed(const uint32_t min, const uint32_t max) noexcept {
-        return api::roaring_bitmap_add_range_closed(&roaring, min, max);
+        return roaring_bitmap_add_range_closed(&roaring, min, max);
     }
 
     /**
      * Add value n_args from pointer vals
      */
     void addMany(size_t n_args, const uint32_t *vals) noexcept {
-        api::roaring_bitmap_add_many(&roaring, n_args, vals);
+        roaring_bitmap_add_many(&roaring, n_args, vals);
     }
 
     /**
@@ -255,7 +255,7 @@ class Roaring {
      * first call to this function.
      */
     void addBulk(BulkContext &context, uint32_t x) noexcept {
-        api::roaring_bitmap_add_bulk(&roaring, &context.context_, x);
+        roaring_bitmap_add_bulk(&roaring, &context.context_, x);
     }
 
     /**
@@ -267,16 +267,13 @@ class Roaring {
      * first call to this function.
      */
     bool containsBulk(BulkContext &context, uint32_t x) const noexcept {
-        return api::roaring_bitmap_contains_bulk(&roaring, &context.context_,
-                                                 x);
+        return roaring_bitmap_contains_bulk(&roaring, &context.context_, x);
     }
 
     /**
      * Remove value x
      */
-    void remove(uint32_t x) noexcept {
-        api::roaring_bitmap_remove(&roaring, x);
-    }
+    void remove(uint32_t x) noexcept { roaring_bitmap_remove(&roaring, x); }
 
     /**
      * Remove value x
@@ -284,21 +281,21 @@ class Roaring {
      * existing.
      */
     bool removeChecked(uint32_t x) noexcept {
-        return api::roaring_bitmap_remove_checked(&roaring, x);
+        return roaring_bitmap_remove_checked(&roaring, x);
     }
 
     /**
      * Remove all values in range [min, max)
      */
     void removeRange(uint64_t min, uint64_t max) noexcept {
-        return api::roaring_bitmap_remove_range(&roaring, min, max);
+        return roaring_bitmap_remove_range(&roaring, min, max);
     }
 
     /**
      * Remove all values in range [min, max]
      */
     void removeRangeClosed(uint32_t min, uint32_t max) noexcept {
-        return api::roaring_bitmap_remove_range_closed(&roaring, min, max);
+        return roaring_bitmap_remove_range_closed(&roaring, min, max);
     }
 
     /**
@@ -326,34 +323,34 @@ class Roaring {
     /**
      * Clears the bitmap.
      */
-    void clear() { api::roaring_bitmap_clear(&roaring); }
+    void clear() { roaring_bitmap_clear(&roaring); }
 
     /**
      * Returns the greatest value in the set, or 0 if the set is empty.
      */
     uint32_t maximum() const noexcept {
-        return api::roaring_bitmap_maximum(&roaring);
+        return roaring_bitmap_maximum(&roaring);
     }
 
     /**
      * Returns the smallest value in the set, or UINT32_MAX if the set is empty.
      */
     uint32_t minimum() const noexcept {
-        return api::roaring_bitmap_minimum(&roaring);
+        return roaring_bitmap_minimum(&roaring);
     }
 
     /**
      * Check if value x is present
      */
     bool contains(uint32_t x) const noexcept {
-        return api::roaring_bitmap_contains(&roaring, x);
+        return roaring_bitmap_contains(&roaring, x);
     }
 
     /**
      * Check if all values from x (included) to y (excluded) are present
      */
     bool containsRange(const uint64_t x, const uint64_t y) const noexcept {
-        return api::roaring_bitmap_contains_range(&roaring, x, y);
+        return roaring_bitmap_contains_range(&roaring, x, y);
     }
 
     /**
@@ -361,7 +358,7 @@ class Roaring {
      */
     bool containsRangeClosed(const uint32_t x,
                              const uint32_t y) const noexcept {
-        return api::roaring_bitmap_contains_range_closed(&roaring, x, y);
+        return roaring_bitmap_contains_range_closed(&roaring, x, y);
     }
 
     /**
@@ -373,7 +370,7 @@ class Roaring {
      * bitmaps, two-by-two, it is best to start with the smallest bitmap.
      */
     Roaring &operator&=(const Roaring &r) noexcept {
-        api::roaring_bitmap_and_inplace(&roaring, &r.roaring);
+        roaring_bitmap_and_inplace(&roaring, &r.roaring);
         return *this;
     }
 
@@ -383,7 +380,7 @@ class Roaring {
      * is not modified, unless it is the current one (`r -= r` empties it).
      */
     Roaring &operator-=(const Roaring &r) noexcept {
-        api::roaring_bitmap_andnot_inplace(&roaring, &r.roaring);
+        roaring_bitmap_andnot_inplace(&roaring, &r.roaring);
         return *this;
     }
 
@@ -395,7 +392,7 @@ class Roaring {
      * See also the fastunion function to aggregate many bitmaps more quickly.
      */
     Roaring &operator|=(const Roaring &r) noexcept {
-        api::roaring_bitmap_or_inplace(&roaring, &r.roaring);
+        roaring_bitmap_or_inplace(&roaring, &r.roaring);
         return *this;
     }
 
@@ -405,7 +402,7 @@ class Roaring {
      * is not modified, unless it is the current one (`r ^= r` empties it).
      */
     Roaring &operator^=(const Roaring &r) noexcept {
-        api::roaring_bitmap_xor_inplace(&roaring, &r.roaring);
+        roaring_bitmap_xor_inplace(&roaring, &r.roaring);
         return *this;
     }
 
@@ -418,15 +415,13 @@ class Roaring {
      * Get the cardinality of the bitmap (number of elements).
      */
     uint64_t cardinality() const noexcept {
-        return api::roaring_bitmap_get_cardinality(&roaring);
+        return roaring_bitmap_get_cardinality(&roaring);
     }
 
     /**
      * Returns true if the bitmap is empty (cardinality is zero).
      */
-    bool isEmpty() const noexcept {
-        return api::roaring_bitmap_is_empty(&roaring);
-    }
+    bool isEmpty() const noexcept { return roaring_bitmap_is_empty(&roaring); }
 
     /**
      * Returns true if the bitmap is full (cardinality is uint32_t max + 1).
@@ -434,7 +429,7 @@ class Roaring {
      * to avoid a clash with the Windows.h header under Windows.
      */
     bool isFull() const noexcept {
-        return api::roaring_bitmap_get_cardinality(&roaring) ==
+        return roaring_bitmap_get_cardinality(&roaring) ==
                ((uint64_t)(std::numeric_limits<uint32_t>::max)()) + 1;
     }
 
@@ -442,14 +437,14 @@ class Roaring {
      * Returns true if the bitmap is subset of the other.
      */
     bool isSubset(const Roaring &r) const noexcept {
-        return api::roaring_bitmap_is_subset(&roaring, &r.roaring);
+        return roaring_bitmap_is_subset(&roaring, &r.roaring);
     }
 
     /**
      * Returns true if the bitmap is strict subset of the other.
      */
     bool isStrictSubset(const Roaring &r) const noexcept {
-        return api::roaring_bitmap_is_strict_subset(&roaring, &r.roaring);
+        return roaring_bitmap_is_strict_subset(&roaring, &r.roaring);
     }
 
     /**
@@ -458,7 +453,7 @@ class Roaring {
      * (e.g., ans = new uint32[mybitmap.cardinality()];)
      */
     void toUint32Array(uint32_t *ans) const noexcept {
-        api::roaring_bitmap_to_uint32_array(&roaring, ans);
+        roaring_bitmap_to_uint32_array(&roaring, ans);
     }
     /**
      * Write to "ans" a sorted slice of the bitmap's values: skip the first
@@ -468,14 +463,14 @@ class Roaring {
      */
     void rangeUint32Array(uint32_t *ans, size_t offset,
                           size_t limit) const noexcept {
-        api::roaring_bitmap_range_uint32_array(&roaring, offset, limit, ans);
+        roaring_bitmap_range_uint32_array(&roaring, offset, limit, ans);
     }
 
     /**
      * Return true if the two bitmaps contain the same elements.
      */
     bool operator==(const Roaring &r) const noexcept {
-        return api::roaring_bitmap_equals(&roaring, &r.roaring);
+        return roaring_bitmap_equals(&roaring, &r.roaring);
     }
 
     /**
@@ -483,7 +478,7 @@ class Roaring {
      * [range_start, range_end). Areas outside the interval are unchanged.
      */
     void flip(uint64_t range_start, uint64_t range_end) noexcept {
-        api::roaring_bitmap_flip_inplace(&roaring, range_start, range_end);
+        roaring_bitmap_flip_inplace(&roaring, range_start, range_end);
     }
 
     /**
@@ -491,8 +486,7 @@ class Roaring {
      * [range_start, range_end]. Areas outside the interval are unchanged.
      */
     void flipClosed(uint32_t range_start, uint32_t range_end) noexcept {
-        api::roaring_bitmap_flip_inplace_closed(&roaring, range_start,
-                                                range_end);
+        roaring_bitmap_flip_inplace_closed(&roaring, range_start, range_end);
     }
 
     /**
@@ -500,7 +494,7 @@ class Roaring {
      * Return whether a change was applied.
      */
     bool removeRunCompression() noexcept {
-        return api::roaring_bitmap_remove_run_compression(&roaring);
+        return roaring_bitmap_remove_run_compression(&roaring);
     }
 
     /**
@@ -527,7 +521,7 @@ class Roaring {
      * savings might be possible by calling shrinkToFit().
      */
     bool runOptimize() noexcept {
-        return api::roaring_bitmap_run_optimize(&roaring);
+        return roaring_bitmap_run_optimize(&roaring);
     }
 
     /**
@@ -536,7 +530,7 @@ class Roaring {
      * bitmaps are skipped.
      */
     size_t shrinkToFit() noexcept {
-        return api::roaring_bitmap_shrink_to_fit(&roaring);
+        return roaring_bitmap_shrink_to_fit(&roaring);
     }
 
     /**
@@ -548,8 +542,8 @@ class Roaring {
      * (true means that the iteration should continue while false means that it
      * should stop), and takes (uint32_t,void*) as inputs.
      */
-    void iterate(api::roaring_iterator iterator, void *ptr) const {
-        api::roaring_iterate(&roaring, iterator, ptr);
+    void iterate(roaring_iterator iterator, void *ptr) const {
+        roaring_iterate(&roaring, iterator, ptr);
     }
 
     /**
@@ -561,21 +555,21 @@ class Roaring {
      * Otherwise, it returns false.
      */
     bool select(uint32_t rnk, uint32_t *element) const noexcept {
-        return api::roaring_bitmap_select(&roaring, rnk, element);
+        return roaring_bitmap_select(&roaring, rnk, element);
     }
 
     /**
      * Computes the size of the intersection between two bitmaps.
      */
     uint64_t and_cardinality(const Roaring &r) const noexcept {
-        return api::roaring_bitmap_and_cardinality(&roaring, &r.roaring);
+        return roaring_bitmap_and_cardinality(&roaring, &r.roaring);
     }
 
     /**
      * Check whether the two bitmaps intersect.
      */
     bool intersect(const Roaring &r) const noexcept {
-        return api::roaring_bitmap_intersect(&roaring, &r.roaring);
+        return roaring_bitmap_intersect(&roaring, &r.roaring);
     }
 
     /**
@@ -586,21 +580,21 @@ class Roaring {
      * The Jaccard index is undefined if both bitmaps are empty.
      */
     double jaccard_index(const Roaring &r) const noexcept {
-        return api::roaring_bitmap_jaccard_index(&roaring, &r.roaring);
+        return roaring_bitmap_jaccard_index(&roaring, &r.roaring);
     }
 
     /**
      * Computes the size of the union between two bitmaps.
      */
     uint64_t or_cardinality(const Roaring &r) const noexcept {
-        return api::roaring_bitmap_or_cardinality(&roaring, &r.roaring);
+        return roaring_bitmap_or_cardinality(&roaring, &r.roaring);
     }
 
     /**
      * Computes the size of the difference (andnot) between two bitmaps.
      */
     uint64_t andnot_cardinality(const Roaring &r) const noexcept {
-        return api::roaring_bitmap_andnot_cardinality(&roaring, &r.roaring);
+        return roaring_bitmap_andnot_cardinality(&roaring, &r.roaring);
     }
 
     /**
@@ -608,7 +602,7 @@ class Roaring {
      * bitmaps.
      */
     uint64_t xor_cardinality(const Roaring &r) const noexcept {
-        return api::roaring_bitmap_xor_cardinality(&roaring, &r.roaring);
+        return roaring_bitmap_xor_cardinality(&roaring, &r.roaring);
     }
 
     /**
@@ -620,7 +614,7 @@ class Roaring {
      * smallest value when using index 0.
      */
     uint64_t rank(uint32_t x) const noexcept {
-        return api::roaring_bitmap_rank(&roaring, x);
+        return roaring_bitmap_rank(&roaring, x);
     }
 
     /**
@@ -630,7 +624,7 @@ class Roaring {
      */
     void rank_many(const uint32_t *begin, const uint32_t *end,
                    uint64_t *ans) const noexcept {
-        return api::roaring_bitmap_rank_many(&roaring, begin, end, ans);
+        return roaring_bitmap_rank_many(&roaring, begin, end, ans);
     }
 
     /**
@@ -641,7 +635,7 @@ class Roaring {
      * non-negative number.
      */
     int64_t getIndex(uint32_t x) const noexcept {
-        return api::roaring_bitmap_get_index(&roaring, x);
+        return roaring_bitmap_get_index(&roaring, x);
     }
 
     /**
@@ -685,9 +679,9 @@ class Roaring {
      */
     size_t write(char *buf, bool portable = true) const noexcept {
         if (portable) {
-            return api::roaring_bitmap_portable_serialize(&roaring, buf);
+            return roaring_bitmap_portable_serialize(&roaring, buf);
         } else {
-            return api::roaring_bitmap_serialize(&roaring, buf);
+            return roaring_bitmap_serialize(&roaring, buf);
         }
     }
 
@@ -708,9 +702,9 @@ class Roaring {
      * should ensure that the data you load come from a serialized bitmap.
      */
     static Roaring read(const char *buf, bool portable = true) {
-        roaring_bitmap_t *r =
-            portable ? api::roaring_bitmap_portable_deserialize(buf)
-                     : api::roaring_bitmap_deserialize(buf);
+        roaring_bitmap_t *r = portable
+                                  ? roaring_bitmap_portable_deserialize(buf)
+                                  : roaring_bitmap_deserialize(buf);
         if (r == NULL) {
             ROARING_TERMINATE("failed alloc while reading");
         }
@@ -742,7 +736,7 @@ class Roaring {
      */
     static Roaring readSafe(const char *buf, size_t maxbytes) {
         roaring_bitmap_t *r =
-            api::roaring_bitmap_portable_deserialize_safe(buf, maxbytes);
+            roaring_bitmap_portable_deserialize_safe(buf, maxbytes);
         if (r == NULL) {
             ROARING_TERMINATE("failed alloc while reading");
         }
@@ -755,7 +749,7 @@ class Roaring {
      * This is meant to be compatible with the Java and Go versions.
      */
     static size_t serializedSizeInBytesSafe(const char *buf, size_t maxbytes) {
-        return api::roaring_bitmap_portable_deserialize_size(buf, maxbytes);
+        return roaring_bitmap_portable_deserialize_size(buf, maxbytes);
     }
 
     /**
@@ -768,9 +762,9 @@ class Roaring {
      */
     size_t getSizeInBytes(bool portable = true) const noexcept {
         if (portable) {
-            return api::roaring_bitmap_portable_size_in_bytes(&roaring);
+            return roaring_bitmap_portable_size_in_bytes(&roaring);
         } else {
-            return api::roaring_bitmap_size_in_bytes(&roaring);
+            return roaring_bitmap_size_in_bytes(&roaring);
         }
     }
 
@@ -779,8 +773,7 @@ class Roaring {
      * This function may throw std::runtime_error.
      */
     static Roaring frozenView(const char *buf, size_t length) {
-        const roaring_bitmap_t *s =
-            api::roaring_bitmap_frozen_view(buf, length);
+        const roaring_bitmap_t *s = roaring_bitmap_frozen_view(buf, length);
         if (s == NULL) {
             ROARING_TERMINATE("failed to read frozen bitmap");
         }
@@ -795,7 +788,7 @@ class Roaring {
      */
     static Roaring portableDeserializeFrozen(const char *buf) {
         const roaring_bitmap_t *s =
-            api::roaring_bitmap_portable_deserialize_frozen(buf);
+            roaring_bitmap_portable_deserialize_frozen(buf);
         if (s == NULL) {
             ROARING_TERMINATE("failed to read portable frozen bitmap");
         }
@@ -829,7 +822,7 @@ class Roaring {
      * This function may throw std::runtime_error.
      */
     Roaring operator&(const Roaring &o) const {
-        roaring_bitmap_t *r = api::roaring_bitmap_and(&roaring, &o.roaring);
+        roaring_bitmap_t *r = roaring_bitmap_and(&roaring, &o.roaring);
         if (r == NULL) {
             ROARING_TERMINATE("failed materialization in and");
         }
@@ -842,7 +835,7 @@ class Roaring {
      * This function may throw std::runtime_error.
      */
     Roaring operator-(const Roaring &o) const {
-        roaring_bitmap_t *r = api::roaring_bitmap_andnot(&roaring, &o.roaring);
+        roaring_bitmap_t *r = roaring_bitmap_andnot(&roaring, &o.roaring);
         if (r == NULL) {
             ROARING_TERMINATE("failed materialization in andnot");
         }
@@ -855,7 +848,7 @@ class Roaring {
      * This function may throw std::runtime_error.
      */
     Roaring operator|(const Roaring &o) const {
-        roaring_bitmap_t *r = api::roaring_bitmap_or(&roaring, &o.roaring);
+        roaring_bitmap_t *r = roaring_bitmap_or(&roaring, &o.roaring);
         if (r == NULL) {
             ROARING_TERMINATE("failed materialization in or");
         }
@@ -868,7 +861,7 @@ class Roaring {
      * This function may throw std::runtime_error.
      */
     Roaring operator^(const Roaring &o) const {
-        roaring_bitmap_t *r = api::roaring_bitmap_xor(&roaring, &o.roaring);
+        roaring_bitmap_t *r = roaring_bitmap_xor(&roaring, &o.roaring);
         if (r == NULL) {
             ROARING_TERMINATE("failed materialization in xor");
         }
@@ -879,13 +872,13 @@ class Roaring {
      * Whether or not we apply copy and write.
      */
     void setCopyOnWrite(bool val) noexcept {
-        api::roaring_bitmap_set_copy_on_write(&roaring, val);
+        roaring_bitmap_set_copy_on_write(&roaring, val);
     }
 
     /**
      * Print the content of the bitmap
      */
-    void printf() const noexcept { api::roaring_bitmap_printf(&roaring); }
+    void printf() const noexcept { roaring_bitmap_printf(&roaring); }
 
     /**
      * Print the content of the bitmap into a string
@@ -917,7 +910,7 @@ class Roaring {
      * Whether or not copy and write is active.
      */
     bool getCopyOnWrite() const noexcept {
-        return api::roaring_bitmap_get_copy_on_write(&roaring);
+        return roaring_bitmap_get_copy_on_write(&roaring);
     }
 
     /**
@@ -933,7 +926,7 @@ class Roaring {
         }
         for (size_t k = 0; k < n; ++k) x[k] = &inputs[k]->roaring;
 
-        roaring_bitmap_t *c_ans = api::roaring_bitmap_or_many(n, x);
+        roaring_bitmap_t *c_ans = roaring_bitmap_or_many(n, x);
         if (c_ans == NULL) {
             roaring_free(x);
             ROARING_TERMINATE("failed memory alloc in fastunion");
@@ -949,7 +942,7 @@ class Roaring {
      */
     ~Roaring() {
         if (!(roaring.high_low_container.flags & ROARING_FLAG_FROZEN)) {
-            api::roaring_bitmap_clear(&roaring);
+            roaring_bitmap_clear(&roaring);
         } else {
             // The roaring member variable copies the `roaring_bitmap_t` and
             // nested `roaring_array_t` structures by value and is freed in the
@@ -1011,7 +1004,7 @@ class RoaringSetBitBiDirectionalIterator final {
             i.has_value = false;
             i.current_value = UINT32_MAX;
         } else {
-            api::roaring_iterator_init(&parent.roaring, &i);
+            roaring_iterator_init(&parent.roaring, &i);
         }
     }
 
@@ -1045,13 +1038,13 @@ class RoaringSetBitBiDirectionalIterator final {
     }
 
     type_of_iterator &operator++() {  // ++i, must returned inc. value
-        api::roaring_uint32_iterator_advance(&i);
+        roaring_uint32_iterator_advance(&i);
         return *this;
     }
 
     type_of_iterator operator++(int) {  // i++, must return orig. value
         RoaringSetBitBiDirectionalIterator orig(*this);
-        api::roaring_uint32_iterator_advance(&i);
+        roaring_uint32_iterator_advance(&i);
         return orig;
     }
 
@@ -1060,20 +1053,20 @@ class RoaringSetBitBiDirectionalIterator final {
      * Return true if there is such a value.
      */
     bool move_equalorlarger(value_type val) {
-        return api::roaring_uint32_iterator_move_equalorlarger(&i, val);
+        return roaring_uint32_iterator_move_equalorlarger(&i, val);
     }
 
     /** DEPRECATED, use `move_equalorlarger`.*/
     CROARING_DEPRECATED void equalorlarger(uint32_t val) {
-        api::roaring_uint32_iterator_move_equalorlarger(&i, val);
+        roaring_uint32_iterator_move_equalorlarger(&i, val);
     }
 
     /**
      * Reads up to ${count} ranges into ${buf}. Returns the number of ranges
      * read. See roaring_uint32_iterator_read_ranges for full semantics.
      */
-    size_t read_ranges(api::roaring_uint32_range_closed_t *buf, size_t count) {
-        return api::roaring_uint32_iterator_read_ranges(&i, buf, count);
+    size_t read_ranges(roaring_uint32_range_closed_t *buf, size_t count) {
+        return roaring_uint32_iterator_read_ranges(&i, buf, count);
     }
 
     /**
@@ -1081,19 +1074,18 @@ class RoaringSetBitBiDirectionalIterator final {
      * of ranges read. See roaring_uint32_iterator_read_prev_ranges for full
      * semantics.
      */
-    size_t read_prev_ranges(api::roaring_uint32_range_closed_t *buf,
-                            size_t count) {
-        return api::roaring_uint32_iterator_read_prev_ranges(&i, buf, count);
+    size_t read_prev_ranges(roaring_uint32_range_closed_t *buf, size_t count) {
+        return roaring_uint32_iterator_read_prev_ranges(&i, buf, count);
     }
 
     type_of_iterator &operator--() {  // prefix --
-        api::roaring_uint32_iterator_previous(&i);
+        roaring_uint32_iterator_previous(&i);
         return *this;
     }
 
     type_of_iterator operator--(int) {  // postfix --
         RoaringSetBitBiDirectionalIterator orig(*this);
-        api::roaring_uint32_iterator_previous(&i);
+        roaring_uint32_iterator_previous(&i);
         return orig;
     }
 
@@ -1105,9 +1097,8 @@ class RoaringSetBitBiDirectionalIterator final {
         return i.current_value != *o || i.has_value != o.i.has_value;
     }
 
-    api::roaring_uint32_iterator_t
-        i{};  // The empty constructor silences warnings from pedantic static
-              // analyzers.
+    roaring_uint32_iterator_t i{};  // The empty constructor silences warnings
+                                    // from pedantic static analyzers.
 };
 
 inline RoaringSetBitBiDirectionalIterator Roaring::begin() const {

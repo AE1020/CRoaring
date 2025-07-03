@@ -28,9 +28,9 @@
 
 #include "roaring.hh"
 
-namespace roaring {
+namespace roaring {  // `using namespace` inside applies to this scope only
 
-using roaring::Roaring;
+using namespace api;  // roaring.h C APIs are put in roaring::api in C++
 
 class Roaring64MapSetBitBiDirectionalIterator;
 
@@ -40,8 +40,6 @@ typedef Roaring64MapSetBitBiDirectionalIterator
     Roaring64MapSetBitForwardIterator;
 
 class Roaring64Map {
-    typedef api::roaring_bitmap_t roaring_bitmap_t;
-
    public:
     /**
      * Create an empty bitmap
@@ -1275,7 +1273,7 @@ class Roaring64Map {
      * means that it should stop), and takes (uint64_t element, void* ptr) as
      * inputs.
      */
-    void iterate(api::roaring_iterator64 iterator, void *ptr) const {
+    void iterate(roaring_iterator64 iterator, void *ptr) const {
         for (const auto &map_entry : roarings) {
             bool should_continue =
                 roaring_iterate64(&map_entry.second.roaring, iterator,
@@ -2187,9 +2185,8 @@ class Roaring64MapSetBitBiDirectionalIterator {
     std::map<uint32_t, Roaring>::const_iterator
         map_iter{};  // The empty constructor silences warnings from pedantic
                      // static analyzers.
-    api::roaring_uint32_iterator_t
-        i{};  // The empty constructor silences warnings from pedantic static
-              // analyzers.
+    roaring_uint32_iterator_t i{};  // The empty constructor silences warnings
+                                    // from pedantic static analyzers.
 };
 
 inline Roaring64MapSetBitBiDirectionalIterator Roaring64Map::begin() const {

@@ -919,8 +919,8 @@ class Roaring {
      * This function may throw std::runtime_error.
      */
     static Roaring fastunion(size_t n, const Roaring **inputs) {
-        const roaring_bitmap_t **x = (const roaring_bitmap_t **)roaring_malloc(
-            n * sizeof(roaring_bitmap_t *));
+        const roaring_bitmap_t **x =
+            roaring_typed_malloc_n(const roaring_bitmap_t *, n);
         if (x == NULL) {
             ROARING_TERMINATE("failed memory alloc in fastunion");
         }

@@ -85,8 +85,7 @@ static inline container_t *containerptr_roaring_bitmap_add(roaring_bitmap_t *r,
 }
 
 roaring_bitmap_t *roaring_bitmap_create_with_capacity(uint32_t cap) {
-    roaring_bitmap_t *ans =
-        (roaring_bitmap_t *)roaring_malloc(sizeof(roaring_bitmap_t));
+    roaring_bitmap_t *ans = roaring_typed_malloc(roaring_bitmap_t);
     if (!ans) {
         return NULL;
     }
@@ -525,8 +524,7 @@ bool roaring_bitmap_internal_validate(const roaring_bitmap_t *r,
 }
 
 roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r) {
-    roaring_bitmap_t *ans =
-        (roaring_bitmap_t *)roaring_malloc(sizeof(roaring_bitmap_t));
+    roaring_bitmap_t *ans = roaring_typed_malloc(roaring_bitmap_t);
     if (!ans) {
         return NULL;
     }
@@ -1808,8 +1806,7 @@ size_t roaring_bitmap_portable_size_in_bytes(const roaring_bitmap_t *r) {
 
 roaring_bitmap_t *roaring_bitmap_portable_deserialize_safe(const char *buf,
                                                            size_t maxbytes) {
-    roaring_bitmap_t *ans =
-        (roaring_bitmap_t *)roaring_malloc(sizeof(roaring_bitmap_t));
+    roaring_bitmap_t *ans = roaring_typed_malloc(roaring_bitmap_t);
     if (ans == NULL) {
         return NULL;
     }
@@ -2051,8 +2048,7 @@ void roaring_iterator_init_last(const roaring_bitmap_t *r,
 
 roaring_uint32_iterator_t *roaring_iterator_create(const roaring_bitmap_t *r) {
     roaring_uint32_iterator_t *newit =
-        (roaring_uint32_iterator_t *)roaring_malloc(
-            sizeof(roaring_uint32_iterator_t));
+        roaring_typed_malloc(roaring_uint32_iterator_t);
     if (newit == NULL) return NULL;
     roaring_iterator_init(r, newit);
     return newit;
@@ -2061,8 +2057,7 @@ roaring_uint32_iterator_t *roaring_iterator_create(const roaring_bitmap_t *r) {
 roaring_uint32_iterator_t *roaring_uint32_iterator_copy(
     const roaring_uint32_iterator_t *it) {
     roaring_uint32_iterator_t *newit =
-        (roaring_uint32_iterator_t *)roaring_malloc(
-            sizeof(roaring_uint32_iterator_t));
+        roaring_typed_malloc(roaring_uint32_iterator_t);
     memcpy(newit, it, sizeof(roaring_uint32_iterator_t));
     return newit;
 }
@@ -3490,7 +3485,7 @@ const roaring_bitmap_t *roaring_bitmap_frozen_view(const char *buf,
     alloc_size += num_run_containers * sizeof(run_container_t);
     alloc_size += num_array_containers * sizeof(array_container_t);
 
-    char *arena = (char *)roaring_malloc(alloc_size);
+    char *arena = roaring_typed_malloc_n(char, alloc_size);
     if (arena == NULL) {
         return NULL;
     }
@@ -3637,7 +3632,7 @@ roaring_bitmap_t *roaring_bitmap_portable_deserialize_frozen(const char *buf) {
     alloc_size += num_containers * sizeof(uint8_t);   // typecodes
 
     // allocate bitmap and construct containers
-    char *arena = (char *)roaring_malloc(alloc_size);
+    char *arena = roaring_typed_malloc_n(char, alloc_size);
     if (arena == NULL) {
         return NULL;
     }

@@ -25,7 +25,7 @@ namespace internal {  // No extern "C" (contains template)
  * See croaring_container_t for notes on being void vs. an "empty base class".
  * This macro abstracts that.
  */
-#ifdef __cplusplus
+#if ROARING_CPP_ENHANCED  // means no `extern "C"` in BEGIN_ROARING_EXPORTS
 #define DECLARE_CROARING_CONTAINER(name) \
     struct croaring_##name##_s : public croaring_container_t {
 #else  // Note: container_t* is just void* in C builds
@@ -62,7 +62,7 @@ namespace internal {  // No extern "C" (contains template)
  * needs a reinterpret_cast<>, which sacrifices safety...so a template is used
  * leveraging <type_traits> to make sure it's legal in the C++ build.
  */
-#ifdef __cplusplus
+#if ROARING_CPP_ENHANCED
 #define CAST(type, value) static_cast<type>(value)
 #define movable_CAST(type, value) movable_CAST_HELPER<type>(value)
 

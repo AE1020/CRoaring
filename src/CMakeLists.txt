@@ -38,11 +38,8 @@ set(ROARING_SRC
     roaring_priority_queue.c
     roaring_array.c)
 
-if(ROARING_BUILD_C_AS_CPP)  # more checks and tools, e.g. <type_traits> analysis 
-  SET_SOURCE_FILES_PROPERTIES(${ROARING_SRC} PROPERTIES LANGUAGE CXX)
-endif()
-
 add_library(roaring ${ROARING_LIB_TYPE} ${ROARING_SRC})
+
 if(ROARING_DISABLE_AVX512)
   target_compile_definitions(roaring PUBLIC CROARING_COMPILER_SUPPORTS_AVX512=0)
 endif(ROARING_DISABLE_AVX512)
@@ -67,7 +64,7 @@ target_include_directories(roaring PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 #
 #install(TARGETS roaring DESTINATION lib)
 #
-install(TARGETS roaring 
+install(TARGETS roaring
    EXPORT roaring-config
    ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}

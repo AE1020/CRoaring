@@ -29,12 +29,12 @@ namespace internal {
  *
  * https://en.cppreference.com/w/cpp/language/ebo
  */
-#ifdef __cplusplus
-struct croaring_container_t {};
-typedef croaring_container_t container_t;  // namespaced in C++
+#if ROARING_CPP_ENHANCED  // means no `extern "C"` in BEGIN_ROARING_EXPORTS
+struct croaring_container_t {};  // w/extern "C" would warn C/C++ size mismatch
 #else
 typedef void croaring_container_t;  // so container_t* is just void* in C
 #endif
+typedef croaring_container_t container_t;  // namespaced in C++
 
 #define ROARING_FLAG_COW UINT8_C(0x1)
 #define ROARING_FLAG_FROZEN UINT8_C(0x2)

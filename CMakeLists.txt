@@ -3,12 +3,6 @@ project(RoaringBitmap
   DESCRIPTION "Roaring bitmaps in C (and C++)"
   LANGUAGES CXX C
 )
-if (NOT DEFINED CMAKE_C_STANDARD)
-  set (CMAKE_C_STANDARD 11)
-endif()
-if (NOT DEFINED CMAKE_CXX_STANDARD)
-  set (CMAKE_CXX_STANDARD 11)
-endif()
 
 include(GNUInstallDirs)
 
@@ -47,8 +41,8 @@ if(BUILD_SHARED_LIBS)
 endif()
 option(ROARING_LINK_STATIC "Link executables (tests, benchmarks) statically" OFF)
 option(ROARING_BUILD_LTO "Build library with Link Time Optimization" OFF)
-option(ROARING_BUILD_C_AS_CPP "Build library C files using C++ compilation" OFF)
-option(ROARING_BUILD_C_TESTS_AS_CPP "Build test C files using C++ compilation" OFF)
+option(ROARING_BUILD_C_AS_CPP "Build library C files (and .c test files) using C++ compilation" OFF)
+option(ROARING_CPP_ENHANCED "Enable C++ enhanced checking" OFF)
 option(ROARING_SANITIZE "Sanitize addresses" OFF)
 option(ROARING_SANITIZE_THREADS "Sanitize threads" OFF)
 option(ROARING_SANITIZE_UNDEFINED "Sanitize undefined behaviors" OFF)
@@ -117,7 +111,49 @@ configure_file ("${CMAKE_CURRENT_SOURCE_DIR}/tests/config.h.in"
                 "${CMAKE_CURRENT_SOURCE_DIR}/tests/config.h")
 #################################
 
-add_subdirectory(src)
+
+# If requested, compile all C sources in this project as C++ to enable C++-only
+# checks and linking semantics (e.g. differences in inlining.)  `extern "C"`
+# linkage is still used by default, but ROARING_CPP_ENHANCED overrides.
+#
+if(ROARING_BUILD_C_AS_CPP)
+  message(STATUS "Compiling all C sources as C++ (ROARING_BUILD_C_AS_CPP=ON)")
+
+  if(CMAKE_VERSION VERSION_LESS 3.18)
+    message(FATAL_ERROR "ROARING_BUILD_C_AS_CPP requires CMake 3.18 or later")
+  endif()
+  if(NOT DEFINED CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 17)
+  endif()
+  set(CMAKE_CXX_EXTENSIONS ON)
+else()  # default project behavior when NOT building C as C++
+  if(NOT DEFINED CMAKE_C_STANDARD)
+    set(CMAKE_C_STANDARD 11)
+  endif()
+
+  if(NOT DEFINED CMAKE_CXX_STANDARD)
+    set(CMAKE_CXX_STANDARD 17)
+  endif()
+endif()
+
+# The C++-enhanced build is instrumented for the purposes of more compile-time
+# checks.
+#
+# `extern "C"` is not used in the instrumented build, which allows more
+# powerful classes on interfaces, and the name mangling catches C API type
+## inconsistencies.
+#
+if(ROARING_CPP_ENHANCED)
+  if(NOT ROARING_BUILD_C_AS_CPP)
+    message(FATAL_ERROR "ROARING_CPP_ENHANCED is ON but ROARING_BUILD_C_AS_CPP is OFF--illegal configuration.")
+  endif()
+  message(STATUS "ROARING_CPP_ENHANCED enabled: compilation units will define ROARING_CPP_ENHANCED=1")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DROARING_CPP_ENHANCED=1")
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DROARING_CPP_ENHANCED=1")
+endif()
+
+add_subdirectory(src)  # MUST COME AFTER things like CMAKE_CXX_FLAGS are set
+
 if(ENABLE_ROARING_TESTS AND NOT EMSCRIPTEN)
   if(ENABLE_ROARING_BENCHMARKS AND CMAKE_SIZEOF_VOID_P EQUAL 8) # we only include the benchmarks on 64-bit systems.
     add_subdirectory(benchmarks)
@@ -185,6 +221,46 @@ set_target_properties(
   SOVERSION "${ROARING_LIB_SOVERSION}"
   WINDOWS_EXPORT_ALL_SYMBOLS YES
 )
+
+# The C sources are marked as C++ sources once all targets exist, rather
+# than given flags like -x c++ or /TP, which the Visual Studio generator
+# overrides for targets without C++ sources.  Dependencies stay C.
+#
+if(ROARING_BUILD_C_AS_CPP)
+  function(roaring_compile_c_as_cpp dir)
+    get_property(targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
+    foreach(target IN LISTS targets)
+      get_target_property(type ${target} TYPE)
+      if(type STREQUAL "INTERFACE_LIBRARY")
+        continue()
+      endif()
+      get_target_property(sources ${target} SOURCES)
+      get_target_property(source_dir ${target} SOURCE_DIR)
+      foreach(source IN LISTS sources)
+        string(REGEX REPLACE "^\\$<BUILD_INTERFACE:(.*)>$" "\\1"
+               source "${source}")
+        if(source MATCHES "\\.c$")
+          get_filename_component(source "${source}" ABSOLUTE
+                                 BASE_DIR "${source_dir}")
+          set_source_files_properties("${source}" TARGET_DIRECTORY ${target}
+                                      PROPERTIES LANGUAGE CXX)
+          if(NOT MSVC)  # clang++ warns about .c input without -x c++
+            set_property(SOURCE "${source}" TARGET_DIRECTORY ${target}
+                         APPEND PROPERTY COMPILE_OPTIONS -x c++)
+          endif()
+        endif()
+      endforeach()
+    endforeach()
+    get_property(subdirs DIRECTORY "${dir}" PROPERTY SUBDIRECTORIES)
+    foreach(subdir IN LISTS subdirs)
+      string(FIND "${subdir}/" "${PROJECT_SOURCE_DIR}/" pos)
+      if(pos EQUAL 0 AND NOT subdir MATCHES "/_deps/")
+        roaring_compile_c_as_cpp("${subdir}")
+      endif()
+    endforeach()
+  endfunction()
+  roaring_compile_c_as_cpp("${PROJECT_SOURCE_DIR}")
+endif()
 
 set(CPACK_PACKAGE_VENDOR "Daniel Lemire")
 set(CPACK_PACKAGE_CONTACT "lemire@gmail.com")

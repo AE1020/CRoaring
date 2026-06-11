@@ -14,10 +14,6 @@ if (ENABLE_ROARING_TESTS AND NOT EMSCRIPTEN)
 endif()
 
 function(add_c_test TEST_NAME)
-  if(ROARING_BUILD_C_TESTS_AS_CPP)  # under C++, container_t* != void*
-    SET_SOURCE_FILES_PROPERTIES(${TEST_NAME}.c PROPERTIES LANGUAGE CXX)
-  endif()
-
   add_executable(${TEST_NAME} ${TEST_NAME}.c)
 
   if(ROARING_USE_CPM)

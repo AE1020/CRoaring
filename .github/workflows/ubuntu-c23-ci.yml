@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   ci:
-    name: ubuntu-c23-${{ matrix.compiler.cc }}
+    name: ubuntu-c23-${{ matrix.compiler.cc }}-${{ matrix.variant.name }}
     runs-on: ubuntu-latest
 
     strategy:
@@ -20,6 +20,9 @@ jobs:
           # only the gcc job requires the std::expected API to be tested.
           - { cc: gcc, cxx: g++, cxxflags: -DROARING_TEST_REQUIRE_STD_EXPECTED }
           - { cc: clang, cxx: clang++, cxxflags: '' }
+        variant:
+          - { name: plain,    flags: '' }
+          - { name: enhanced, flags: '-DROARING_BUILD_C_AS_CPP=ON -DROARING_CPP_ENHANCED=ON' }
 
     env:
       CC: ${{ matrix.compiler.cc }}
@@ -38,7 +41,8 @@ jobs:
             -DCMAKE_CXX_FLAGS="${{ matrix.compiler.cxxflags }}" \
             -DCMAKE_INSTALL_PREFIX="${GITHUB_WORKSPACE}/install" \
             -DENABLE_ROARING_TESTS=ON \
-            -DROARING_UNSAFE_FROZEN_TESTS=ON
+            -DROARING_UNSAFE_FROZEN_TESTS=ON \
+            ${{ matrix.variant.flags }}
 
       - name: Build/test/install
         run: |
@@ -46,7 +50,10 @@ jobs:
           ctest --test-dir build --output-on-failure
           cmake --install build
 
+      # An enhanced build exports C++ names (no extern "C"), which a plain
+      # consumer of the installed headers can't link against.
       - name: Build installation-find sample
+        if: ${{ matrix.variant.name != 'enhanced' }}
         run: |
           cmake \
             -S tests/installation/find \

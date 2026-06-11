@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   ci:
-    name: ubuntu-gcc-${{ matrix.config.name }}
+    name: ubuntu-gcc-${{ matrix.config.name }}-${{ matrix.variant.name }}
     runs-on: ubuntu-latest
 
     strategy:
@@ -18,6 +18,9 @@ jobs:
         config:
           - { name: release, extra_flags: '' }
           - { name: debug,   extra_flags: '-DCMAKE_BUILD_TYPE=Debug' }
+        variant:
+          - { name: plain,    flags: '' }
+          - { name: enhanced, flags: '-DROARING_BUILD_C_AS_CPP=ON -DROARING_CPP_ENHANCED=ON' }
 
     env:
       CC: gcc
@@ -34,7 +37,8 @@ jobs:
             -DCMAKE_INSTALL_PREFIX="${GITHUB_WORKSPACE}/install" \
             -DENABLE_ROARING_TESTS=ON \
             -DROARING_UNSAFE_FROZEN_TESTS=ON \
-            ${{ matrix.config.extra_flags }}
+            ${{ matrix.config.extra_flags }} \
+            ${{ matrix.variant.flags }}
 
       - name: Build/test/install
         run: |
@@ -42,7 +46,10 @@ jobs:
           ctest --test-dir build --output-on-failure
           cmake --install build
 
+      # An enhanced build exports C++ names (no extern "C"), which a plain
+      # consumer of the installed headers can't link against.
       - name: Build installation-find sample
+        if: ${{ matrix.variant.name != 'enhanced' }}
         run: |
           cmake \
             -S tests/installation/find \

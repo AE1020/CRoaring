@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   ci:
-    name: windows-vs18 (${{ matrix.arch }}, ${{ matrix.build_type }})
+    name: windows-vs18 (${{ matrix.arch }}, ${{ matrix.build_type }}, ${{ matrix.variant.name }})
     runs-on: windows-2025-vs2026
     timeout-minutes: 30
     strategy:
@@ -30,6 +30,9 @@ jobs:
       matrix:
         arch: [x64]
         build_type: [Release, Debug]
+        variant:
+          - { name: plain,    flags: '' }
+          - { name: enhanced, flags: '-DROARING_BUILD_C_AS_CPP=ON -DROARING_CPP_ENHANCED=ON' }
         include:
           - gen: "Visual Studio 18 2026"
 
@@ -44,6 +47,7 @@ jobs:
           -A ${{ matrix.arch }}
           -T ClangCL
           -DENABLE_ROARING_TESTS=ON
+          ${{ matrix.variant.flags }}
 
       - name: Build
         run: cmake --build build --config ${{ matrix.build_type }} --parallel

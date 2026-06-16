@@ -113,9 +113,20 @@ function echo_license()
     newline
 }
 
+# stripinc: filter applied to every source file concatenated into the
+# amalgamated roaring.c.
+#
+# 1. Remove #include "..." and #include <roaring/...> lines, because all
+#    headers are already emitted verbatim at the top of the amalgamated file;
+#    re-including them would cause duplicate definitions.
+#
+# 2. Remove per-C-file "#define ROARING_USE_SHORTHANDS 1" lines and replace
+#    them with a single authoratitive define at the top of roaring.c
+#
 function stripinc()
 {
-    sed -e '/# *include *"/d' -e '/# *include *<roaring\//d'
+    sed -e '/# *include *"/d' -e '/# *include *<roaring\//d' \
+        -e '/# *define  *ROARING_USE_SHORTHANDS/d'
 }
 
 function dofile()
@@ -125,7 +136,7 @@ function dofile()
 
     # The preprocessor has a feature which lets you redefine the line and file:
     # https://en.cppreference.com/w/c/preprocessor/line
-    # 
+    #
     # This conceivably could be used to map back to the original source, e.g.:
     #
     #     echo "#line 8 \"$1\""
@@ -151,7 +162,8 @@ echo "Creating ${AMAL_C}..."
 {
     echo_timestamp
     echo_license
-  
+
+    echo "#define ROARING_USE_SHORTHANDS 1  // see stripinc() in amalgamation.sh"
     echo "#include \"${AMAL_H}\""
 
     newline
@@ -170,12 +182,14 @@ echo "Creating ${AMAL_C}..."
 
 # Sanity check: the amalgamation drops all #include <roaring/...> lines, so a
 # macro that ${AMAL_H} tests with #if/#ifdef/#ifndef/#elif must be defined in
-# ${AMAL_H} itself (or by the compiler), never only in ${AMAL_C}, which is
-# emitted after the header. Otherwise the header silently sees the macro as
-# undefined. See https://github.com/RoaringBitmap/CRoaring/issues/883
+# ${AMAL_H} itself (or by the compiler), never only in the part of ${AMAL_C}
+# after it includes the header. Otherwise the header silently sees the macro
+# as undefined. See https://github.com/RoaringBitmap/CRoaring/issues/883
+# (Macros ${AMAL_C} defines *before* including ${AMAL_H}, such as
+# ROARING_USE_SHORTHANDS, are seen by the header and so are fine.)
 echo "Checking that ${AMAL_H} does not test macros defined only in ${AMAL_C}..."
 ORDERING_ERRORS=0
-for m in $(grep -o '^# *define [A-Za-z_][A-Za-z0-9_]*' "${DESTINATION}/${AMAL_C}" | awk '{print $NF}' | sort -u); do
+for m in $(sed -n "/^#include \"${AMAL_H}\"/,\$p" "${DESTINATION}/${AMAL_C}" | grep -o '^# *define [A-Za-z_][A-Za-z0-9_]*' | awk '{print $NF}' | sort -u); do
     if grep -q -E "^# *define $m([^A-Za-z0-9_]|$)" "${DESTINATION}/${AMAL_H}"; then
         continue
     fi
@@ -324,4 +338,3 @@ if [ $OS == "darwin" ]; then
 else
   echo "cc -O3 -std=c11 -shared -o libroaring.so -fPIC roaring.c"
 fi
-

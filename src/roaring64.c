@@ -5,6 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define ROARING_USE_SHORTHANDS 1  // see stripinc() in amalgamation.sh
 #include <roaring/art/art.h>
 #include <roaring/isadetection.h>
 #include <roaring/portability.h>
@@ -13,11 +14,10 @@
 // For serialization / deserialization
 #include <roaring/containers/array.h>
 #include <roaring/containers/bitset.h>
+#include <roaring/containers/containers.h>
 #include <roaring/containers/run.h>
 #include <roaring/roaring.h>
 #include <roaring/roaring_array.h>
-// containers.h last to avoid conflict with ROARING_CONTAINER_T.
-#include <roaring/containers/containers.h>
 
 #define CROARING_ALIGN_BUF(buf, alignment)          \
     (char *)(((uintptr_t)(buf) + ((alignment)-1)) & \

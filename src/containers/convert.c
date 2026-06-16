@@ -1,5 +1,6 @@
 #include <stdio.h>
 
+#define ROARING_USE_SHORTHANDS 1  // see stripinc() in amalgamation.sh
 #include <roaring/bitset_util.h>
 #include <roaring/containers/containers.h>
 #include <roaring/containers/convert.h>

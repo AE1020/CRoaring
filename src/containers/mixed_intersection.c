@@ -3,6 +3,7 @@
  *
  */
 
+#define ROARING_USE_SHORTHANDS 1  // see stripinc() in amalgamation.sh
 #include <roaring/array_util.h>
 #include <roaring/bitset_util.h>
 #include <roaring/containers/convert.h>

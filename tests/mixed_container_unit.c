@@ -8,6 +8,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#define ROARING_USE_SHORTHANDS 1  // e.g. container_t vs croaring_container_t
 #include <roaring/containers/containers.h>
 #include <roaring/containers/mixed_andnot.h>
 #include <roaring/containers/mixed_intersection.h>

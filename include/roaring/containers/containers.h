@@ -36,45 +36,15 @@ namespace roaring {
 namespace internal {
 #endif
 
-// would enum be possible or better?
-
-/**
- * The switch case statements follow
- * BITSET_CONTAINER_TYPE -- ARRAY_CONTAINER_TYPE -- RUN_CONTAINER_TYPE
- * so it makes more sense to number them 1, 2, 3 (in the vague hope that the
- * compiler might exploit this ordering).
- */
-
-#define BITSET_CONTAINER_TYPE 1
-#define ARRAY_CONTAINER_TYPE 2
-#define RUN_CONTAINER_TYPE 3
-#define SHARED_CONTAINER_TYPE 4
-
-/**
- * Macros for pairing container type codes, suitable for switch statements.
- * Use PAIR_CONTAINER_TYPES() for the switch, CONTAINER_PAIR() for the cases:
- *
- *     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
- *        case CONTAINER_PAIR(BITSET,ARRAY):
- *        ...
- *     }
- */
-#define PAIR_CONTAINER_TYPES(type1, type2) (4 * (type1) + (type2))
-
-#define CONTAINER_PAIR(name1, name2) \
-    (4 * (name1##_CONTAINER_TYPE) + (name2##_CONTAINER_TYPE))
-
 /**
  * A shared container is a wrapper around a container
  * with reference counting.
  */
-STRUCT_CONTAINER(shared_container_s) {
-    container_t *container;
-    uint8_t typecode;
-    croaring_refcount_t counter;  // to be managed atomically
-};
-
-typedef struct shared_container_s shared_container_t;
+DECLARE_CROARING_CONTAINER(shared_container_t)
+container_t *container;
+uint8_t typecode;
+croaring_refcount_t counter;  // to be managed atomically
+END_DECLARE_CROARING_CONTAINER(shared_container_t)
 
 #define CAST_shared(c) CAST(shared_container_t *, c)  // safer downcast
 #define const_CAST_shared(c) CAST(const shared_container_t *, c)

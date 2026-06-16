@@ -1,3 +1,4 @@
+#define ROARING_USE_SHORTHANDS 1  // see stripinc() in amalgamation.sh
 #include <roaring/containers/mixed_equal.h>
 
 #ifdef __cplusplus

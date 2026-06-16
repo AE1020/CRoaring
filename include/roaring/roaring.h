@@ -20,14 +20,12 @@
 #include <stddef.h>  // for `size_t`
 #include <stdint.h>
 
-#include <roaring/roaring_types.h>
-
-// Include other headers after roaring_types.h
 #include <roaring/bitset/bitset.h>
 #include <roaring/containers/containers.h>
 #include <roaring/memory.h>
 #include <roaring/portability.h>
 #include <roaring/roaring_array.h>
+#include <roaring/roaring_types.h>
 #include <roaring/roaring_version.h>
 
 #ifdef __cplusplus
@@ -378,7 +376,7 @@ void roaring_bitmap_free(const roaring_bitmap_t *r);
  * passed) will invalidate any contexts associated with that bitmap.
  */
 typedef struct roaring_bulk_context_s {
-    ROARING_CONTAINER_T *container;
+    croaring_container_t *container;
     int idx;
     uint16_t key;
     uint8_t typecode;
@@ -1159,11 +1157,11 @@ becomes invalid. So don't.
  * opaque.
  */
 typedef struct roaring_uint32_iterator_s {
-    const roaring_bitmap_t *parent;        // Owner
-    const ROARING_CONTAINER_T *container;  // Current container
-    uint8_t typecode;                      // Typecode of current container
-    int32_t container_index;               // Current container index
-    uint32_t highbits;                     // High 16 bits of the current value
+    const roaring_bitmap_t *parent;         // Owner
+    const croaring_container_t *container;  // Current container
+    uint8_t typecode;                       // Typecode of current container
+    int32_t container_index;                // Current container index
+    uint32_t highbits;                      // High 16 bits of the current value
     roaring_container_iterator_t container_it;
 
     uint32_t current_value;
@@ -1408,6 +1406,22 @@ size_t roaring_uint32_iterator_read_prev_ranges(
 }  // extern "C" { namespace roaring { namespace api {
 #endif
 
+#if CROARING_UNDEF_CONTAINER_SHORTHANDS
+#if !defined(__cplusplus)
+#undef container_t
+#undef bitset_container_t
+#undef array_container_t
+#undef run_container_t
+#undef typecode_t
+#undef BITSET_CONTAINER_TYPE
+#undef ARRAY_CONTAINER_TYPE
+#undef RUN_CONTAINER_TYPE
+#undef SHARED_CONTAINER_TYPE
+#endif
+#undef PAIR_CONTAINER_TYPES
+#undef CONTAINER_PAIR
+#undef CROARING_UNDEF_CONTAINER_SHORTHANDS
+#endif
 #endif /* ROARING_H */
 
 #ifdef __cplusplus

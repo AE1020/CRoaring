@@ -66,13 +66,11 @@ typedef struct rle16_s rle16_t;
  * @capacity: capacity in rle_t pairs `runs` can hold.
  * @runs:     pairs of rle_t.
  */
-STRUCT_CONTAINER(run_container_s) {
-    int32_t n_runs;
-    int32_t capacity;
-    rle16_t *runs;
-};
-
-typedef struct run_container_s run_container_t;
+DECLARE_CROARING_CONTAINER(run_container_t)
+int32_t n_runs;
+int32_t capacity;
+rle16_t *runs;
+END_DECLARE_CROARING_CONTAINER(run_container_t)
 
 #define CAST_run(c) CAST(run_container_t *, c)  // safer downcast
 #define const_CAST_run(c) CAST(const run_container_t *, c)

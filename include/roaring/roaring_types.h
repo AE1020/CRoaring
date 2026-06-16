@@ -24,23 +24,16 @@ namespace internal {
 
 /**
  * When building .c files as C++, there's added compile-time checking if the
- * container types are derived from a `container_t` base class.  So long as
- * such a base class is empty, the struct will behave compatibly with C structs
- * despite the derivation.  This is due to the Empty Base Class Optimization:
+ * container types are derived from a `container_t` base class.  Will behave
+ * compatibly with C structs, due to the "Empty Base Class Optimization":
  *
  * https://en.cppreference.com/w/cpp/language/ebo
- *
- * But since C isn't namespaced, taking `container_t` globally might collide
- * with other projects.  So roaring.h uses ROARING_CONTAINER_T, while internal
- * code #undefs that after declaring `typedef ROARING_CONTAINER_T container_t;`
  */
-#if defined(__cplusplus)
-extern "C++" {
-struct container_s {};
-}
-#define ROARING_CONTAINER_T ::roaring::internal::container_s
+#ifdef __cplusplus
+struct croaring_container_t {};
+typedef croaring_container_t container_t;  // namespaced in C++
 #else
-#define ROARING_CONTAINER_T void  // no compile-time checking
+typedef void croaring_container_t;  // so container_t* is just void* in C
 #endif
 
 #define ROARING_FLAG_COW UINT8_C(0x1)
@@ -50,8 +43,8 @@ struct container_s {};
 
 #ifdef __cplusplus
 }  // end namespace internal (but still in namespace roaring)
-using internal::container_s;  // use scoped to this namespace block
-namespace api {               // begin API namespace
+using internal::croaring_container_t;  // use scoped to this namespace block
+namespace api {                        // begin API namespace
 #endif
 
 /**
@@ -67,7 +60,7 @@ namespace api {               // begin API namespace
 typedef struct roaring_array_s {
     int32_t size;
     int32_t allocation_size;
-    ROARING_CONTAINER_T **containers;  // Use container_t in non-API files!
+    croaring_container_t **containers; /* use container_t in internal files */
     uint16_t *keys;
     uint8_t *typecodes;
     uint8_t flags;
@@ -162,6 +155,42 @@ typedef struct roaring_container_iterator_s {
 }
 }
 }  // extern "C" { namespace roaring { namespace internal {
+#endif
+
+/**
+ * To support inlining for optimum performance, many Roaring internals are
+ * exposed when you include roaring.h.  Leaked internals have names prefixed
+ * by `croaring_` instead of `roaring_` to distinguish what's not "API".
+ *
+ * To avoid inline functions writing out things like `croaring_container_t`
+ * longhand, building roaring.h as C will temporarily define shorthands as
+ * macros.  Then they are undefined after roaring.h has finished its includes.
+ *
+ * See amalgamation.sh stripinc() for the full picture.
+ */
+#if !defined(ROARING_USE_SHORTHANDS)
+#define ROARING_USE_SHORTHANDS 0
+#endif
+#if !defined(__cplusplus)  // C++ shorthands these via typedefs in namespace
+#define container_t croaring_container_t
+#define array_container_t croaring_array_container_t
+#define bitset_container_t croaring_bitset_container_t
+#define run_container_t croaring_run_container_t
+#define shared_container_t croaring_shared_container_t
+
+#define typecode_t croaring_typecode_t
+
+#define BITSET_CONTAINER_TYPE CROARING_BITSET_CONTAINER_TYPE
+#define ARRAY_CONTAINER_TYPE CROARING_ARRAY_CONTAINER_TYPE
+#define RUN_CONTAINER_TYPE CROARING_RUN_CONTAINER_TYPE
+#define SHARED_CONTAINER_TYPE CROARING_SHARED_CONTAINER_TYPE
+#endif
+#define PAIR_CONTAINER_TYPES CROARING_PAIR_CONTAINER_TYPES
+#define CONTAINER_PAIR CROARING_CONTAINER_PAIR
+#if ROARING_USE_SHORTHANDS
+/* internal C code (or tests) may want these macros left defined */
+#else
+#define CROARING_UNDEF_CONTAINER_SHORTHANDS 1
 #endif
 
 #endif /* ROARING_TYPES_H */

@@ -43,13 +43,11 @@ enum { DEFAULT_MAX_SIZE = 4096 };
  * @capacity:    allocated size of `array`
  * @array:       sorted list of integers
  */
-STRUCT_CONTAINER(array_container_s) {
-    int32_t cardinality;
-    int32_t capacity;
-    uint16_t *array;
-};
-
-typedef struct array_container_s array_container_t;
+DECLARE_CROARING_CONTAINER(array_container_t)
+int32_t cardinality;
+int32_t capacity;
+uint16_t *array;
+END_DECLARE_CROARING_CONTAINER(array_container_t)
 
 #define CAST_array(c) CAST(array_container_t *, c)  // safer downcast
 #define const_CAST_array(c) CAST(const array_container_t *, c)

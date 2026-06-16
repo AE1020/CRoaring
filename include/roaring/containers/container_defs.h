@@ -22,35 +22,27 @@ namespace internal {  // No extern "C" (contains template)
 #endif
 
 /*
- * Since roaring_array_t's definition is not opaque, the container type is
- * part of the API.  If it's not going to be `void*` then it needs a name, and
- * expectations are to prefix C library-exported names with `roaring_` etc.
- *
- * Rather than force the whole codebase to use the name `roaring_container_t`,
- * the few API appearances use the macro ROARING_CONTAINER_T.  Those includes
- * are prior to containers.h, so make a short private alias of `container_t`.
- * Then undefine the awkward macro so it's not used any more than it has to be.
+ * See croaring_container_t for notes on being void vs. an "empty base class".
+ * This macro abstracts that.
  */
-typedef ROARING_CONTAINER_T container_t;
+#ifdef __cplusplus
+#define DECLARE_CROARING_CONTAINER(name) \
+    struct croaring_##name##_s : public croaring_container_t {
+#else  // Note: container_t* is just void* in C builds
+#define DECLARE_CROARING_CONTAINER(name) struct croaring_##name##_s {
+#endif
 
-/*
- * See ROARING_CONTAINER_T for notes on using container_t as a base class.
- * This macro helps make the following pattern look nicer:
- *
- *     #ifdef __cplusplus
- *     struct roaring_array_s : public container_t {
- *     #else
- *     struct roaring_array_s {
- *     #endif
- *         int32_t cardinality;
- *         int32_t capacity;
- *         uint16_t *array;
- *     }
- */
-#if defined(__cplusplus)
-#define STRUCT_CONTAINER(name) struct name : public container_t /* { ... } */
+#ifdef __cplusplus  // will be namespaced inside roaring::internal
+#define END_DECLARE_CROARING_CONTAINER(name)            \
+    }                                                   \
+    ;                                                   \
+    typedef struct croaring_##name##_s croaring_##name; \
+    typedef struct croaring_##name##_s name;  // e.g. bitset_container_t
 #else
-#define STRUCT_CONTAINER(name) struct name /* { ... } */
+#define END_DECLARE_CROARING_CONTAINER(name) \
+    }                                        \
+    ;                                        \
+    typedef struct croaring_##name##_s croaring_##name;
 #endif
 
 /**
@@ -91,9 +83,43 @@ PPDerived movable_CAST_HELPER(Base **ptr_to_ptr) {
 //
 #define movable_CAST_base(c) movable_CAST(container_t **, c)
 
+/*
+ * The switch case statements follow
+ * BITSET_CONTAINER_TYPE -- ARRAY_CONTAINER_TYPE -- RUN_CONTAINER_TYPE
+ * so it makes more sense to number them 1, 2, 3 (in the vague hope that the
+ * compiler might exploit this ordering).
+ */
+typedef enum croaring_typecode_e {
+    CROARING_BITSET_CONTAINER_TYPE = 1,
+    CROARING_ARRAY_CONTAINER_TYPE = 2,
+    CROARING_RUN_CONTAINER_TYPE = 3,
+    CROARING_SHARED_CONTAINER_TYPE = 4
+} croaring_typecode_t;
+#ifdef __cplusplus
+typedef croaring_typecode_t typecode_t;  // namespaced in C++
+const typecode_t BITSET_CONTAINER_TYPE = CROARING_BITSET_CONTAINER_TYPE;
+const typecode_t ARRAY_CONTAINER_TYPE = CROARING_ARRAY_CONTAINER_TYPE;
+const typecode_t RUN_CONTAINER_TYPE = CROARING_RUN_CONTAINER_TYPE;
+const typecode_t SHARED_CONTAINER_TYPE = CROARING_SHARED_CONTAINER_TYPE;
+#endif
+
 #ifdef __cplusplus
 }
 }  // namespace roaring { namespace internal {
 #endif
+
+/**
+ * Macros for pairing container type codes, suitable for switch statements.
+ * Use PAIR_CONTAINER_TYPES() for the switch, CONTAINER_PAIR() for the cases:
+ *
+ *     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
+ *        case CONTAINER_PAIR(BITSET,ARRAY):
+ *        ...
+ *     }
+ */
+#define CROARING_PAIR_CONTAINER_TYPES(type1, type2) (4 * (type1) + (type2))
+
+#define CROARING_CONTAINER_PAIR(name1, name2) \
+    (4 * (name1##_CONTAINER_TYPE) + (name2##_CONTAINER_TYPE))
 
 #endif /* INCLUDE_CONTAINERS_CONTAINER_DEFS_H_ */

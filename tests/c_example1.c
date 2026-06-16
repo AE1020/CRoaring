@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#define ROARING_USE_SHORTHANDS 1  // e.g. container_t vs croaring_container_t
 #include <roaring/misc/configreport.h>
 #include <roaring/roaring.h>
 

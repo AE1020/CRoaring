@@ -18,9 +18,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include <roaring/roaring_types.h>  // roaring_iterator
-
-// Include other headers after roaring_types.h
 #include <roaring/containers/container_defs.h>  // container_t, perfparameters
 #include <roaring/portability.h>
 #include <roaring/roaring_types.h>  // roaring_iterator
@@ -42,12 +39,10 @@ enum {
     BITSET_UNKNOWN_CARDINALITY = -1
 };
 
-STRUCT_CONTAINER(bitset_container_s) {
-    int32_t cardinality;
-    uint64_t *words;
-};
-
-typedef struct bitset_container_s bitset_container_t;
+DECLARE_CROARING_CONTAINER(bitset_container_t)
+int32_t cardinality;
+uint64_t *words;
+END_DECLARE_CROARING_CONTAINER(bitset_container_t)
 
 #define CAST_bitset(c) CAST(bitset_container_t *, c)  // safer downcast
 #define const_CAST_bitset(c) CAST(const bitset_container_t *, c)

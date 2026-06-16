@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define ROARING_USE_SHORTHANDS 1  // see stripinc() in amalgamation.sh
 #include <roaring/bitset_util.h>
 #include <roaring/containers/array.h>
 #include <roaring/containers/bitset.h>

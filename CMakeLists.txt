@@ -43,6 +43,7 @@ option(ROARING_LINK_STATIC "Link executables (tests, benchmarks) statically" OFF
 option(ROARING_BUILD_LTO "Build library with Link Time Optimization" OFF)
 option(ROARING_BUILD_C_AS_CPP "Build library C files (and .c test files) using C++ compilation" OFF)
 option(ROARING_CPP_ENHANCED "Enable Needful C++ enhanced checking (requires needful-enhanced in include tree)" OFF)
+option(ROARING_CONTAINERS_STORE_TYPE "If ON, containers store their typecode (e.g. BITSET_CONTAINER_TYPE) for heavier validation checks" OFF)
 option(ROARING_SANITIZE "Sanitize addresses" OFF)
 option(ROARING_SANITIZE_THREADS "Sanitize threads" OFF)
 option(ROARING_SANITIZE_UNDEFINED "Sanitize undefined behaviors" OFF)
@@ -152,6 +153,10 @@ if(ROARING_CPP_ENHANCED)
   set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DROARING_CPP_ENHANCED=1 -DNEEDFUL_CPP_ENHANCED=1")
   if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/include/roaring/needful-enhanced")
     message(FATAL_ERROR "ROARING_CPP_ENHANCED is ON but include/roaring/needful-enhanced was not found. Please clone https://github.com/metaeducation/needful-enhanced into include/roaring/needful-enhanced or disable ROARING_CPP_ENHANCED.")
+  endif()
+  if(ROARING_CONTAINERS_STORE_TYPE)  # see needful::CastHook for dynamic cast checks
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DNEEDFUL_CAST_CALLS_HOOKS")
+    set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DNEEDFUL_CAST_CALLS_HOOKS")
   endif()
 endif()
 

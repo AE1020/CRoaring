@@ -186,6 +186,10 @@ container_t *get_copy_of_container(container_t *c, uint8_t *typecode,
             return NULL;
         }
 
+#if ROARING_CONTAINERS_STORE_TYPE
+        shared_container->container_type = SHARED_CONTAINER_TYPE;
+#endif
+
         shared_container->container = c;
         shared_container->typecode = *typecode;
         // At this point, we are creating new shared container

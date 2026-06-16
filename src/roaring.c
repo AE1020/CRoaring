@@ -3523,6 +3523,9 @@ const roaring_bitmap_t *roaring_bitmap_frozen_view(const char *buf,
             case BITSET_CONTAINER_TYPE: {
                 bitset_container_t *bitset = (bitset_container_t *)arena_alloc(
                     &arena, sizeof(bitset_container_t));
+#if ROARING_CONTAINERS_STORE_TYPE
+                bitset->container_type = BITSET_CONTAINER_TYPE;
+#endif
                 bitset->words = bitset_zone;
                 bitset->cardinality = counts[i] + UINT32_C(1);
                 ra->containers[i] = bitset;
@@ -3532,6 +3535,9 @@ const roaring_bitmap_t *roaring_bitmap_frozen_view(const char *buf,
             case RUN_CONTAINER_TYPE: {
                 run_container_t *run = (run_container_t *)arena_alloc(
                     &arena, sizeof(run_container_t));
+#if ROARING_CONTAINERS_STORE_TYPE
+                run->container_type = RUN_CONTAINER_TYPE;
+#endif
                 run->capacity = counts[i];
                 run->n_runs = counts[i];
                 run->runs = run_zone;
@@ -3542,6 +3548,9 @@ const roaring_bitmap_t *roaring_bitmap_frozen_view(const char *buf,
             case ARRAY_CONTAINER_TYPE: {
                 array_container_t *array = (array_container_t *)arena_alloc(
                     &arena, sizeof(array_container_t));
+#if ROARING_CONTAINERS_STORE_TYPE
+                array->container_type = ARRAY_CONTAINER_TYPE;
+#endif
                 array->capacity = counts[i] + UINT32_C(1);
                 array->cardinality = counts[i] + UINT32_C(1);
                 array->array = array_zone;
@@ -3684,6 +3693,9 @@ roaring_bitmap_t *roaring_bitmap_portable_deserialize_frozen(const char *buf) {
             typecodes[i] = BITSET_CONTAINER_TYPE;
             bitset_container_t *c = (bitset_container_t *)arena_alloc(
                 &arena, sizeof(bitset_container_t));
+#if ROARING_CONTAINERS_STORE_TYPE
+            c->container_type = BITSET_CONTAINER_TYPE;
+#endif
             c->cardinality = cardinality;
             if (offset_headers != NULL) {
                 c->words = (uint64_t *)(start_of_buf + offset_headers[i]);
@@ -3695,7 +3707,10 @@ roaring_bitmap_t *roaring_bitmap_portable_deserialize_frozen(const char *buf) {
         } else if (isrun) {
             typecodes[i] = RUN_CONTAINER_TYPE;
             run_container_t *c =
-                (run_container_t *)arena_alloc(&arena, sizeof(run_container_t));
+                raw_downcast arena_alloc(&arena, sizeof(run_container_t));
+#if ROARING_CONTAINERS_STORE_TYPE
+            c->container_type = RUN_CONTAINER_TYPE;
+#endif
             c->capacity = cardinality;
             uint16_t n_runs;
             if (offset_headers != NULL) {
@@ -3716,6 +3731,9 @@ roaring_bitmap_t *roaring_bitmap_portable_deserialize_frozen(const char *buf) {
             typecodes[i] = ARRAY_CONTAINER_TYPE;
             array_container_t *c = (array_container_t *)arena_alloc(
                 &arena, sizeof(array_container_t));
+#if ROARING_CONTAINERS_STORE_TYPE
+            c->container_type = ARRAY_CONTAINER_TYPE;
+#endif
             c->cardinality = cardinality;
             c->capacity = cardinality;
             if (offset_headers != NULL) {

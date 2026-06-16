@@ -22,13 +22,26 @@ namespace internal {
 
 /*
  * See croaring_container_t for notes on being void vs. an "empty base class".
- * This macro abstracts that.
+ * This macro abstracts that, and the debugging feature of storing a container
+ * type so Needful can do cast checks at runtime (if NEEDFUL_CAST_CALLS_HOOKS)
  */
 #if ROARING_CPP_ENHANCED  // means no `extern "C"` in BEGIN_ROARING_EXPORTS
+#if ROARING_CONTAINERS_STORE_TYPE
+#define DECLARE_CROARING_CONTAINER(name)                       \
+    struct croaring_##name##_s : public croaring_container_t { \
+        croaring_typecode_t container_type;
+#else
 #define DECLARE_CROARING_CONTAINER(name) \
     struct croaring_##name##_s : public croaring_container_t {
+#endif
 #else  // Note: container_t* is just void* in C builds
+#if ROARING_CONTAINERS_STORE_TYPE
+#define DECLARE_CROARING_CONTAINER(name) \
+    struct croaring_##name##_s {         \
+        croaring_typecode_t container_type;
+#else
 #define DECLARE_CROARING_CONTAINER(name) struct croaring_##name##_s {
+#endif
 #endif
 
 #ifdef __cplusplus  // will be namespaced inside roaring::internal

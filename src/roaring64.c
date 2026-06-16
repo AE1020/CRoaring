@@ -2962,6 +2962,9 @@ static container_t *container_frozen_view_at(
     switch (typecode) {
         case BITSET_CONTAINER_TYPE: {
             bitset_container_t *c = &header->bitset;
+#if ROARING_CONTAINERS_STORE_TYPE
+            c->container_type = BITSET_CONTAINER_TYPE;
+#endif
             c->cardinality = elem_count;
             c->words = (uint64_t *)*bitsets;
             *bitsets += BITSET_CONTAINER_SIZE_IN_WORDS;
@@ -2969,6 +2972,9 @@ static container_t *container_frozen_view_at(
         }
         case ARRAY_CONTAINER_TYPE: {
             array_container_t *c = &header->array;
+#if ROARING_CONTAINERS_STORE_TYPE
+            c->container_type = ARRAY_CONTAINER_TYPE;
+#endif
             c->cardinality = elem_count;
             c->capacity = elem_count;
             c->array = (uint16_t *)*arrays;
@@ -2977,6 +2983,9 @@ static container_t *container_frozen_view_at(
         }
         case RUN_CONTAINER_TYPE: {
             run_container_t *c = &header->run;
+#if ROARING_CONTAINERS_STORE_TYPE
+            c->container_type = RUN_CONTAINER_TYPE;
+#endif
             c->n_runs = elem_count;
             c->capacity = elem_count;
             c->runs = (rle16_t *)*runs;
@@ -3258,6 +3267,9 @@ static bool view_one_portable32(roaring64_bitmap_t *r,
         if (isbitmap) {
             header->bitset.cardinality = (int32_t)cardinality;
             header->bitset.words = (uint64_t *)payload;
+#if ROARING_CONTAINERS_STORE_TYPE
+            header->bitset.container_type = BITSET_CONTAINER_TYPE;
+#endif
             c = (container_t *)&header->bitset;
         } else if (isrun) {
             uint16_t n_runs;
@@ -3266,11 +3278,17 @@ static bool view_one_portable32(roaring64_bitmap_t *r,
             header->run.n_runs = n_runs;
             header->run.capacity = n_runs;
             header->run.runs = (rle16_t *)(payload + sizeof(uint16_t));
+#if ROARING_CONTAINERS_STORE_TYPE
+            header->run.container_type = RUN_CONTAINER_TYPE;
+#endif
             c = (container_t *)&header->run;
         } else {
             header->array.cardinality = (int32_t)cardinality;
             header->array.capacity = (int32_t)cardinality;
             header->array.array = (uint16_t *)payload;
+#if ROARING_CONTAINERS_STORE_TYPE
+            header->array.container_type = ARRAY_CONTAINER_TYPE;
+#endif
             c = (container_t *)&header->array;
         }
         set_container_at(r, index, c, typecode);

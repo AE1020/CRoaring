@@ -68,6 +68,10 @@ static bitset_container_t *bitset_container_allocate(void) {
         return NULL;
     }
 
+#if ROARING_CONTAINERS_STORE_TYPE
+    bitset->container_type = BITSET_CONTAINER_TYPE;
+#endif
+
     size_t align_size = 32;
 #if CROARING_IS_X64
     int support = croaring_hardware_support();
@@ -156,6 +160,10 @@ bitset_container_t *bitset_container_clone(const bitset_container_t *src) {
     if (!bitset) {
         return NULL;
     }
+
+#if ROARING_CONTAINERS_STORE_TYPE
+    bitset->container_type = BITSET_CONTAINER_TYPE;
+#endif
 
     size_t align_size = 32;
 #if CROARING_IS_X64

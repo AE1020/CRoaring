@@ -106,6 +106,10 @@ function echo_timestamp()
     echo "// !!! DO NOT EDIT - THIS IS AN AUTO-GENERATED FILE !!!"
     echo "// Created by amalgamation.sh on ${timestamp}"
     newline
+    echo "// Signals that needful-enhanced/ files were not inlined (stripped by"
+    echo "// amalgamation.sh), so CastHook specializations must be suppressed."
+    echo "#define ROARING_AMALGAMATION 1"
+    newline
 }
 
 function echo_license()

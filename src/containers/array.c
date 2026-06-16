@@ -54,6 +54,10 @@ array_container_t *array_container_create_given_capacity(int32_t size) {
         return NULL;
     }
 
+#if ROARING_CONTAINERS_STORE_TYPE
+    container->container_type = ARRAY_CONTAINER_TYPE;
+#endif
+
     if (size <= 0) {  // we don't want to rely on malloc(0)
         container->array = NULL;
     } else if ((container->array = roaring_typed_malloc_n(uint16_t, size)) ==

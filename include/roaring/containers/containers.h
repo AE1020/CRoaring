@@ -46,6 +46,98 @@ uint8_t typecode;
 croaring_refcount_t counter;  // to be managed atomically
 END_DECLARE_CROARING_CONTAINER(shared_container_t)
 
+#ifdef __cplusplus
+}
+}  // namespace roaring { namespace internal {
+#endif
+END_ROARING_EXPORTS
+
+#if !defined(ROARING_AMALGAMATION)
+/**
+ * When using things like `cast()` or `downcast` w/NEEDFUL_CPP_ENHANCED, they
+ * can call hooks on combinations of To/From casted types.  We can do runtime
+ * checks on container invariants in those hooks.
+ *
+ * https://needful.metaeducation.com/cast#hooks
+ */
+#if NEEDFUL_CAST_CALLS_HOOKS && ROARING_CONTAINERS_STORE_TYPE
+namespace needful {
+using namespace roaring::internal;
+
+template <typename F>  // F is the generic "From" type, being cast to array
+struct CastHook<const F *, const array_container_t *> {  // matches mutable too
+    static const bool legal = false;  // filter on F for more than downcasts
+
+    static void Validate_Bits(const F *p) {
+        if (not p) return;
+
+        const array_container_t *c = c_cast(const array_container_t *, p);
+        if (c->container_type != ARRAY_CONTAINER_TYPE) {
+            fprintf(stderr, "Invalid cast to array_container_t* (type %u)\n",
+                    c->container_type);
+            abort();
+        }
+    }
+};
+
+template <typename F>  // F is the generic "From" type, being cast to run
+struct CastHook<const F *, const run_container_t *> {  // matches mutable too
+    static const bool legal = false;  // filter on F for more than downcasts
+
+    static void Validate_Bits(const F *p) {
+        if (not p) return;
+
+        const run_container_t *c = c_cast(const run_container_t *, p);
+        if (c->container_type != RUN_CONTAINER_TYPE) {
+            fprintf(stderr, "Invalid cast to run_container_t* (type %u)\n",
+                    c->container_type);
+            abort();
+        }
+    }
+};
+
+template <typename F>  // F is the generic "From" type, being cast to bitset
+struct CastHook<const F *, const bitset_container_t *> {  // matches mutable too
+    static const bool legal = false;  // filter on F for more than downcasts
+
+    static void Validate_Bits(const F *p) {
+        if (not p) return;
+
+        const bitset_container_t *c = c_cast(const bitset_container_t *, p);
+        if (c->container_type != BITSET_CONTAINER_TYPE) {
+            fprintf(stderr, "Invalid cast to bitset_container_t* (type %u)\n",
+                    c->container_type);
+            abort();
+        }
+    }
+};
+
+template <typename F>                                     // [A]
+struct CastHook<const F *, const shared_container_t *> {  // matches mutable too
+    static const bool legal = false;  // filter on F for more than downcasts
+
+    static void Validate_Bits(const F *p) {
+        if (not p) return;
+
+        const shared_container_t *c = c_cast(const shared_container_t *, p);
+        if (c->container_type != SHARED_CONTAINER_TYPE) {
+            fprintf(stderr, "Invalid cast to shared_container_t* (type %u)\n",
+                    c->container_type);
+            abort();
+        }
+    }
+};
+
+}  // namespace needful
+#endif  // NEEDFUL_CAST_CALLS_HOOKS
+#endif
+
+BEGIN_ROARING_EXPORTS
+#ifdef __cplusplus
+namespace roaring {
+namespace internal {
+#endif
+
 /*
  * With copy_on_write = true
  *  Create a new shared container if the typecode is not SHARED_CONTAINER_TYPE,

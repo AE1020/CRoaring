@@ -96,6 +96,11 @@ run_container_t *run_container_create_given_capacity(int32_t size) {
     if ((run = roaring_typed_malloc(run_container_t)) == NULL) {
         return NULL;
     }
+
+#if ROARING_CONTAINERS_STORE_TYPE
+    run->container_type = RUN_CONTAINER_TYPE;
+#endif
+
     if (size <= 0) {  // we don't want to rely on malloc(0)
         run->runs = NULL;
     } else if ((run->runs = roaring_typed_malloc_n(rle16_t, size)) == NULL) {

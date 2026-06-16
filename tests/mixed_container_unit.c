@@ -818,7 +818,7 @@ DEFINE_TEST(run_andnot_test) {
     assert_int_equal(RUN_CONTAINER_TYPE, run_array_container_andnot(
                                              R_small_complex, temp_ac, &BM_1));
     assert_int_equal(13, run_container_cardinality(downcast BM_1));
-    array_container_free(downcast BM_1);
+    run_container_free(downcast BM_1);
     BM_1 = NULL;
 
     array_container_free(temp_ac);

@@ -75,7 +75,7 @@ class BulkContext {
    public:
     friend class Roaring;
     using roaring_bitmap_bulk_context_t = roaring_bulk_context_t;
-    BulkContext() : context_{nullptr, 0, 0, 0} {}
+    BulkContext() : context_{} {}  // context_{} zero-initializes the context
 
     BulkContext(const BulkContext &) = delete;
     BulkContext &operator=(const BulkContext &) = delete;

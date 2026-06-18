@@ -2123,7 +2123,7 @@ static bool art_node_iterator_lower_bound(art_ref_t ref,
 }
 
 art_iterator_t art_init_iterator(art_t *art, bool first) {
-    art_iterator_t iterator = CROARING_ZERO_INITIALIZER;
+    art_iterator_t iterator = needful_struct_0;
     iterator.art = art;
     if (art->root == CROARING_ART_NULL_REF) {
         return iterator;
@@ -2184,7 +2184,7 @@ bool art_iterator_lower_bound(art_iterator_t *iterator,
 }
 
 art_iterator_t art_lower_bound(art_t *art, const art_key_chunk_t *key) {
-    art_iterator_t iterator = CROARING_ZERO_INITIALIZER;
+    art_iterator_t iterator = needful_struct_0;
     iterator.art = art;
     if (art->root != CROARING_ART_NULL_REF) {
         art_node_iterator_lower_bound(art->root, &iterator, key);
@@ -2193,7 +2193,7 @@ art_iterator_t art_lower_bound(art_t *art, const art_key_chunk_t *key) {
 }
 
 art_iterator_t art_upper_bound(art_t *art, const art_key_chunk_t *key) {
-    art_iterator_t iterator = CROARING_ZERO_INITIALIZER;
+    art_iterator_t iterator = needful_struct_0;
     iterator.art = art;
     if (art->root != CROARING_ART_NULL_REF) {
         if (art_node_iterator_lower_bound(art->root, &iterator, key) &&

@@ -731,16 +731,6 @@ static inline bool croaring_refcount_is_unique(const croaring_refcount_t *val) {
 #define CROARING_DEPRECATED
 #endif  // defined(__GNUC__) || defined(__clang__)
 
-// We want to initialize structs to zero portably (C and C++), without
-// warnings. We can do mystruct s = CROARING_ZERO_INITIALIZER;
-#if __cplusplus
-#define CROARING_ZERO_INITIALIZER \
-    {}
-#else
-#define CROARING_ZERO_INITIALIZER \
-    { 0 }
-#endif
-
 #if defined(__cplusplus)
 #define CROARING_STATIC_ASSERT(x, y) static_assert(x, y)
 #else

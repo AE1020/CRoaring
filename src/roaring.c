@@ -205,7 +205,7 @@ roaring_bitmap_t *roaring_bitmap_of(size_t n_args, ...) {
     // todo: could be greatly optimized but we do not expect this call to ever
     // include long lists
     roaring_bitmap_t *r = roaring_bitmap_create();
-    roaring_bulk_context_t context = CROARING_ZERO_INITIALIZER;
+    roaring_bulk_context_t context = needful_struct_0;
     va_list ap;
     va_start(ap, n_args);
     for (size_t i = 0; i < n_args; i++) {
@@ -1863,7 +1863,7 @@ roaring_bitmap_t *roaring_bitmap_deserialize(const void *buf) {
         if (bitmap == NULL) {
             return NULL;
         }
-        roaring_bulk_context_t context = CROARING_ZERO_INITIALIZER;
+        roaring_bulk_context_t context = needful_struct_0;
         for (uint32_t i = 0; i < card; i++) {
             uint32_t elem;
             memcpy(&elem, elems + i * sizeof(uint32_t), sizeof(elem));
@@ -1908,7 +1908,7 @@ roaring_bitmap_t *roaring_bitmap_deserialize_safe(const void *buf,
         if (bitmap == NULL) {
             return NULL;
         }
-        roaring_bulk_context_t context = CROARING_ZERO_INITIALIZER;
+        roaring_bulk_context_t context = needful_struct_0;
         for (uint32_t i = 0; i < card; i++) {
             uint32_t elem;
             memcpy(&elem, elems + i * sizeof(uint32_t), sizeof(elem));

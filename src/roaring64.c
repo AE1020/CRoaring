@@ -734,7 +734,7 @@ void roaring64_bitmap_add_many(roaring64_bitmap_t *r, size_t n_args,
         return;
     }
     const uint64_t *end = vals + n_args;
-    roaring64_bulk_context_t context = CROARING_ZERO_INITIALIZER;
+    roaring64_bulk_context_t context = needful_struct_0;
     for (const uint64_t *current_val = vals; current_val != end;
          current_val++) {
         roaring64_bitmap_add_bulk(r, &context, *current_val);
@@ -1081,7 +1081,7 @@ void roaring64_bitmap_remove_many(roaring64_bitmap_t *r, size_t n_args,
         return;
     }
     const uint64_t *end = vals + n_args;
-    roaring64_bulk_context_t context = CROARING_ZERO_INITIALIZER;
+    roaring64_bulk_context_t context = needful_struct_0;
     for (const uint64_t *current_val = vals; current_val != end;
          current_val++) {
         roaring64_bitmap_remove_bulk(r, &context, *current_val);
@@ -2762,8 +2762,7 @@ size_t roaring64_bitmap_frozen_size_in_bytes(const roaring64_bitmap_t *r) {
     size = align_size(size, 8);
     size += art_size_in_bytes(&r->art);
 
-    uint64_t total_sizes[4] =
-        CROARING_ZERO_INITIALIZER;  // Indexed by typecode.
+    uint64_t total_sizes[4] = needful_array_0;  // Indexed by typecode.
     art_iterator_t it = art_init_iterator((art_t *)&r->art, /*first=*/true);
     while (it.value != NULL) {
         leaf_t leaf = (leaf_t)*it.value;
@@ -2845,8 +2844,7 @@ size_t roaring64_bitmap_frozen_serialize(const roaring64_bitmap_t *r,
     buf += sizeof(r->capacity);
 
     // Container element counts.
-    uint64_t total_sizes[4] =
-        CROARING_ZERO_INITIALIZER;  // Indexed by typecode.
+    uint64_t total_sizes[4] = needful_array_0;  // Indexed by typecode.
     art_iterator_t it = art_init_iterator((art_t *)&r->art, /*first=*/true);
     while (it.value != NULL) {
         leaf_t leaf = (leaf_t)*it.value;

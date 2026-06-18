@@ -1773,7 +1773,7 @@ void register_add_benchmarks(std::vector<Entry> &out) {
             register_variant(
                 out, "add_bulk",
                 [](S *s) {
-                    roaring_bulk_context_t ctx = {0, 0, 0, 0};
+                    roaring_bulk_context_t ctx = needful_struct_0;
                     for (uint32_t off : s->data.offsets) {
                         for (uint32_t j = 0; j < s->data.intvlen; ++j) {
                             roaring_bitmap_add_bulk(s->r, &ctx, off + j);
@@ -2531,7 +2531,7 @@ void register_real_bitmaps(std::vector<Entry> &out, LoadedBitmaps *loaded,
             e.run = [](void *sv) -> int64_t {
                 auto *s = static_cast<S *>(sv);
                 int64_t hits = 0;
-                roaring_bulk_context_t ctx = {0, 0, 0, 0};
+                roaring_bulk_context_t ctx = needful_struct_0;
                 for (uint32_t q : s->queries) {
                     hits +=
                         roaring_bitmap_contains_bulk(s->lb->merged, &ctx, q);
@@ -2586,7 +2586,7 @@ void register_real_bitmaps(std::vector<Entry> &out, LoadedBitmaps *loaded,
             e.run = [](void *sv) -> int64_t {
                 auto *s = static_cast<S *>(sv);
                 int64_t hits = 0;
-                roaring_bulk_context_t ctx = {0, 0, 0, 0};
+                roaring_bulk_context_t ctx = needful_struct_0;
                 for (uint32_t q : s->queries_sorted) {
                     hits +=
                         roaring_bitmap_contains_bulk(s->lb->merged, &ctx, q);

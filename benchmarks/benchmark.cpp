@@ -44,6 +44,7 @@
 #include <unistd.h>
 #include <vector>
 
+#define NEEDFUL_CAST_SHORTHANDS 1  // downcast, cast(), etc.
 #include <roaring/containers/array.h>
 #include <roaring/containers/bitset.h>
 #include <roaring/containers/convert.h>
@@ -1532,10 +1533,10 @@ void register_store_loops(std::vector<Entry> &out) {
         [](S *s) -> int64_t {
             container_t *lo = NULL, *hi = NULL;
             array_container_offset(s->array, &lo, &hi, 1000);
-            int64_t card =
-                CAST_array(lo)->cardinality + CAST_array(hi)->cardinality;
-            array_container_free(CAST_array(lo));
-            array_container_free(CAST_array(hi));
+            int64_t card = cast(array_container_t *, lo)->cardinality +
+                           cast(array_container_t *, hi)->cardinality;
+            array_container_free(downcast lo);
+            array_container_free(downcast hi);
             return card;
         });
     add("bitset_container/offset",
@@ -1544,10 +1545,10 @@ void register_store_loops(std::vector<Entry> &out) {
         [](S *s) -> int64_t {
             container_t *lo = NULL, *hi = NULL;
             bitset_container_offset(s->bitset, &lo, &hi, 1000);
-            int64_t card =
-                CAST_bitset(lo)->cardinality + CAST_bitset(hi)->cardinality;
-            bitset_container_free(CAST_bitset(lo));
-            bitset_container_free(CAST_bitset(hi));
+            int64_t card = cast(bitset_container_t *, lo)->cardinality +
+                           cast(bitset_container_t *, hi)->cardinality;
+            bitset_container_free(downcast lo);
+            bitset_container_free(downcast hi);
             return card;
         });
     add("mixed/array_bitset_intersection",
@@ -1571,8 +1572,8 @@ void register_store_loops(std::vector<Entry> &out) {
         [](S *s) -> int64_t {
             container_t *dst = NULL;
             run_bitset_container_intersection(s->short_runs, s->bitset, &dst);
-            int64_t card = CAST_array(dst)->cardinality;
-            array_container_free(CAST_array(dst));
+            int64_t card = cast(array_container_t *, dst)->cardinality;
+            array_container_free(downcast dst);
             return card;
         });
     add("run_container/andnot",

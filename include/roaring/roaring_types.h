@@ -192,5 +192,11 @@ END_ROARING_EXPORTS
 #else
 #define CROARING_UNDEF_CONTAINER_SHORTHANDS 1
 #endif
+#if !defined(NEEDFUL_CAST_SHORTHANDS) || !NEEDFUL_CAST_SHORTHANDS
+#define c_cast needful_c_cast
+#define cast needful_cast
+#define downcast needful_downcast
+#define CROARING_UNDEF_CAST_SHORTHANDS 1
+#endif
 
 #endif /* ROARING_TYPES_H */

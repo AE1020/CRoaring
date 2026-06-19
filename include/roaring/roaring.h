@@ -1422,6 +1422,14 @@ END_ROARING_EXPORTS
 #undef CONTAINER_PAIR
 #undef CROARING_UNDEF_CONTAINER_SHORTHANDS
 #endif
+
+#if CROARING_UNDEF_CAST_SHORTHANDS
+#undef c_cast
+#undef cast
+#undef downcast
+#undef CROARING_UNDEF_CAST_SHORTHANDS
+#endif
+
 #endif /* ROARING_H */
 
 #ifdef __cplusplus

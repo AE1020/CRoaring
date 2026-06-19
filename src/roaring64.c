@@ -370,8 +370,7 @@ static inline void roaring64_iterator_prime(roaring64_iterator_t *it) {
     if (get_typecode(leaf) != BITSET_CONTAINER_TYPE) {
         return;
     }
-    const bitset_container_t *bc =
-        const_CAST_bitset(get_container(it->r, leaf));
+    const bitset_container_t *bc = downcast get_container(it->r, leaf);
     int32_t index = it->container_it.index;
     uint32_t wordindex = (uint32_t)index >> 6;
     uint32_t bit = (uint32_t)index & 63u;
@@ -1257,7 +1256,7 @@ bool roaring64_bitmap_remove_run_compression(roaring64_bitmap_t *r) {
     while (it.value != NULL) {
         leaf_t *leaf = (leaf_t *)it.value;
         if (get_typecode(*leaf) == RUN_CONTAINER_TYPE) {
-            run_container_t *run = CAST_run(get_container(r, *leaf));
+            run_container_t *run = downcast get_container(r, *leaf);
             int32_t card = run_container_cardinality(run);
             uint8_t new_typecode;
             container_t *new_container =
@@ -2707,13 +2706,13 @@ static inline uint32_t container_get_element_count(const container_t *c,
                                                    uint8_t typecode) {
     switch (typecode) {
         case BITSET_CONTAINER_TYPE: {
-            return ((bitset_container_t *)c)->cardinality;
+            return cast(bitset_container_t *, c)->cardinality;
         }
         case ARRAY_CONTAINER_TYPE: {
-            return ((array_container_t *)c)->cardinality;
+            return cast(array_container_t *, c)->cardinality;
         }
         case RUN_CONTAINER_TYPE: {
-            return ((run_container_t *)c)->n_runs;
+            return cast(run_container_t *, c)->n_runs;
         }
         default: {
             assert(false);
@@ -2795,19 +2794,19 @@ static inline void container_frozen_serialize(const container_t *container,
     size_t size = container_get_frozen_size(container, typecode);
     switch (typecode) {
         case BITSET_CONTAINER_TYPE: {
-            bitset_container_t *bitset = (bitset_container_t *)container;
+            const bitset_container_t *bitset = downcast container;
             memcpy(*bitsets, bitset->words, size);
             *bitsets += size;
             break;
         }
         case ARRAY_CONTAINER_TYPE: {
-            array_container_t *array = (array_container_t *)container;
+            const array_container_t *array = downcast container;
             memcpy(*arrays, array->array, size);
             *arrays += size;
             break;
         }
         case RUN_CONTAINER_TYPE: {
-            run_container_t *run = (run_container_t *)container;
+            const run_container_t *run = downcast container;
             memcpy(*runs, run->runs, size);
             *runs += size;
             break;
@@ -2966,7 +2965,7 @@ static container_t *container_frozen_view_at(
             c->cardinality = elem_count;
             c->words = (uint64_t *)*bitsets;
             *bitsets += BITSET_CONTAINER_SIZE_IN_WORDS;
-            return (container_t *)c;
+            return c;
         }
         case ARRAY_CONTAINER_TYPE: {
             array_container_t *c = &header->array;
@@ -2974,7 +2973,7 @@ static container_t *container_frozen_view_at(
             c->capacity = elem_count;
             c->array = (uint16_t *)*arrays;
             *arrays += elem_count;
-            return (container_t *)c;
+            return c;
         }
         case RUN_CONTAINER_TYPE: {
             run_container_t *c = &header->run;
@@ -2982,7 +2981,7 @@ static container_t *container_frozen_view_at(
             c->capacity = elem_count;
             c->runs = (rle16_t *)*runs;
             *runs += elem_count;
-            return (container_t *)c;
+            return c;
         }
         default:
             return NULL;
@@ -3480,7 +3479,7 @@ void roaring64_bitmap_to_uint64_array(const roaring64_bitmap_t *r,
         const container_t *c = get_container(r, leaf);
         switch (typecode) {
             case BITSET_CONTAINER_TYPE: {
-                const bitset_container_t *bc = const_CAST_bitset(c);
+                const bitset_container_t *bc = downcast c;
                 if (!roaring64_bitset_decodes_vectorized(bc)) {
                     out = roaring64_bitset_to_uint64_array(bc, high48, out);
                     break;
@@ -3501,7 +3500,7 @@ void roaring64_bitmap_to_uint64_array(const roaring64_bitmap_t *r,
                 break;
             }
             case ARRAY_CONTAINER_TYPE: {
-                const array_container_t *ac = const_CAST_array(c);
+                const array_container_t *ac = downcast c;
                 for (int32_t i = 0; i < ac->cardinality; ++i) {
                     out[i] = high48 | ac->array[i];
                 }
@@ -3509,7 +3508,7 @@ void roaring64_bitmap_to_uint64_array(const roaring64_bitmap_t *r,
                 break;
             }
             case RUN_CONTAINER_TYPE: {
-                const run_container_t *rc = const_CAST_run(c);
+                const run_container_t *rc = downcast c;
                 for (int32_t i = 0; i < rc->n_runs; ++i) {
                     uint64_t value = high48 | rc->runs[i].value;
                     for (uint32_t j = 0; j <= rc->runs[i].length; ++j) {

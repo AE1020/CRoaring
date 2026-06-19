@@ -31,6 +31,11 @@
  *
  *     https://needful.metaeducation.com
  */
+#if ROARING_USE_SHORTHANDS
+#if !defined(NEEDFUL_CAST_SHORTHANDS)
+#define NEEDFUL_CAST_SHORTHANDS 1  // cast(), downcast, nocast, etc.
+#endif
+#endif
 #include "needful.h"  // all macros prefixed with `needful_` or `NEEDFUL_`
 
 // BEGIN_ROARING_EXPORTS / END_ROARING_EXPORTS surround API declaration blocks.

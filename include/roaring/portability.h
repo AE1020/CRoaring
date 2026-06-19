@@ -728,12 +728,6 @@ static inline bool croaring_refcount_is_unique(const croaring_refcount_t *val) {
 #define CROARING_DEPRECATED
 #endif  // defined(__GNUC__) || defined(__clang__)
 
-#if defined(__cplusplus)
-#define CROARING_STATIC_ASSERT(x, y) static_assert(x, y)
-#else
-#define CROARING_STATIC_ASSERT(x, y) _Static_assert(x, y)
-#endif
-
 // We need portability.h to be included first,
 // but we also always want isadetection.h to be
 // included (right after).

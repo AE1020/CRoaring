@@ -14,7 +14,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include <roaring/portability.h>
+#include <roaring/portability.h>  // plus https://needful.metaeducation.com/
 
 BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus

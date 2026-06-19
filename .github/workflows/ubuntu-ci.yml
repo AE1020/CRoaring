@@ -29,6 +29,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: For ROARING_CPP_ENHANCED https://needful.metaeducation.com/setup
+        if: ${{ matrix.variant.name == 'enhanced' }}
+        run: |
+          git clone --depth 1 https://github.com/metaeducation/needful-enhanced include/roaring/needful-enhanced || true
+
       - name: Configure build
         run: |
           cmake \

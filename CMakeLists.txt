@@ -42,7 +42,7 @@ endif()
 option(ROARING_LINK_STATIC "Link executables (tests, benchmarks) statically" OFF)
 option(ROARING_BUILD_LTO "Build library with Link Time Optimization" OFF)
 option(ROARING_BUILD_C_AS_CPP "Build library C files (and .c test files) using C++ compilation" OFF)
-option(ROARING_CPP_ENHANCED "Enable C++ enhanced checking" OFF)
+option(ROARING_CPP_ENHANCED "Enable Needful C++ enhanced checking (requires needful-enhanced in include tree)" OFF)
 option(ROARING_SANITIZE "Sanitize addresses" OFF)
 option(ROARING_SANITIZE_THREADS "Sanitize threads" OFF)
 option(ROARING_SANITIZE_UNDEFINED "Sanitize undefined behaviors" OFF)
@@ -137,7 +137,7 @@ else()  # default project behavior when NOT building C as C++
 endif()
 
 # The C++-enhanced build is instrumented for the purposes of more compile-time
-# checks.
+# checks.  This makes use of "Needful" https://needful.metaeducation.com
 #
 # `extern "C"` is not used in the instrumented build, which allows more
 # powerful classes on interfaces, and the name mangling catches C API type
@@ -147,10 +147,14 @@ if(ROARING_CPP_ENHANCED)
   if(NOT ROARING_BUILD_C_AS_CPP)
     message(FATAL_ERROR "ROARING_CPP_ENHANCED is ON but ROARING_BUILD_C_AS_CPP is OFF--illegal configuration.")
   endif()
-  message(STATUS "ROARING_CPP_ENHANCED enabled: compilation units will define ROARING_CPP_ENHANCED=1")
-  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DROARING_CPP_ENHANCED=1")
-  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DROARING_CPP_ENHANCED=1")
+  message(STATUS "ROARING_CPP_ENHANCED enabled: compilation units will define NEEDFUL_CPP_ENHANCED=1")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DROARING_CPP_ENHANCED=1 -DNEEDFUL_CPP_ENHANCED=1")
+  set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DROARING_CPP_ENHANCED=1 -DNEEDFUL_CPP_ENHANCED=1")
+  if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/include/roaring/needful-enhanced")
+    message(FATAL_ERROR "ROARING_CPP_ENHANCED is ON but include/roaring/needful-enhanced was not found. Please clone https://github.com/metaeducation/needful-enhanced into include/roaring/needful-enhanced or disable ROARING_CPP_ENHANCED.")
+  endif()
 endif()
+
 
 add_subdirectory(src)  # MUST COME AFTER things like CMAKE_CXX_FLAGS are set
 

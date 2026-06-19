@@ -25,6 +25,14 @@
 #ifndef CROARING_INCLUDE_PORTABILITY_H_
 #define CROARING_INCLUDE_PORTABILITY_H_
 
+/*
+ * needful.h is a "list of no-op macros" serving a commentary purpose in C.
+ * Building with supplementary C++ files gives powerful static analysis:
+ *
+ *     https://needful.metaeducation.com
+ */
+#include "needful.h"  // all macros prefixed with `needful_` or `NEEDFUL_`
+
 // BEGIN_ROARING_EXPORTS / END_ROARING_EXPORTS surround API declaration blocks.
 // In a non-enhanced C++ build (.c compiled as .cpp) they make `extern "C" {`
 // and `}` to preserve C linkage.  In ROARING_CPP_ENHANCED builds the wrapper
@@ -83,6 +91,7 @@
 #ifdef __GLIBC__
 #include <malloc.h>  // this should never be needed but there are some reports that it is needed.
 #endif
+
 // alignas/alignof are keywords in C++ and in C23+, where <stdalign.h> is
 // deprecated. Only include it for C11..C17.
 #if !defined(__cplusplus) && \

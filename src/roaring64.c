@@ -1380,8 +1380,7 @@ void roaring64_bitmap_statistics(const roaring64_bitmap_t *r,
                 stat->n_bytes_run_containers += sbytes;
                 break;
             default:
-                assert(false);
-                roaring_unreachable;
+                needful_unreachable_void;
         }
         art_iterator_next(&it);
     }
@@ -2714,11 +2713,8 @@ static inline uint32_t container_get_element_count(const container_t *c,
         case RUN_CONTAINER_TYPE: {
             return cast(run_container_t *, c)->n_runs;
         }
-        default: {
-            assert(false);
-            roaring_unreachable;
-            return 0;
-        }
+        default:
+            needful_unreachable;
     }
 }
 
@@ -2734,11 +2730,8 @@ static inline size_t container_get_frozen_size(const container_t *c,
         case RUN_CONTAINER_TYPE: {
             return container_get_element_count(c, typecode) * sizeof(rle16_t);
         }
-        default: {
-            assert(false);
-            roaring_unreachable;
-            return 0;
-        }
+        default:
+            needful_unreachable;
     }
 }
 
@@ -2810,10 +2803,8 @@ static inline void container_frozen_serialize(const container_t *container,
             *runs += size;
             break;
         }
-        default: {
-            assert(false);
-            roaring_unreachable;
-        }
+        default:
+            needful_unreachable_void;
     }
 }
 
@@ -3534,8 +3525,7 @@ void roaring64_bitmap_to_uint64_array(const roaring64_bitmap_t *r,
                 break;
             }
             default:
-                assert(false);
-                roaring_unreachable;
+                needful_unreachable_void;
         }
         art_iterator_next(&it);
     }

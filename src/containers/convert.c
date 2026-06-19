@@ -323,10 +323,8 @@ container_t *convert_run_optimize(container_t *c, uint8_t typecode_original,
             cur_word = cur_word_with_1s & (cur_word_with_1s + 1);
         }
         return answer;
-    } else {
-        assert(false);
-        roaring_unreachable;
-        return NULL;
+    } else {  // branch so compiler catches branches above that don't return
+        needful_unreachable;  // (unreachable has `return` in its expansion)
     }
 }
 

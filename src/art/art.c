@@ -203,8 +203,7 @@ static inline uint64_t art_get_index(const art_t *art, const art_node_t *node,
         case CROARING_ART_NODE256_TYPE:
             return (art_node256_t *)node - (art_node256_t *)nodes;
         default:
-            assert(false);
-            return 0;
+            needful_unreachable;
     }
 }
 
@@ -1014,8 +1013,7 @@ static art_ref_t art_find_child(const art_inner_node_t *node,
         case CROARING_ART_NODE256_TYPE:
             return art_node256_find_child((art_node256_t *)node, key_chunk);
         default:
-            assert(false);
-            return CROARING_ART_NULL_REF;
+            needful_unreachable;
     }
 }
 
@@ -1036,7 +1034,7 @@ static void art_replace(art_inner_node_t *node, art_typecode_t typecode,
             art_node256_replace((art_node256_t *)node, key_chunk, new_child);
             break;
         default:
-            assert(false);
+            needful_unreachable_void;
     }
 }
 
@@ -1079,8 +1077,7 @@ static art_ref_t art_node_insert_leaf(art_t *art, art_inner_node_t *node,
             return art_node256_insert(art, (art_node256_t *)node, leaf,
                                       key_chunk);
         default:
-            assert(false);
-            return CROARING_ART_NULL_REF;
+            needful_unreachable;
     }
 }
 
@@ -1099,8 +1096,7 @@ static uint64_t art_node_get_next_free(const art_t *art, art_ref_t ref) {
         case CROARING_ART_NODE256_TYPE:
             return ((art_node256_t *)node)->next_free;
         default:
-            assert(false);
-            return 0;
+            needful_unreachable;
     }
 }
 
@@ -1123,7 +1119,7 @@ static void art_node_set_next_free(art_node_t *node, art_typecode_t typecode,
             ((art_node256_t *)node)->next_free = next_free;
             break;
         default:
-            assert(false);
+            needful_unreachable_void;
     }
 }
 
@@ -1153,8 +1149,7 @@ static art_indexed_child_t art_node_next_child(const art_node_t *node,
         case CROARING_ART_NODE256_TYPE:
             return art_node256_next_child((art_node256_t *)node, index);
         default:
-            assert(false);
-            return art_indexed_child_null();
+            needful_unreachable_struct(art_indexed_child_t);
     }
 }
 
@@ -1175,8 +1170,7 @@ static art_indexed_child_t art_node_prev_child(const art_node_t *node,
         case CROARING_ART_NODE256_TYPE:
             return art_node256_prev_child((art_node256_t *)node, index);
         default:
-            assert(false);
-            return art_indexed_child_null();
+            needful_unreachable_struct(art_indexed_child_t);
     }
 }
 
@@ -1198,8 +1192,7 @@ static art_indexed_child_t art_node_child_at(const art_node_t *node,
         case CROARING_ART_NODE256_TYPE:
             return art_node256_child_at((art_node256_t *)node, index);
         default:
-            assert(false);
-            return art_indexed_child_null();
+            needful_unreachable_struct(art_indexed_child_t);
     }
 }
 
@@ -1220,8 +1213,7 @@ static art_indexed_child_t art_node_lower_bound(const art_node_t *node,
         case CROARING_ART_NODE256_TYPE:
             return art_node256_lower_bound((art_node256_t *)node, key_chunk);
         default:
-            assert(false);
-            return art_indexed_child_null();
+            needful_unreachable_struct(art_indexed_child_t);
     }
 }
 
@@ -1584,8 +1576,7 @@ static void art_node_print_type(art_ref_t ref) {
             printf("Node256");
             return;
         default:
-            assert(false);
-            return;
+            needful_unreachable_void;
     }
 }
 
@@ -1658,8 +1649,7 @@ static void art_node_printf(const art_t *art, art_ref_t ref, uint8_t depth) {
             }
         } break;
         default:
-            assert(false);
-            break;
+            needful_unreachable_void;
     }
     depth--;
     printf("%*s", depth, "");
@@ -1743,8 +1733,7 @@ static void art_shrink_remap_children(art_node_t *node, art_typecode_t typecode,
             }
         } break;
         default:
-            assert(false);
-            break;
+            needful_unreachable_void;
     }
 }
 

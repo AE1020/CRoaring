@@ -266,15 +266,12 @@ inline int roaring_leading_zeroes(unsigned long long input_num) {
     return 63 - index;
 }
 
-/* Use #define so this is effective even under /Ob0 (no inline) */
-#define roaring_unreachable __assume(0)
 #endif  // __clang__
 
 #endif  // CROARING_REGULAR_VISUAL_STUDIO
 
 #ifndef CROARING_INTRINSICS
 #define CROARING_INTRINSICS 1
-#define roaring_unreachable __builtin_unreachable()
 /** result might be undefined when input_num is zero */
 inline int roaring_trailing_zeroes(unsigned long long input_num) {
     return __builtin_ctzll(input_num);

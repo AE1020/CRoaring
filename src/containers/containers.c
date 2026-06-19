@@ -66,8 +66,7 @@ void container_free(container_t *c, uint8_t type) {
             shared_container_free(downcast c);
             break;
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable_void;
     }
 }
 
@@ -76,15 +75,15 @@ void container_printf(const container_t *c, uint8_t type) {
     switch (type) {
         case BITSET_CONTAINER_TYPE:
             bitset_container_printf(downcast c);
-            return;
+            break;
         case ARRAY_CONTAINER_TYPE:
             array_container_printf(downcast c);
-            return;
+            break;
         case RUN_CONTAINER_TYPE:
             run_container_printf(downcast c);
-            return;
+            break;
         default:
-            roaring_unreachable;
+            needful_unreachable_void;
     }
 }
 
@@ -94,15 +93,15 @@ void container_printf_as_uint32_array(const container_t *c, uint8_t typecode,
     switch (typecode) {
         case BITSET_CONTAINER_TYPE:
             bitset_container_printf_as_uint32_array(downcast c, base);
-            return;
+            break;
         case ARRAY_CONTAINER_TYPE:
             array_container_printf_as_uint32_array(downcast c, base);
-            return;
+            break;
         case RUN_CONTAINER_TYPE:
             run_container_printf_as_uint32_array(downcast c, base);
-            return;
+            break;
         default:
-            roaring_unreachable;
+            needful_unreachable_void;
     }
 }
 
@@ -139,8 +138,7 @@ bool container_internal_validate(const container_t *container, uint8_t typecode,
         case RUN_CONTAINER_TYPE:
             return run_container_validate(downcast container, reason);
         default:
-            *reason = "invalid typecode";
-            return false;
+            needful_unreachable;
     }
 }
 
@@ -226,9 +224,7 @@ container_t *container_clone(const container_t *c, uint8_t typecode) {
             // non-COW bitmaps?
             return NULL;
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;
+            needful_unreachable;
     }
 }
 
@@ -332,9 +328,7 @@ roaring_container_iterator_t container_init_iterator(const container_t *c,
             return container_iterator_at(0);
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return container_iterator_at(0);
+            needful_unreachable_struct(roaring_container_iterator_t);
     }
 }
 
@@ -370,9 +364,7 @@ roaring_container_iterator_t container_init_iterator_last(const container_t *c,
             return container_iterator_at(run_index);
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return container_iterator_at(0);
+            needful_unreachable_struct(roaring_container_iterator_t);
     }
 }
 
@@ -406,9 +398,7 @@ bool container_iterator_lower_bound(const container_t *c, uint8_t typecode,
             return true;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return false;
+            needful_unreachable;
     }
 }
 
@@ -498,9 +488,7 @@ bool container_iterator_read_into_uint32(const container_t *c, uint8_t typecode,
             return true;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return 0;
+            needful_unreachable;
     }
 }
 
@@ -590,9 +578,7 @@ bool container_iterator_read_into_uint64(const container_t *c, uint8_t typecode,
             return true;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return 0;
+            needful_unreachable;
     }
 }
 
@@ -682,9 +668,7 @@ bool container_iterator_read_backward_into_uint32(
             return true;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return 0;
+            needful_unreachable;
     }
 }
 
@@ -770,9 +754,7 @@ bool container_iterator_read_backward_into_uint64(
             return true;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return 0;
+            needful_unreachable;
     }
 }
 
@@ -865,9 +847,7 @@ bool container_iterator_skip(const container_t *c, uint8_t typecode,
             break;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return false;
+            needful_unreachable;
     }
     *consumed_count = actually_skipped;
     return has_value;
@@ -968,9 +948,7 @@ bool container_iterator_skip_backward(const container_t *c, uint8_t typecode,
             break;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return false;
+            needful_unreachable;
     }
     *consumed_count = actually_skipped;
     return has_value;
@@ -1053,9 +1031,7 @@ uint16_t container_iterator_find_run_end(const container_t *c, uint8_t typecode,
             return run_end;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return 0;
+            needful_unreachable;
     }
 }
 
@@ -1135,9 +1111,7 @@ uint16_t container_iterator_find_run_start(const container_t *c,
             return run_start;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return 0;
+            needful_unreachable;
     }
 }
 

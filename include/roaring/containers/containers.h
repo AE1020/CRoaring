@@ -225,23 +225,16 @@ static const char *shared_container_names[] = {
 // container should not be a shared container
 static inline bitset_container_t *container_to_bitset(container_t *c,
                                                       uint8_t typecode) {
-    bitset_container_t *result = NULL;
     switch (typecode) {
         case BITSET_CONTAINER_TYPE:
             return downcast c;  // nothing to do
         case ARRAY_CONTAINER_TYPE:
-            result = bitset_container_from_array(downcast c);
-            return result;
+            return bitset_container_from_array(downcast c);
         case RUN_CONTAINER_TYPE:
-            result = bitset_container_from_run(downcast c);
-            return result;
-        case SHARED_CONTAINER_TYPE:
-            assert(false);
-            roaring_unreachable;
+            return bitset_container_from_run(downcast c);
+        default:
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;  // unreached
 }
 
 /**
@@ -259,9 +252,7 @@ static inline bitset_container_t *container_to_bitset(container_t *c,
         case SHARED_CONTAINER_TYPE:
             return container_names[3];
         default:
-            assert(false);
-            roaring_unreachable;
-            return "unknown";
+            needful_unreachable;
     }
 }*/
 
@@ -282,19 +273,14 @@ static inline const char *get_full_container_name(const container_t *c,
                     return shared_container_names[1];
                 case RUN_CONTAINER_TYPE:
                     return shared_container_names[2];
+                case SHARED_CONTAINER_TYPE:  // can't store shared in shared
                 default:
-                    assert(false);
-                    roaring_unreachable;
-                    return "unknown";
+                    needful_unreachable;
             }
             break;
         default:
-            assert(false);
-            roaring_unreachable;
-            return "unknown";
+            needful_unreachable;
     }
-    roaring_unreachable;
-    return NULL;
 }
 
 /**
@@ -310,10 +296,9 @@ static inline int container_get_cardinality(const container_t *c,
             return array_container_cardinality(downcast c);
         case RUN_CONTAINER_TYPE:
             return run_container_cardinality(downcast c);
+        default:
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;  // unreached
 }
 
 // returns true if a container is known to be full. Note that a lazy bitset
@@ -328,10 +313,9 @@ static inline bool container_is_full(const container_t *c, uint8_t typecode) {
             return array_container_cardinality(downcast c) == (1 << 16);
         case RUN_CONTAINER_TYPE:
             return run_container_is_full(downcast c);
+        default:
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;  // unreached
 }
 
 static inline int container_shrink_to_fit(container_t *c, uint8_t type) {
@@ -349,10 +333,9 @@ static inline int container_shrink_to_fit(container_t *c, uint8_t type) {
             return array_container_shrink_to_fit(downcast c);
         case RUN_CONTAINER_TYPE:
             return run_container_shrink_to_fit(downcast c);
+        default:
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;  // unreached
 }
 
 /**
@@ -426,12 +409,9 @@ static inline container_t *container_repair_after_lazy(container_t *c,
         case RUN_CONTAINER_TYPE:
             return convert_run_to_efficient_container_and_free(downcast c,
                                                                type);
-        case SHARED_CONTAINER_TYPE:
-            assert(false);
+        default:
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;  // unreached
 }
 
 /**
@@ -452,10 +432,9 @@ static inline int32_t container_write(const container_t *c, uint8_t typecode,
             return array_container_write(downcast c, buf);
         case RUN_CONTAINER_TYPE:
             return run_container_write(downcast c, buf);
+        default:
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;  // unreached
 }
 
 /**
@@ -473,10 +452,9 @@ static inline int32_t container_size_in_bytes(const container_t *c,
             return array_container_size_in_bytes(downcast c);
         case RUN_CONTAINER_TYPE:
             return run_container_size_in_bytes(downcast c);
+        default:
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;  // unreached
 }
 
 /**
@@ -507,10 +485,9 @@ static inline bool container_nonzero_cardinality(const container_t *c,
             return array_container_nonzero_cardinality(downcast c);
         case RUN_CONTAINER_TYPE:
             return run_container_nonzero_cardinality(downcast c);
+        default:
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;  // unreached
 }
 
 /**
@@ -534,10 +511,9 @@ static inline int container_to_uint32_array(uint32_t *output,
             return array_container_to_uint32_array(output, downcast c, base);
         case RUN_CONTAINER_TYPE:
             return run_container_to_uint32_array(output, downcast c, base);
+        default:
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;  // unreached
 }
 
 /**
@@ -579,9 +555,7 @@ static inline container_t *container_add(
             return c;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;
+            needful_unreachable;
     }
 }
 
@@ -624,9 +598,7 @@ static inline container_t *container_remove(
             return c;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;
+            needful_unreachable;
     }
 }
 
@@ -650,10 +622,10 @@ inline bool container_contains(
             return array_container_contains(downcast c, val);
         case RUN_CONTAINER_TYPE:
             return run_container_contains(downcast c, val);
+        case SHARED_CONTAINER_TYPE:
+            needful_unreachable;  // separate assert line for shared-in-shared
         default:
-            assert(false);
-            roaring_unreachable;
-            return false;
+            needful_unreachable;
     }
 }
 
@@ -677,9 +649,7 @@ static inline bool container_contains_range(
             return run_container_contains_range(downcast c, range_start,
                                                 range_end);
         default:
-            assert(false);
-            roaring_unreachable;
-            return false;
+            needful_unreachable;
     }
 }
 
@@ -722,9 +692,7 @@ static inline bool container_equals(const container_t *c1, uint8_t type1,
             return run_container_equals(downcast c1, downcast c2);
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return false;
+            needful_unreachable;
     }
 }
 
@@ -765,9 +733,7 @@ static inline bool container_is_subset(const container_t *c1, uint8_t type1,
             return run_container_is_subset(downcast c1, downcast c2);
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return false;
+            needful_unreachable;
     }
 }
 
@@ -849,9 +815,7 @@ static inline container_t *container_and(const container_t *c1, uint8_t type1,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;
+            needful_unreachable;
     }
 }
 
@@ -901,9 +865,7 @@ static inline int container_and_cardinality(const container_t *c1,
                                                                 downcast c1);
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return 0;
+            needful_unreachable;
     }
 }
 
@@ -943,9 +905,7 @@ static inline bool container_intersect(const container_t *c1, uint8_t type1,
             return array_run_container_intersect(downcast c2, downcast c1);
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return 0;
+            needful_unreachable;
     }
 }
 
@@ -1031,9 +991,7 @@ static inline container_t *container_iand(container_t *c1, uint8_t type1,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;
+            needful_unreachable;
     }
 }
 
@@ -1128,9 +1086,7 @@ static inline container_t *container_or(const container_t *c1, uint8_t type1,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;  // unreached
+            needful_unreachable;
     }
 }
 
@@ -1233,9 +1189,7 @@ static inline container_t *container_lazy_or(const container_t *c1,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;  // unreached
+            needful_unreachable;
     }
 }
 
@@ -1331,9 +1285,7 @@ static inline container_t *container_ior(container_t *c1, uint8_t type1,
             return c1;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;
+            needful_unreachable;
     }
 }
 
@@ -1446,9 +1398,7 @@ static inline container_t *container_lazy_ior(container_t *c1, uint8_t type1,
             return c1;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;
+            needful_unreachable;
     }
 }
 
@@ -1522,9 +1472,7 @@ static inline container_t *container_xor(const container_t *c1, uint8_t type1,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;  // unreached
+            needful_unreachable;
     }
 }
 
@@ -1558,9 +1506,7 @@ static inline void container_add_offset(const container_t *c, uint8_t type,
             run_container_offset(downcast c, lo, hi, offset);
             break;
         default:
-            assert(false);
-            roaring_unreachable;
-            break;
+            needful_unreachable_void;
     }
 }
 
@@ -1648,9 +1594,7 @@ static inline container_t *container_lazy_xor(const container_t *c1,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;  // unreached
+            needful_unreachable;
     }
 }
 
@@ -1729,9 +1673,7 @@ static inline container_t *container_ixor(container_t *c1, uint8_t type1,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;
+            needful_unreachable;
     }
 }
 
@@ -1865,9 +1807,7 @@ static inline container_t *container_andnot(const container_t *c1,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;  // unreached
+            needful_unreachable;
     }
 }
 
@@ -1943,9 +1883,7 @@ static inline container_t *container_iandnot(container_t *c1, uint8_t type1,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
-            return NULL;
+            needful_unreachable;
     }
 }
 
@@ -1966,12 +1904,8 @@ static inline bool container_iterate(const container_t *c, uint8_t type,
         case RUN_CONTAINER_TYPE:
             return run_container_iterate(downcast c, base, iterator, ptr);
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return false;
 }
 
 static inline bool container_iterate64(const container_t *c, uint8_t type,
@@ -1990,12 +1924,8 @@ static inline bool container_iterate64(const container_t *c, uint8_t type,
             return run_container_iterate64(downcast c, base, iterator,
                                            high_bits, ptr);
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return false;
 }
 
 static inline container_t *container_not(const container_t *c, uint8_t type,
@@ -2017,12 +1947,8 @@ static inline container_t *container_not(const container_t *c, uint8_t type,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return NULL;
 }
 
 static inline container_t *container_not_range(const container_t *c,
@@ -2047,14 +1973,9 @@ static inline container_t *container_not_range(const container_t *c,
             *result_type = (uint8_t)run_container_negation_range(
                 downcast c, range_start, range_end, &result);
             return result;
-
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return NULL;
 }
 
 static inline container_t *container_inot(container_t *c, uint8_t type,
@@ -2078,14 +1999,9 @@ static inline container_t *container_inot(container_t *c, uint8_t type,
             *result_type =
                 (uint8_t)run_container_negation_inplace(downcast c, &result);
             return result;
-
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return NULL;
 }
 
 static inline container_t *container_inot_range(container_t *c, uint8_t type,
@@ -2112,12 +2028,8 @@ static inline container_t *container_inot_range(container_t *c, uint8_t type,
             return result;
 
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return NULL;
 }
 
 /**
@@ -2142,12 +2054,8 @@ static inline bool container_select(const container_t *c, uint8_t type,
         case RUN_CONTAINER_TYPE:
             return run_container_select(downcast c, start_rank, rank, element);
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return false;
 }
 
 static inline uint16_t container_maximum(const container_t *c, uint8_t type) {
@@ -2160,12 +2068,8 @@ static inline uint16_t container_maximum(const container_t *c, uint8_t type) {
         case RUN_CONTAINER_TYPE:
             return run_container_maximum(downcast c);
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return false;
 }
 
 static inline uint16_t container_minimum(const container_t *c, uint8_t type) {
@@ -2178,12 +2082,8 @@ static inline uint16_t container_minimum(const container_t *c, uint8_t type) {
         case RUN_CONTAINER_TYPE:
             return run_container_minimum(downcast c);
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return false;
 }
 
 // number of values smaller or equal to x
@@ -2198,12 +2098,8 @@ static inline int container_rank(const container_t *c, uint8_t type,
         case RUN_CONTAINER_TYPE:
             return run_container_rank(downcast c, x);
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return false;
 }
 
 // number of values in [min, max], with min <= max <= 0xFFFF
@@ -2250,12 +2146,9 @@ static inline int container_range_cardinality(const container_t *c,
             return sum;
         }
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;
+    needful_unreachable;
 }
 
 // bulk version of container_rank(); return number of consumed elements
@@ -2275,12 +2168,8 @@ static inline uint32_t container_rank_many(const container_t *c, uint8_t type,
             return run_container_rank_many(downcast c, start_rank, begin, end,
                                            ans);
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return 0;
 }
 
 // return the index of x, if not exsist return -1
@@ -2295,12 +2184,8 @@ static inline int container_get_index(const container_t *c, uint8_t type,
         case RUN_CONTAINER_TYPE:
             return run_container_get_index(downcast c, x);
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
-    assert(false);
-    roaring_unreachable;
-    return false;
 }
 
 /**
@@ -2382,7 +2267,7 @@ static inline container_t *container_add_range(container_t *c, uint8_t type,
             }
         }
         default:
-            roaring_unreachable;
+            needful_unreachable;
     }
 }
 
@@ -2456,7 +2341,7 @@ static inline container_t *container_remove_range(container_t *c, uint8_t type,
             return convert_run_to_efficient_container(run, result_type);
         }
         default:
-            roaring_unreachable;
+            needful_unreachable;
     }
 }
 
@@ -2541,9 +2426,7 @@ inline bool container_iterator_next(const container_t *c, uint8_t typecode,
             return false;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return false;
+            needful_unreachable;
     }
 }
 
@@ -2604,9 +2487,7 @@ inline bool container_iterator_prev(const container_t *c, uint8_t typecode,
             return true;
         }
         default:
-            assert(false);
-            roaring_unreachable;
-            return false;
+            needful_unreachable;
     }
 }
 

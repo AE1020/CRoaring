@@ -421,8 +421,7 @@ void roaring_bitmap_statistics(const roaring_bitmap_t *r,
                 stat->n_bytes_run_containers += sbytes;
                 break;
             default:
-                assert(false);
-                roaring_unreachable;
+                needful_unreachable_void;
         }
     }
 }
@@ -3317,7 +3316,7 @@ size_t roaring_bitmap_frozen_size_in_bytes(const roaring_bitmap_t *r) {
                 break;
             }
             default:
-                roaring_unreachable;
+                needful_unreachable;
         }
     }
     num_bytes += (2 + 2 + 1) * ra->size;  // keys, counts, typecodes
@@ -3363,7 +3362,7 @@ void roaring_bitmap_frozen_serialize(const roaring_bitmap_t *r, char *buf) {
                 break;
             }
             default:
-                roaring_unreachable;
+                needful_unreachable_void;
         }
     }
 
@@ -3412,7 +3411,7 @@ void roaring_bitmap_frozen_serialize(const roaring_bitmap_t *r, char *buf) {
                 break;
             }
             default:
-                roaring_unreachable;
+                needful_unreachable_void;
         }
         memcpy(&count_zone[i], &count, 2);
         typecode_zone[i] = typecode;
@@ -3813,7 +3812,7 @@ void roaring_bitmap_word_range_to_bitset(const roaring_bitmap_t *r,
                 }
             } break;
             default:
-                roaring_unreachable;
+                needful_unreachable_void;
         }
     }
 }
@@ -3854,7 +3853,7 @@ bool roaring_bitmap_to_bitset(const roaring_bitmap_t *r, bitset_t *bitset) {
                 }
             } break;
             default:
-                roaring_unreachable;
+                needful_unreachable;
         }
     }
     return true;

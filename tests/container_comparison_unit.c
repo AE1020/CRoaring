@@ -45,8 +45,7 @@ static inline void delegated_add(container_t *container, uint8_t typecode,
             run_container_add(downcast container, val);
             break;
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable_void;
     }
 }
 
@@ -63,8 +62,7 @@ static inline container_t *container_create(uint8_t typecode) {
             result = run_container_create();
             break;
         default:
-            assert(false);
-            roaring_unreachable;
+            needful_unreachable;
     }
     assert_non_null(result);
     return result;

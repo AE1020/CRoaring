@@ -573,27 +573,28 @@ void roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
  * After calling this function, the original bitmap will be empty, and the
  * returned bitmap will contain all the values from the original bitmap.
  */
-static void move_from_roaring32_offset(roaring64_bitmap_t *dst,
-                                       roaring_bitmap_t *src,
+static void move_from_roaring32_offset(roaring64_bitmap_t *r,
+                                       roaring_bitmap_t *r32,
                                        uint32_t high_bits) {
+    roaring_array_t *ra32 = &r32->high_low_container;
+
     uint64_t key_base = ((uint64_t)high_bits) << 32;
-    uint32_t r32_size = ra_get_size(&src->high_low_container);
-    ensure_container_capacity(dst, r32_size);
+    uint32_t r32_size = ra_get_size(ra32);
+    ensure_container_capacity(r, r32_size);
     for (uint32_t i = 0; i < r32_size; ++i) {
-        uint16_t key = ra_get_key_at_index(&src->high_low_container, i);
+        uint16_t key = ra_get_key_at_index(ra32, i);
         uint8_t typecode;
-        container_t *container = ra_get_container_at_index(
-            &src->high_low_container, (uint16_t)i, &typecode);
+        container_t *container =
+            ra_get_container_at_index(ra32, (uint16_t)i, &typecode);
         container = get_writable_copy_if_shared(container, &typecode);
 
         uint8_t high48[ART_KEY_BYTES];
         uint64_t high48_bits = key_base | ((uint64_t)key << 16);
         split_key(high48_bits, high48);
-        leaf_t leaf = add_container(dst, container, typecode);
-        art_insert(&dst->art, high48, (art_val_t)leaf);
+        leaf_t leaf = add_container(r, container, typecode);
+        art_insert(&r->art, high48, (art_val_t)leaf);
     }
-    // We stole all the containers, so leave behind a size of zero
-    src->high_low_container.size = 0;
+    ra32->size = 0;  // all containers were stolen, 32-bit bitmap now empty
 }
 
 roaring64_bitmap_t *roaring64_bitmap_move_from_roaring32(
@@ -2678,9 +2679,12 @@ roaring64_bitmap_t *roaring64_bitmap_portable_deserialize_safe(
         // must also ensure the top 16 bits within each 32-bit bitmap are also
         // at least unique (we ensure they're strictly increasing as well,
         // which they must be for a _valid_ bitmap, since it's cheaper to check)
+
+        roaring_array_t *ra32 = &bitmap32->high_low_container;
+
         int32_t last_bitmap_key = -1;
-        for (int i = 0; i < bitmap32->high_low_container.size; i++) {
-            uint16_t key = bitmap32->high_low_container.keys[i];
+        for (int i = 0; i < ra32->size; i++) {
+            uint16_t key = ra32->keys[i];
             if (key <= last_bitmap_key) {
                 roaring_bitmap_free(bitmap32);
                 roaring64_bitmap_free(r);

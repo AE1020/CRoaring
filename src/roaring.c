@@ -252,7 +252,8 @@ roaring_bitmap_t *roaring_bitmap_from_range(uint64_t min, uint64_t max,
         min_tmp += gap - (gap % step);
     } while (min_tmp < max);
 
-    // cardinality of bitmap will be ((uint64_t) max - min + step - 1 ) / step
+    needful_definitely(roaring_bitmap_get_cardinality(r) ==
+                       ((uint64_t)max - min + step - 1) / step);
     return r;
 }
 

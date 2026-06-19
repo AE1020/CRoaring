@@ -220,7 +220,7 @@ void run_container_grow(run_container_t *run, int32_t min, bool copy) {
         roaring_free(run->runs);
         run->runs = roaring_typed_malloc_n(rle16_t, run->capacity);
     }
-    // We may have run->runs == NULL.
+    needful_possibly(run->runs == NULL);  // !!! callers do not check!
 }
 
 /* copy one container into another */

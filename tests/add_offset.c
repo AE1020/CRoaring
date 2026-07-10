@@ -11,7 +11,7 @@
 #include <roaring/containers/containers.h>
 #include <roaring/roaring_array.h>
 
-#ifdef __cplusplus  // stronger type checking errors if C built in C++ mode
+#ifdef __cplusplus  // stronger type checking errors with ROARING_CPP_ENHANCED
 using namespace roaring::internal;
 using namespace roaring::misc;
 #endif

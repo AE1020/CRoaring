@@ -50,11 +50,11 @@ struct bitset_s {
 typedef struct bitset_s bitset_t;
 
 /* Create a new bitset. Return NULL in case of failure. */
-bitset_t *bitset_create(void);
+Fallible(bitset_t *) bitset_create(void);
 
 /* Create a new bitset able to contain size bits. Return NULL in case of
  * failure. */
-bitset_t *bitset_create_with_capacity(size_t size);
+Fallible(bitset_t *) bitset_create_with_capacity(size_t size);
 
 /* Free memory. */
 void bitset_free(bitset_t *bitset);
@@ -66,7 +66,7 @@ void bitset_clear(bitset_t *bitset);
 void bitset_fill(bitset_t *bitset);
 
 /* Create a copy */
-bitset_t *bitset_copy(const bitset_t *bitset);
+Fallible(bitset_t *) bitset_copy(const bitset_t *bitset);
 
 /* For advanced users: Resize the bitset so that it can support newarraysize *
  * 64 bits. Return true in case of success, false for failure. Pad with zeroes

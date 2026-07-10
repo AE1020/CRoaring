@@ -47,12 +47,12 @@ extern inline bool array_container_empty(const array_container_t *array);
 extern inline bool array_container_full(const array_container_t *array);
 
 /* Create a new array with capacity size. Return NULL in case of failure. */
-array_container_t *array_container_create_given_capacity(int32_t size) {
+Fallible(array_container_t *)
+    array_container_create_given_capacity(int32_t size) {
     array_container_t *container;
-
-    if ((container = roaring_typed_malloc(array_container_t)) == NULL) {
-        return NULL;
-    }
+    return_if_none (
+        container = roaring_typed_malloc(array_container_t)
+    );
 
 #if ROARING_CONTAINERS_STORE_TYPE
     container->container_type = ARRAY_CONTAINER_TYPE;
@@ -60,10 +60,10 @@ array_container_t *array_container_create_given_capacity(int32_t size) {
 
     if (size <= 0) {  // we don't want to rely on malloc(0)
         container->array = NULL;
-    } else if ((container->array = roaring_typed_malloc_n(uint16_t, size)) ==
-               NULL) {
+    } else if (is_none(container->array =
+                           roaring_typed_malloc_n(uint16_t, size))) {
         roaring_free(container);
-        return NULL;
+        return nullptr;
     }
 
     container->capacity = size;
@@ -73,15 +73,17 @@ array_container_t *array_container_create_given_capacity(int32_t size) {
 }
 
 /* Create a new array. Return NULL in case of failure. */
-array_container_t *array_container_create(void) {
+Fallible(array_container_t *) array_container_create(void) {
     return array_container_create_given_capacity(ARRAY_DEFAULT_INIT_SIZE);
 }
 
 /* Create a new array containing all values in [min,max). */
-array_container_t *array_container_create_range(uint32_t min, uint32_t max) {
-    array_container_t *answer =
-        array_container_create_given_capacity(max - min + 1);
-    if (answer == NULL) return answer;
+Fallible(array_container_t *)
+    array_container_create_range(uint32_t min, uint32_t max) {
+    array_container_t *answer;
+    return_if_none (
+        answer = array_container_create_given_capacity(max - min + 1)
+    );
     answer->cardinality = 0;
     for (uint32_t k = min; k < max; k++) {
         answer->array[answer->cardinality++] = k;
@@ -91,17 +93,15 @@ array_container_t *array_container_create_range(uint32_t min, uint32_t max) {
 
 /* Duplicate container */
 CROARING_ALLOW_UNALIGNED
-array_container_t *array_container_clone(const array_container_t *src) {
-    array_container_t *newcontainer =
-        array_container_create_given_capacity(src->capacity);
-    if (newcontainer == NULL) return NULL;
-
-    newcontainer->cardinality = src->cardinality;
-
-    memcpy(newcontainer->array, src->array,
-           src->cardinality * sizeof(uint16_t));
-
-    return newcontainer;
+Fallible(array_container_t *)
+    array_container_clone(const array_container_t *src) {
+    array_container_t *answer;
+    return_if_none (
+        answer = array_container_create_given_capacity(src->capacity)
+    );
+    answer->cardinality = src->cardinality;
+    memcpy(answer->array, src->array, src->cardinality * sizeof(uint16_t));
+    return answer;
 }
 
 void array_container_offset(const array_container_t *c, container_t **loc,
@@ -114,7 +114,9 @@ void array_container_offset(const array_container_t *c, container_t **loc,
     const uint16_t *array = c->array;
     lo_cap = count_less(array, c->cardinality, top);
     if (loc && lo_cap) {
-        lo = array_container_create_given_capacity(lo_cap);
+        abort_if_none (
+            lo = array_container_create_given_capacity(lo_cap)
+        );
         uint16_t *out = lo->array;
         for (int i = 0; i < lo_cap; ++i) {
             out[i] = array[i] + offset;
@@ -125,7 +127,9 @@ void array_container_offset(const array_container_t *c, container_t **loc,
 
     hi_cap = c->cardinality - lo_cap;
     if (hic && hi_cap) {
-        hi = array_container_create_given_capacity(hi_cap);
+        abort_if_none (
+            hi = array_container_create_given_capacity(hi_cap)
+        );
         uint16_t *out = hi->array;
         for (int i = 0; i < hi_cap; ++i) {
             out[i] = array[lo_cap + i] + offset;

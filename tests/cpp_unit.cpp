@@ -635,7 +635,11 @@ void test_example_cpp_64(bool copy_on_write) {
 
     // test select
     uint64_t element;
-    r2.select(4, &element);
+    if (!r2.select(4, &element)) {
+        assert_true(false);
+        return;
+    }
+
     assert_true(element == 14000000000000000100ull);
 
     assert_true(r2.minimum() == 1ull);

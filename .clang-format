@@ -16,6 +16,20 @@ TypeNames:
   - cast
   - raw_cast
 
+# Needful's Fallible(T) discharge macros are written as blocks, e.g.
+#
+#     return_if_none (
+#         dst = bitset_container_create()
+#     );
+#
+# Don't let clang-format collapse their arguments onto one line.
+#
+WhitespaceSensitiveMacros:
+  - return_if_none
+  - abort_if_none
+  - tolerate_none
+  - assert_not_none
+
 IncludeBlocks: Regroup
 IncludeCategories:
   - Regex: '^<roaring/'

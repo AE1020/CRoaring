@@ -142,8 +142,10 @@ bool ra_overwrite(const roaring_array_t *source, roaring_array_t *dest,
     // we go through the containers, turning them into shared containers...
     if (copy_on_write) {
         for (int32_t i = 0; i < dest->size; ++i) {
-            source->containers[i] = get_copy_of_container(
-                source->containers[i], &source->typecodes[i], copy_on_write);
+            abort_if_none (
+                source->containers[i] = get_copy_of_container(
+                    source->containers[i], &source->typecodes[i], copy_on_write)
+            );
         }
         // we do a shallow copy to the other bitmap
         memcpy(dest->containers, source->containers,
@@ -154,8 +156,10 @@ bool ra_overwrite(const roaring_array_t *source, roaring_array_t *dest,
         memcpy(dest->typecodes, source->typecodes,
                dest->size * sizeof(uint8_t));
         for (int32_t i = 0; i < dest->size; i++) {
-            dest->containers[i] =
-                container_clone(source->containers[i], source->typecodes[i]);
+            abort_if_none (
+                dest->containers[i] =
+                    container_clone(source->containers[i], source->typecodes[i])
+            );
             if (dest->containers[i] == NULL) {
                 for (int32_t j = 0; j < i; j++) {
                     container_free(dest->containers[j], dest->typecodes[j]);
@@ -231,13 +235,17 @@ void ra_append_copy(roaring_array_t *ra, const roaring_array_t *sa,
     ra->keys[pos] = sa->keys[index];
     // the shared container will be in two bitmaps
     if (copy_on_write) {
-        sa->containers[index] = get_copy_of_container(
-            sa->containers[index], &sa->typecodes[index], copy_on_write);
+        abort_if_none (
+            sa->containers[index] = get_copy_of_container(
+                sa->containers[index], &sa->typecodes[index], copy_on_write)
+        );
         ra->containers[pos] = sa->containers[index];
         ra->typecodes[pos] = sa->typecodes[index];
     } else {
-        ra->containers[pos] =
-            container_clone(sa->containers[index], sa->typecodes[index]);
+        abort_if_none (
+            ra->containers[pos] =
+                container_clone(sa->containers[index], sa->typecodes[index])
+        );
         ra->typecodes[pos] = sa->typecodes[index];
     }
     ra->size++;
@@ -259,13 +267,17 @@ void ra_append_copy_range(roaring_array_t *ra, const roaring_array_t *sa,
         const int32_t pos = ra->size;
         ra->keys[pos] = sa->keys[i];
         if (copy_on_write) {
-            sa->containers[i] = get_copy_of_container(
-                sa->containers[i], &sa->typecodes[i], copy_on_write);
+            abort_if_none (
+                sa->containers[i] = get_copy_of_container(
+                    sa->containers[i], &sa->typecodes[i], copy_on_write)
+            );
             ra->containers[pos] = sa->containers[i];
             ra->typecodes[pos] = sa->typecodes[i];
         } else {
-            ra->containers[pos] =
-                container_clone(sa->containers[i], sa->typecodes[i]);
+            abort_if_none (
+                ra->containers[pos] =
+                    container_clone(sa->containers[i], sa->typecodes[i])
+            );
             ra->typecodes[pos] = sa->typecodes[i];
         }
         ra->size++;
@@ -305,13 +317,17 @@ void ra_append_range(roaring_array_t *ra, roaring_array_t *sa,
         const int32_t pos = ra->size;
         ra->keys[pos] = sa->keys[i];
         if (copy_on_write) {
-            sa->containers[i] = get_copy_of_container(
-                sa->containers[i], &sa->typecodes[i], copy_on_write);
+            abort_if_none (
+                sa->containers[i] = get_copy_of_container(
+                    sa->containers[i], &sa->typecodes[i], copy_on_write)
+            );
             ra->containers[pos] = sa->containers[i];
             ra->typecodes[pos] = sa->typecodes[i];
         } else {
-            ra->containers[pos] =
-                container_clone(sa->containers[i], sa->typecodes[i]);
+            abort_if_none (
+                ra->containers[pos] =
+                    container_clone(sa->containers[i], sa->typecodes[i])
+            );
             ra->typecodes[pos] = sa->typecodes[i];
         }
         ra->size++;
@@ -748,9 +764,10 @@ bool ra_portable_deserialize(roaring_array_t *answer, const char *buf,
                 return false;
             }
             // it is now safe to read
-            bitset_container_t *c = bitset_container_create_uninitialized();
-            if (c == NULL) {  // memory allocation failure
-                // Failed to allocate memory for a bitset container.
+            bitset_container_t *c;
+            if (is_none(
+                    c = bitset_container_create_uninitialized())) {  // alloc
+                                                                     // failure
                 ra_clear(answer);  // we need to clear the containers already
                                    // allocated, and the roaring array
                 return false;
@@ -781,7 +798,10 @@ bool ra_portable_deserialize(roaring_array_t *answer, const char *buf,
             }
             // it is now safe to read
 
-            run_container_t *c = run_container_create();
+            run_container_t *c;
+            tolerate_none (
+                c = run_container_create()
+            );
             if (c == NULL) {  // memory allocation failure
                 // Failed to allocate memory for a run container.
                 ra_clear(answer);  // we need to clear the containers already
@@ -803,8 +823,10 @@ bool ra_portable_deserialize(roaring_array_t *answer, const char *buf,
                 return false;
             }
             // it is now safe to read
-            array_container_t *c =
-                array_container_create_given_capacity(thiscard);
+            array_container_t *c;
+            tolerate_none (
+                c = array_container_create_given_capacity(thiscard)
+            );
             if (c == NULL) {  // memory allocation failure
                 // Failed to allocate memory for an array container.
                 ra_clear(answer);  // we need to clear the containers already

@@ -65,7 +65,10 @@ static inline container_t *containerptr_roaring_bitmap_add(roaring_bitmap_t *r,
         ra_unshare_container_at_index(ra, (uint16_t)i);
         container_t *c = ra_get_container_at_index(ra, (uint16_t)i, type);
         uint8_t new_type = *type;
-        container_t *c2 = container_add(c, val & 0xFFFF, *type, &new_type);
+        container_t *c2;
+        abort_if_none (
+            c2 = container_add(c, val & 0xFFFF, *type, &new_type)
+        );
         *index = i;
         if (c2 != c) {
             container_free(c, *type);
@@ -76,9 +79,14 @@ static inline container_t *containerptr_roaring_bitmap_add(roaring_bitmap_t *r,
             return c;
         }
     } else {
-        array_container_t *new_ac = array_container_create();
-        container_t *c =
-            container_add(new_ac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, type);
+        array_container_t *new_ac;
+        abort_if_none (
+            new_ac = array_container_create()
+        );
+        container_t *c;
+        abort_if_none (
+            c = container_add(new_ac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, type)
+        );
         // we could just assume that it stays an array container
         ra_insert_new_key_value_at(ra, -i - 1, hb, c, *type);
         *index = -i - 1;
@@ -120,8 +128,12 @@ static inline void add_bulk_impl(roaring_bitmap_t *r,
         // because we already have the container at hand, we can do the
         // insertion directly, bypassing the roaring_bitmap_add call
         uint8_t new_typecode;
-        container_t *container2 = container_add(
-            context->container, val & 0xFFFF, context->typecode, &new_typecode);
+        container_t *container2;
+        abort_if_none (
+            container2 = container_add(
+                context->container, val & 0xFFFF, context->typecode,
+                &new_typecode)
+        );
         if (container2 != context->container) {
             // rare instance when we need to change the container type
             container_free(context->container, context->typecode);
@@ -245,8 +257,11 @@ roaring_bitmap_t *roaring_bitmap_from_range(uint64_t min, uint64_t max,
         uint32_t container_max =
             (uint32_t)minimum_uint64(max - (key << 16), 1 << 16);
         uint8_t type;
-        container_t *container = container_from_range(
-            &type, container_min, container_max, (uint16_t)step);
+        container_t *container;
+        abort_if_none (
+            container = container_from_range(
+                &type, container_min, container_max, (uint16_t)step)
+        );
         ra_append(ra, (uint16_t)key, container, type);
         uint32_t gap = container_max - container_min + step - 1;
         min_tmp += gap - (gap % step);
@@ -291,16 +306,20 @@ void roaring_bitmap_add_range_closed(roaring_bitmap_t *r, uint32_t min,
 
         if (src >= 0 && ra->keys[src] == key) {
             ra_unshare_container_at_index(ra, (uint16_t)src);
-            new_container =
-                container_add_range(ra->containers[src], ra->typecodes[src],
-                                    container_min, container_max, &new_type);
+            abort_if_none (
+                new_container = container_add_range(
+                        ra->containers[src], ra->typecodes[src],
+                        container_min, container_max, &new_type)
+            );
             if (new_container != ra->containers[src]) {
                 container_free(ra->containers[src], ra->typecodes[src]);
             }
             src--;
         } else {
-            new_container = container_from_range(&new_type, container_min,
-                                                 container_max + 1, 1);
+            abort_if_none (
+                new_container = container_from_range(&new_type, container_min,
+                                                    container_max + 1, 1)
+            );
         }
         ra_replace_key_and_container_at_index(ra, dst, (uint16_t)key,
                                               new_container, new_type);
@@ -327,17 +346,18 @@ void roaring_bitmap_remove_range_closed(roaring_bitmap_t *r, uint32_t min,
         uint32_t container_max =
             (max_key == ra->keys[src]) ? (max & 0xffff) : 0xffff;
         ra_unshare_container_at_index(ra, (uint16_t)src);
-        container_t *new_container;
+        NeedfulOption(container_t *) new_container;
         uint8_t new_type;
         new_container =
             container_remove_range(ra->containers[src], ra->typecodes[src],
                                    container_min, container_max, &new_type);
+
         if (new_container != ra->containers[src]) {
             container_free(ra->containers[src], ra->typecodes[src]);
         }
         if (new_container) {
-            ra_replace_key_and_container_at_index(ra, dst, ra->keys[src],
-                                                  new_container, new_type);
+            ra_replace_key_and_container_at_index(
+                ra, dst, ra->keys[src], needful_unwrap new_container, new_type);
             dst++;
         }
         src++;
@@ -443,8 +463,10 @@ bool roaring_unshare_all(roaring_bitmap_t *r) {
     for (int i = 0; i < ra->size; ++i) {
         uint8_t typecode = ra->typecodes[i];
         if (typecode == SHARED_CONTAINER_TYPE) {
-            ra->containers[i] = get_writable_copy_if_shared(ra->containers[i],
-                                                            &ra->typecodes[i]);
+            abort_if_none (
+                ra->containers[i] = get_writable_copy_if_shared(
+                    ra->containers[i], &ra->typecodes[i])
+            );
             unshared = true;
         }
     }
@@ -590,16 +612,23 @@ void roaring_bitmap_add(roaring_bitmap_t *r, uint32_t val) {
         container_t *container =
             ra_get_container_at_index(ra, (uint16_t)i, &typecode);
         uint8_t newtypecode = typecode;
-        container_t *container2 =
-            container_add(container, val & 0xFFFF, typecode, &newtypecode);
+        container_t *container2;
+        abort_if_none (
+            container2 = container_add(container, val & 0xFFFF, typecode, &newtypecode)
+        );
         if (container2 != container) {
             container_free(container, typecode);
             ra_set_container_at_index(ra, i, container2, newtypecode);
         }
     } else {
-        array_container_t *newac = array_container_create();
-        container_t *container =
-            container_add(newac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, &typecode);
+        array_container_t *newac;
+        abort_if_none (
+            newac = array_container_create()
+        );
+        container_t *container;
+        abort_if_none (
+            container = container_add(newac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, &typecode)
+        );
         // we could just assume that it stays an array container
         ra_insert_new_key_value_at(ra, -i - 1, hb, container, typecode);
     }
@@ -621,8 +650,10 @@ bool roaring_bitmap_add_checked(roaring_bitmap_t *r, uint32_t val) {
             container_get_cardinality(container, typecode);
 
         uint8_t newtypecode = typecode;
-        container_t *container2 =
-            container_add(container, val & 0xFFFF, typecode, &newtypecode);
+        container_t *container2;
+        abort_if_none (
+            container2 = container_add(container, val & 0xFFFF, typecode, &newtypecode)
+        );
         if (container2 != container) {
             container_free(container, typecode);
             ra_set_container_at_index(ra, i, container2, newtypecode);
@@ -634,9 +665,14 @@ bool roaring_bitmap_add_checked(roaring_bitmap_t *r, uint32_t val) {
             result = oldCardinality != newCardinality;
         }
     } else {
-        array_container_t *newac = array_container_create();
-        container_t *container =
-            container_add(newac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, &typecode);
+        array_container_t *newac;
+        abort_if_none (
+           newac = array_container_create()
+        );
+        container_t *container;
+        abort_if_none (
+            container = container_add(newac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, &typecode)
+        );
         // we could just assume that it stays an array container
         ra_insert_new_key_value_at(ra, -i - 1, hb, container, typecode);
         result = true;
@@ -656,8 +692,10 @@ void roaring_bitmap_remove(roaring_bitmap_t *r, uint32_t val) {
         container_t *container =
             ra_get_container_at_index(ra, (uint16_t)i, &typecode);
         uint8_t newtypecode = typecode;
-        container_t *container2 =
-            container_remove(container, val & 0xFFFF, typecode, &newtypecode);
+        container_t *container2;
+        abort_if_none (
+            container2 = container_remove(container, val & 0xFFFF, typecode, &newtypecode)
+        );
         if (container2 != container) {
             container_free(container, typecode);
             ra_set_container_at_index(ra, i, container2, newtypecode);
@@ -686,8 +724,10 @@ bool roaring_bitmap_remove_checked(roaring_bitmap_t *r, uint32_t val) {
             container_get_cardinality(container, typecode);
 
         uint8_t newtypecode = typecode;
-        container_t *container2 =
-            container_remove(container, val & 0xFFFF, typecode, &newtypecode);
+        container_t *container2;
+        abort_if_none (
+            container2 = container_remove(container, val & 0xFFFF, typecode, &newtypecode)
+        );
         if (container2 != container) {
             container_free(container, typecode);
             ra_set_container_at_index(ra, i, container2, newtypecode);
@@ -727,9 +767,11 @@ void roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
         if (pos >= 0) {
             uint8_t new_typecode;
             container_t *new_container;
-            new_container =
-                container_remove(ra->containers[pos], vals[i] & 0xffff,
-                                 ra->typecodes[pos], &new_typecode);
+            abort_if_none (
+                new_container =
+                    container_remove(ra->containers[pos], vals[i] & 0xffff,
+                                     ra->typecodes[pos], &new_typecode)
+            );
             if (new_container != ra->containers[pos]) {
                 container_free(ra->containers[pos], ra->typecodes[pos]);
                 ra_replace_key_and_container_at_index(
@@ -771,7 +813,10 @@ roaring_bitmap_t *roaring_bitmap_and(const roaring_bitmap_t *r1,
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-            container_t *c = container_and(c1, type1, c2, type2, &result_type);
+            container_t *c;
+            abort_if_none (
+                c = container_and(c1, type1, c2, type2, &result_type)
+            );
 
             if (container_nonzero_cardinality(c, result_type)) {
                 ra_append(ra, s1, c, result_type);
@@ -859,10 +904,12 @@ void roaring_bitmap_and_inplace(roaring_bitmap_t *r1,
             // place computation would require making a copy and then doing the
             // computation in place which is likely less efficient than avoiding
             // in place entirely and always generating a new container.
-            container_t *c =
-                (type1 == SHARED_CONTAINER_TYPE)
+            container_t *c;
+            abort_if_none (
+                c = ((type1 == SHARED_CONTAINER_TYPE)
                     ? container_and(c1, type1, c2, type2, &result_type)
-                    : container_iand(c1, type1, c2, type2, &result_type);
+                    : container_iand(c1, type1, c2, type2, &result_type))
+            );
 
             if (c != c1) {  // in this instance a new container was created, and
                             // we need to free the old one
@@ -924,7 +971,10 @@ roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-            container_t *c = container_or(c1, type1, c2, type2, &result_type);
+            container_t *c;
+            abort_if_none (
+                c = container_or(c1, type1, c2, type2, &result_type)
+            );
 
             // since we assume that the initial containers are non-empty, the
             // result here
@@ -941,7 +991,9 @@ roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,
             container_t *c1 =
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
             // c1 = container_clone(c1, type1);
-            c1 = get_copy_of_container(c1, &type1, is_cow(r1));
+            abort_if_none (
+                c1 = get_copy_of_container(c1, &type1, is_cow(r1))
+            );
             if (is_cow(r1)) {
                 ra_set_container_at_index(ra1, pos1, c1, type1);
             }
@@ -954,7 +1006,9 @@ roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
             // c2 = container_clone(c2, type2);
-            c2 = get_copy_of_container(c2, &type2, is_cow(r2));
+            abort_if_none (
+                c2 = get_copy_of_container(c2, &type2, is_cow(r2))
+            );
             if (is_cow(r2)) {
                 ra_set_container_at_index(ra2, pos2, c2, type2);
             }
@@ -990,17 +1044,24 @@ static container_t *roaring_lazy_ior_pair(container_t *c1, uint8_t type1,
                                           uint8_t *result_type) {
     if ((bitsetconversion == false) ||
         (get_container_type(c1, type1) == BITSET_CONTAINER_TYPE)) {
-        c1 = get_writable_copy_if_shared(c1, &type1);
+        abort_if_none (
+            c1 = get_writable_copy_if_shared(c1, &type1)
+        );
     } else {
         // convert to bitset
         container_t *old_c1 = c1;
         uint8_t old_type1 = type1;
         c1 = container_mutable_unwrap_shared(c1, &type1);
-        c1 = container_to_bitset(c1, type1);
+        abort_if_none (
+            c1 = container_to_bitset(c1, type1)
+        );
         container_free(old_c1, old_type1);
         type1 = BITSET_CONTAINER_TYPE;
     }
-    container_t *c = container_lazy_ior(c1, type1, c2, type2, result_type);
+    container_t *c;
+    abort_if_none (
+        c = container_lazy_ior(c1, type1, c2, type2, result_type)
+    );
     if (c != c1) {  // in this instance a new container was created,
                     // and we need to free the old one
         container_free(c1, type1);
@@ -1020,10 +1081,14 @@ static container_t *roaring_lazy_ixor_pair(container_t *c1, uint8_t type1,
     // in place entirely and always generating a new container.
     container_t *c;
     if (type1 == SHARED_CONTAINER_TYPE) {
-        c = container_lazy_xor(c1, type1, c2, type2, result_type);
+        abort_if_none (
+            c = container_lazy_xor(c1, type1, c2, type2, result_type)
+        );
         shared_container_free(downcast c1);  // release
     } else {
-        c = container_lazy_ixor(c1, type1, c2, type2, result_type);
+        abort_if_none (
+            c = container_lazy_ixor(c1, type1, c2, type2, result_type)
+        );
     }
     return c;
 }
@@ -1081,8 +1146,11 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
             left++;
         } else if (k1 > k2) {
             uint8_t type2 = ra2->typecodes[right];
-            container_t *c2 =
-                get_copy_of_container(ra2->containers[right], &type2, cow2);
+            container_t *c2;
+            abort_if_none (
+                c2 = get_copy_of_container(ra2->containers[right], &type2,
+                                           cow2)
+            );
             if (cow2) {
                 ra_set_container_at_index(ra2, right, c2, type2);
             }
@@ -1102,7 +1170,9 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
                     c = container_xor(c1, type1, c2, type2, &result_type);
                     shared_container_free(downcast c1);
                 } else {
-                    c = container_ixor(c1, type1, c2, type2, &result_type);
+                    abort_if_none (
+                        c = container_ixor(c1, type1, c2, type2, &result_type)
+                    );
                 }
                 if (container_nonzero_cardinality(c, result_type)) {
                     ra_append(&merged, k1, c, result_type);
@@ -1112,10 +1182,12 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
             } else if (container_is_full(c1, type1)) {
                 ra_append(&merged, k1, c1, type1);
             } else if (op == ROARING_MERGE_OR) {
-                container_t *c =
-                    (type1 == SHARED_CONTAINER_TYPE)
+                container_t *c;
+                abort_if_none (
+                    c = ((type1 == SHARED_CONTAINER_TYPE)
                         ? container_or(c1, type1, c2, type2, &result_type)
-                        : container_ior(c1, type1, c2, type2, &result_type);
+                        : container_ior(c1, type1, c2, type2, &result_type))
+                );
                 if (c != c1) {
                     container_free(c1, type1);
                 }
@@ -1136,8 +1208,10 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
     }
     for (; right < length2; right++) {
         uint8_t type2 = ra2->typecodes[right];
-        container_t *c2 =
-            get_copy_of_container(ra2->containers[right], &type2, cow2);
+        container_t *c2;
+        abort_if_none (
+            c2 = get_copy_of_container(ra2->containers[right], &type2, cow2)
+        );
         if (cow2) {
             ra_set_container_at_index(ra2, right, c2, type2);
         }
@@ -1177,10 +1251,12 @@ static void roaring_inplace_union_few(roaring_bitmap_t *x1,
         if (container_is_full(c1, type1)) continue;
         container_t *c2 = ra2->containers[pos2];
         uint8_t type2 = ra2->typecodes[pos2];
-        container_t *c =
-            (type1 == SHARED_CONTAINER_TYPE)
+        container_t *c;
+        abort_if_none (
+            c = ((type1 == SHARED_CONTAINER_TYPE)
                 ? container_or(c1, type1, c2, type2, &result_type)
-                : container_ior(c1, type1, c2, type2, &result_type);
+                : container_ior(c1, type1, c2, type2, &result_type))
+        );
         if (c != c1) {
             container_free(c1, type1);
         }
@@ -1206,8 +1282,10 @@ static void roaring_inplace_union_few(roaring_bitmap_t *x1,
         memmove(ra1->typecodes + dst, ra1->typecodes + i, n * sizeof(uint8_t));
         dst--;
         uint8_t type2 = ra2->typecodes[pos2];
-        container_t *c2 =
-            get_copy_of_container(ra2->containers[pos2], &type2, cow2);
+        container_t *c2;
+        abort_if_none (
+            c2 = get_copy_of_container(ra2->containers[pos2], &type2, cow2)
+        );
         if (cow2) {
             ra_set_container_at_index(ra2, pos2, c2, type2);
         }
@@ -1252,11 +1330,12 @@ void roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
             if (!container_is_full(c1, type1)) {
                 container_t *c2 =
                     ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-                container_t *c =
-                    (type1 == SHARED_CONTAINER_TYPE)
+                container_t *c;
+                abort_if_none (
+                    c = ((type1 == SHARED_CONTAINER_TYPE)
                         ? container_or(c1, type1, c2, type2, &result_type)
-                        : container_ior(c1, type1, c2, type2, &result_type);
-
+                        : container_ior(c1, type1, c2, type2, &result_type))
+                );
                 if (c != c1) {  // in this instance a new container was created,
                                 // and we need to free the old one
                     container_free(c1, type1);
@@ -1332,7 +1411,9 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
         } else if (s1 < s2) {  // s1 < s2
             container_t *c1 =
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
-            c1 = get_copy_of_container(c1, &type1, is_cow(r1));
+            abort_if_none (
+                c1 = get_copy_of_container(c1, &type1, is_cow(r1))
+            );
             if (is_cow(r1)) {
                 ra_set_container_at_index(ra1, pos1, c1, type1);
             }
@@ -1344,7 +1425,9 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
         } else {  // s1 > s2
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-            c2 = get_copy_of_container(c2, &type2, is_cow(r2));
+            abort_if_none (
+                c2 = get_copy_of_container(c2, &type2, is_cow(r2))
+            );
             if (is_cow(r2)) {
                 ra_set_container_at_index(ra2, pos2, c2, type2);
             }
@@ -1406,10 +1489,14 @@ void roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
 
             container_t *c;
             if (type1 == SHARED_CONTAINER_TYPE) {
-                c = container_xor(c1, type1, c2, type2, &result_type);
+                abort_if_none (
+                    c = container_xor(c1, type1, c2, type2, &result_type)
+                );
                 shared_container_free(downcast c1);  // so release
             } else {
-                c = container_ixor(c1, type1, c2, type2, &result_type);
+                abort_if_none (
+                    c = container_ixor(c1, type1, c2, type2, &result_type)
+                );
             }
 
             if (container_nonzero_cardinality(c, result_type)) {
@@ -1478,8 +1565,10 @@ roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-            container_t *c =
-                container_andnot(c1, type1, c2, type2, &result_type);
+            container_t *c;
+            abort_if_none (
+                c = container_andnot(c1, type1, c2, type2, &result_type)
+            );
 
             if (container_nonzero_cardinality(c, result_type)) {
                 ra_append(ra, s1, c, result_type);
@@ -1552,10 +1641,14 @@ void roaring_bitmap_andnot_inplace(roaring_bitmap_t *r1,
 
             container_t *c;
             if (type1 == SHARED_CONTAINER_TYPE) {
-                c = container_andnot(c1, type1, c2, type2, &result_type);
+                abort_if_none (
+                    c = container_andnot(c1, type1, c2, type2, &result_type)
+                );
                 shared_container_free(downcast c1);  // release
             } else {
-                c = container_iandnot(c1, type1, c2, type2, &result_type);
+                abort_if_none (
+                    c = container_iandnot(c1, type1, c2, type2, &result_type)
+                );
             }
 
             if (container_nonzero_cardinality(c, result_type)) {
@@ -1721,7 +1814,10 @@ bool roaring_bitmap_run_optimize(roaring_bitmap_t *r) {
             ra, (uint16_t)i);  // TODO: this introduces extra cloning!
         container_t *c =
             ra_get_container_at_index(ra, (uint16_t)i, &type_original);
-        container_t *c1 = convert_run_optimize(c, type_original, &type_after);
+        container_t *c1;
+        abort_if_none (
+            c1 = convert_run_optimize(c, type_original, &type_after)
+        );
         if (type_after == RUN_CONTAINER_TYPE) {
             answer = true;
         }
@@ -1762,15 +1858,21 @@ bool roaring_bitmap_remove_run_compression(roaring_bitmap_t *r) {
                 run_container_t *truec =
                     downcast cast(shared_container_t *, c)->container;
                 int32_t card = run_container_cardinality(truec);
-                container_t *c1 = convert_to_bitset_or_array_container(
-                    truec, card, &type_after);
+                container_t *c1;
+                abort_if_none (
+                    c1 = convert_to_bitset_or_array_container(
+                            truec, card, &type_after)
+                );
                 shared_container_free(downcast c);  // frees run as needed
                 ra_set_container_at_index(ra, i, c1, type_after);
 
             } else {
                 int32_t card = run_container_cardinality(downcast c);
-                container_t *c1 = convert_to_bitset_or_array_container(
-                    downcast c, card, &type_after);
+                container_t *c1;
+                abort_if_none (
+                    c1 = convert_to_bitset_or_array_container(
+                            downcast c, card, &type_after)
+                );
                 run_container_free(downcast c);
                 ra_set_container_at_index(ra, i, c1, type_after);
             }
@@ -2375,9 +2477,11 @@ static void inplace_flip_container(roaring_array_t *x1_arr, uint16_t hb,
     if (i >= 0) {
         container_t *container_to_flip =
             ra_get_container_at_index(x1_arr, (uint16_t)i, &ctype_in);
-        flipped_container = container_inot_range(
-            container_to_flip, ctype_in, (uint32_t)lb_start,
-            (uint32_t)(lb_end + 1), &ctype_out);
+        abort_if_none (
+            flipped_container = container_inot_range(
+                container_to_flip, ctype_in, (uint32_t)lb_start,
+                (uint32_t)(lb_end + 1), &ctype_out)
+        );
         // if a new container was created, the old one was already freed
         if (container_nonzero_cardinality(flipped_container, ctype_out)) {
             ra_set_container_at_index(x1_arr, i, flipped_container, ctype_out);
@@ -2387,8 +2491,10 @@ static void inplace_flip_container(roaring_array_t *x1_arr, uint16_t hb,
         }
 
     } else {
-        flipped_container = container_range_of_ones(
-            (uint32_t)lb_start, (uint32_t)(lb_end + 1), &ctype_out);
+        abort_if_none (
+            flipped_container = container_range_of_ones(
+                (uint32_t)lb_start, (uint32_t)(lb_end + 1), &ctype_out)
+        );
         ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
                                    ctype_out);
     }
@@ -2401,8 +2507,10 @@ static void inplace_fully_flip_container(roaring_array_t *x1_arr, uint16_t hb) {
     if (i >= 0) {
         container_t *container_to_flip =
             ra_get_container_at_index(x1_arr, (uint16_t)i, &ctype_in);
-        flipped_container =
-            container_inot(container_to_flip, ctype_in, &ctype_out);
+        abort_if_none (
+            flipped_container =
+                container_inot(container_to_flip, ctype_in, &ctype_out)
+        );
 
         if (container_nonzero_cardinality(flipped_container, ctype_out)) {
             ra_set_container_at_index(x1_arr, i, flipped_container, ctype_out);
@@ -2412,7 +2520,9 @@ static void inplace_fully_flip_container(roaring_array_t *x1_arr, uint16_t hb) {
         }
 
     } else {
-        flipped_container = container_range_of_ones(0U, 0x10000U, &ctype_out);
+        abort_if_none (
+            flipped_container = container_range_of_ones(0U, 0x10000U, &ctype_out)
+        );
         ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
                                    ctype_out);
     }
@@ -2464,7 +2574,9 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
             if (lb_start == 0 && lb_end == 0xFFFF) {
                 // A full container flips to nothing.
                 if (container_is_full(c, ctype_in)) continue;
-                flipped = container_not(c, ctype_in, &ctype_out);
+                abort_if_none (
+                    flipped = container_not(c, ctype_in, &ctype_out)
+                );
             } else {
                 flipped = container_not_range(c, ctype_in, lb_start, lb_end + 1,
                                               &ctype_out);
@@ -2474,7 +2586,10 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
                 continue;
             }
         } else {
-            flipped = container_range_of_ones(lb_start, lb_end + 1, &ctype_out);
+            abort_if_none (
+                flipped = container_range_of_ones(lb_start, lb_end + 1,
+                                                  &ctype_out)
+            );
         }
         ra_append(ra, (uint16_t)hb, flipped, ctype_out);
     }
@@ -2547,7 +2662,9 @@ static void offset_append_with_merge(roaring_array_t *ra, int k, container_t *c,
     // we have the certainty it's not a shared container.
     // The same applies to c, as it's the result of calling container_offset.
     last_c = ra_get_container_at_index(ra, (uint16_t)(size - 1), &last_t);
-    new_c = container_ior(last_c, last_t, c, t, &new_t);
+    abort_if_none (
+        new_c = container_ior(last_c, last_t, c, t, &new_t)
+    );
 
     ra_set_container_at_index(ra, size - 1, new_c, new_t);
 
@@ -2672,14 +2789,20 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
                 (get_container_type(c2, type2) != BITSET_CONTAINER_TYPE)) {
                 container_t *newc1 =
                     container_mutable_unwrap_shared(c1, &type1);
-                newc1 = container_to_bitset(newc1, type1);
+                abort_if_none (
+                    newc1 = container_to_bitset(newc1, type1)
+                );
                 type1 = BITSET_CONTAINER_TYPE;
-                c = container_lazy_ior(newc1, type1, c2, type2, &result_type);
+                abort_if_none (
+                    c = container_lazy_ior(newc1, type1, c2, type2, &result_type)
+                );
                 if (c != newc1) {  // should not happen
                     container_free(newc1, type1);
                 }
             } else {
-                c = container_lazy_or(c1, type1, c2, type2, &result_type);
+                abort_if_none (
+                    c = container_lazy_or(c1, type1, c2, type2, &result_type)
+                );
             }
             // since we assume that the initial containers are non-empty,
             // the
@@ -2696,7 +2819,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
         } else if (s1 < s2) {  // s1 < s2
             container_t *c1 =
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
-            c1 = get_copy_of_container(c1, &type1, is_cow(r1));
+            abort_if_none (
+                c1 = get_copy_of_container(c1, &type1, is_cow(r1))
+            );
             if (is_cow(r1)) {
                 ra_set_container_at_index(ra1, pos1, c1, type1);
             }
@@ -2708,7 +2833,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
         } else {  // s1 > s2
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-            c2 = get_copy_of_container(c2, &type2, is_cow(r2));
+            abort_if_none (
+                c2 = get_copy_of_container(c2, &type2, is_cow(r2))
+            );
             if (is_cow(r2)) {
                 ra_set_container_at_index(ra2, pos2, c2, type2);
             }
@@ -2812,8 +2939,10 @@ roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-            container_t *c =
-                container_lazy_xor(c1, type1, c2, type2, &result_type);
+            container_t *c;
+            abort_if_none (
+                c = container_lazy_xor(c1, type1, c2, type2, &result_type)
+            );
 
             if (container_nonzero_cardinality(c, result_type)) {
                 ra_append(ra, s1, c, result_type);
@@ -2831,7 +2960,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,
         } else if (s1 < s2) {  // s1 < s2
             container_t *c1 =
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
-            c1 = get_copy_of_container(c1, &type1, is_cow(r1));
+            abort_if_none (
+                c1 = get_copy_of_container(c1, &type1, is_cow(r1))
+            );
             if (is_cow(r1)) {
                 ra_set_container_at_index(ra1, pos1, c1, type1);
             }
@@ -2843,7 +2974,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,
         } else {  // s1 > s2
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-            c2 = get_copy_of_container(c2, &type2, is_cow(r2));
+            abort_if_none (
+                c2 = get_copy_of_container(c2, &type2, is_cow(r2))
+            );
             if (is_cow(r2)) {
                 ra_set_container_at_index(ra2, pos2, c2, type2);
             }

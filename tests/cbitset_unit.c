@@ -3,6 +3,7 @@
 #include <stdlib.h>
 
 #include <roaring/bitset/bitset.h>
+#include <roaring/portability.h>
 
 #include "test.h"
 
@@ -19,7 +20,7 @@ int compute_cardinality(bitset_t *b) {
 }
 
 DEFINE_TEST(test_iterate) {
-    bitset_t *b = bitset_create();
+    bitset_t *b = infallible bitset_create();
     for (int k = 0; k < 1000; ++k) bitset_set(b, 3 * k);
     assert_true(bitset_count(b) == 1000);
     assert_true(compute_cardinality(b) == 1000);
@@ -33,7 +34,7 @@ DEFINE_TEST(test_iterate) {
 }
 
 DEFINE_TEST(test_next_bits_iterate) {
-    bitset_t *b = bitset_create();
+    bitset_t *b = infallible bitset_create();
     for (int i = 0; i < 100; i++) bitset_set(b, i);
     for (int i = 1000; i < 1100; i += 2) bitset_set(b, i);
 
@@ -70,7 +71,7 @@ bool increment(size_t value, void *param) {
 }
 
 DEFINE_TEST(test_iterate2) {
-    bitset_t *b = bitset_create();
+    bitset_t *b = infallible bitset_create();
     for (int k = 0; k < 1000; ++k) bitset_set(b, 3 * k);
     assert_true(compute_cardinality(b) == 1000);
     assert_true(bitset_count(b) == 1000);
@@ -81,7 +82,7 @@ DEFINE_TEST(test_iterate2) {
 }
 
 DEFINE_TEST(test_construct) {
-    bitset_t *b = bitset_create();
+    bitset_t *b = infallible bitset_create();
     for (int k = 0; k < 1000; ++k) bitset_set(b, 3 * k);
     assert_true(compute_cardinality(b) == 1000);
     assert_true(bitset_count(b) == 1000);
@@ -91,7 +92,7 @@ DEFINE_TEST(test_construct) {
 }
 
 DEFINE_TEST(test_max_min) {
-    bitset_t *b = bitset_create();
+    bitset_t *b = infallible bitset_create();
     assert_true(bitset_empty(b));
     for (size_t k = 100; k < 1000; ++k) {
         bitset_set(b, 3 * k);
@@ -103,7 +104,7 @@ DEFINE_TEST(test_max_min) {
 
 DEFINE_TEST(test_shift_left) {
     for (size_t sh = 0; sh < 256; sh++) {
-        bitset_t *b = bitset_create();
+        bitset_t *b = infallible bitset_create();
         int power = 3;
         size_t s1 = 100;
         size_t s2 = 5000;
@@ -125,7 +126,7 @@ DEFINE_TEST(test_shift_left) {
 /* Shifting an empty bitset left leaves it empty. */
 DEFINE_TEST(test_shift_left_empty) {
     for (size_t sh = 0; sh < 256; sh++) {
-        bitset_t *b = bitset_create();
+        bitset_t *b = infallible bitset_create();
         bitset_shift_left(b, sh);
         assert_true(bitset_empty(b));
         bitset_free(b);
@@ -134,7 +135,7 @@ DEFINE_TEST(test_shift_left_empty) {
 
 /* A shift too large for the bitset to grow to leaves it unchanged. */
 DEFINE_TEST(test_shift_left_resize_fails) {
-    bitset_t *b = bitset_create();
+    bitset_t *b = infallible bitset_create();
     bitset_set(b, 3);
     bitset_shift_left(b, SIZE_MAX);       // not a multiple of 64
     bitset_shift_left(b, SIZE_MAX - 63);  // a multiple of 64
@@ -145,7 +146,7 @@ DEFINE_TEST(test_shift_left_resize_fails) {
 }
 
 DEFINE_TEST(test_set_to_val) {
-    bitset_t *b = bitset_create();
+    bitset_t *b = infallible bitset_create();
     bitset_set_to_value(b, 1, true);
     bitset_set_to_value(b, 1, false);
     bitset_set_to_value(b, 10, false);
@@ -157,7 +158,7 @@ DEFINE_TEST(test_set_to_val) {
 
 DEFINE_TEST(test_shift_right) {
     for (size_t sh = 0; sh < 256; sh++) {
-        bitset_t *b = bitset_create();
+        bitset_t *b = infallible bitset_create();
         int power = 3;
         size_t s1 = 100 + sh;
         size_t s2 = s1 + 5000;
@@ -179,7 +180,7 @@ DEFINE_TEST(test_shift_right_past_size) {
     const size_t values[] = {0, 1, 63, 64, 70, 127};  // two words
     const size_t count = sizeof(values) / sizeof(values[0]);
     for (size_t sh = 0; sh < 256; sh++) {
-        bitset_t *b = bitset_create();
+        bitset_t *b = infallible bitset_create();
         for (size_t k = 0; k < count; ++k) {
             bitset_set(b, values[k]);
         }
@@ -203,7 +204,7 @@ DEFINE_TEST(test_shift_right_past_size) {
 /* Shifting an empty bitset right leaves it empty. */
 DEFINE_TEST(test_shift_right_empty) {
     for (size_t sh = 0; sh < 256; sh++) {
-        bitset_t *b = bitset_create();
+        bitset_t *b = infallible bitset_create();
         bitset_shift_right(b, sh);
         assert_true(bitset_empty(b));
         bitset_free(b);
@@ -213,7 +214,8 @@ DEFINE_TEST(test_shift_right_empty) {
 /* Trimming a bitset whose words are all zero leaves an empty bitset that can
  * still be used. */
 DEFINE_TEST(test_trim_all_zero) {
-    bitset_t *b = bitset_create_with_capacity(128);  // two zero words
+    bitset_t *b =
+        infallible bitset_create_with_capacity(128);  // two zero words
     assert_true(bitset_trim(b));
     assert_true(bitset_size_in_words(b) == 0);
     assert_true(bitset_empty(b));
@@ -224,8 +226,8 @@ DEFINE_TEST(test_trim_all_zero) {
 }
 
 DEFINE_TEST(test_union_intersection) {
-    bitset_t *b1 = bitset_create();
-    bitset_t *b2 = bitset_create();
+    bitset_t *b1 = infallible bitset_create();
+    bitset_t *b2 = infallible bitset_create();
 
     for (int k = 0; k < 1000; ++k) {
         bitset_set(b1, 2 * k);
@@ -252,8 +254,8 @@ DEFINE_TEST(test_union_intersection) {
 }
 
 DEFINE_TEST(test_counts) {
-    bitset_t *b1 = bitset_create();
-    bitset_t *b2 = bitset_create();
+    bitset_t *b1 = infallible bitset_create();
+    bitset_t *b2 = infallible bitset_create();
 
     for (int k = 0; k < 1000; ++k) {
         bitset_set(b1, 2 * k);
@@ -269,8 +271,8 @@ DEFINE_TEST(test_counts) {
 Checks bitsets_disjoint() returns that they are disjoint, then sets a common
 bit between both sets and checks that they are no longer disjoint. */
 DEFINE_TEST(test_disjoint) {
-    bitset_t *evens = bitset_create();
-    bitset_t *odds = bitset_create();
+    bitset_t *evens = infallible bitset_create();
+    bitset_t *odds = infallible bitset_create();
 
     for (int i = 0; i < 1000; i++) {
         if (i % 2 == 0)
@@ -294,8 +296,8 @@ DEFINE_TEST(test_disjoint) {
 Checks that bitsets_intersect() returns that they do not intersect, then sets
 a common bit and checks that they now intersect. */
 DEFINE_TEST(test_intersects) {
-    bitset_t *evens = bitset_create();
-    bitset_t *odds = bitset_create();
+    bitset_t *evens = infallible bitset_create();
+    bitset_t *odds = infallible bitset_create();
 
     for (int i = 0; i < 1000; i++) {
         if (i % 2 == 0)
@@ -322,8 +324,8 @@ DEFINE_TEST(test_contains_all_different_sizes) {
     const size_t superset_size = 10;
     const size_t subset_size = 5;
 
-    bitset_t *superset = bitset_create_with_capacity(superset_size);
-    bitset_t *subset = bitset_create_with_capacity(subset_size);
+    bitset_t *superset = infallible bitset_create_with_capacity(superset_size);
+    bitset_t *subset = infallible bitset_create_with_capacity(subset_size);
 
     bitset_set(superset, 1);
     bitset_set(superset, subset_size - 1);
@@ -344,8 +346,8 @@ even bits set in the same range. Checks that the bitset_contains_all()
 returns true, then sets a single bit at 1001 in the prior subset and checks that
 bitset_contains_all() returns false. */
 DEFINE_TEST(test_contains_all) {
-    bitset_t *superset = bitset_create();
-    bitset_t *subset = bitset_create();
+    bitset_t *superset = infallible bitset_create();
+    bitset_t *subset = infallible bitset_create();
 
     for (int i = 0; i < 1000; i++) {
         bitset_set(superset, i);

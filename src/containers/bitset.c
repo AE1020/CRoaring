@@ -61,12 +61,11 @@ void bitset_container_set_all(bitset_container_t *bitset) {
     bitset->cardinality = (1 << 16);
 }
 
-static bitset_container_t *bitset_container_allocate(void) {
-    bitset_container_t *bitset = roaring_typed_malloc(bitset_container_t);
-
-    if (!bitset) {
-        return NULL;
-    }
+static Fallible(bitset_container_t *) bitset_container_allocate(void) {
+    bitset_container_t *bitset;
+    return_if_none (
+        bitset = roaring_typed_malloc(bitset_container_t)
+    );
 
 #if ROARING_CONTAINERS_STORE_TYPE
     bitset->container_type = BITSET_CONTAINER_TYPE;
@@ -87,25 +86,27 @@ static bitset_container_t *bitset_container_allocate(void) {
         align_size, sizeof(uint64_t) * BITSET_CONTAINER_SIZE_IN_WORDS);
     if (!bitset->words) {
         roaring_free(bitset);
-        return NULL;
+        return nullptr;
     }
     return bitset;
 }
 
 /* Create a new bitset. Return NULL in case of failure. */
-bitset_container_t *bitset_container_create(void) {
-    bitset_container_t *bitset = bitset_container_allocate();
-    if (bitset) {
-        bitset_container_clear(bitset);
-    }
+Fallible(bitset_container_t *) bitset_container_create(void) {
+    bitset_container_t *bitset;
+    return_if_none (
+        bitset = bitset_container_allocate()
+    );
+    bitset_container_clear(bitset);
     return bitset;
 }
 
-bitset_container_t *bitset_container_create_uninitialized(void) {
-    bitset_container_t *bitset = bitset_container_allocate();
-    if (bitset) {
-        bitset->cardinality = 0;
-    }
+Fallible(bitset_container_t *) bitset_container_create_uninitialized(void) {
+    bitset_container_t *bitset;
+    return_if_none (
+        bitset = bitset_container_allocate()
+    );
+    bitset->cardinality = 0;
     return bitset;
 }
 
@@ -154,12 +155,12 @@ void bitset_container_free(bitset_container_t *bitset) {
 
 /* duplicate container. */
 CROARING_ALLOW_UNALIGNED
-bitset_container_t *bitset_container_clone(const bitset_container_t *src) {
-    bitset_container_t *bitset = roaring_typed_malloc(bitset_container_t);
-
-    if (!bitset) {
-        return NULL;
-    }
+Fallible(bitset_container_t *)
+    bitset_container_clone(const bitset_container_t *src) {
+    bitset_container_t *bitset;
+    return_if_none (
+        bitset = roaring_typed_malloc(bitset_container_t)
+    );
 
 #if ROARING_CONTAINERS_STORE_TYPE
     bitset->container_type = BITSET_CONTAINER_TYPE;
@@ -179,7 +180,7 @@ bitset_container_t *bitset_container_clone(const bitset_container_t *src) {
         align_size, sizeof(uint64_t) * BITSET_CONTAINER_SIZE_IN_WORDS);
     if (!bitset->words) {
         roaring_free(bitset);
-        return NULL;
+        return nullptr;
     }
     bitset->cardinality = src->cardinality;
     memcpy(bitset->words, src->words,
@@ -199,7 +200,9 @@ void bitset_container_offset(const bitset_container_t *c, container_t **loc,
 
     const uint64_t *words = c->words;
     if (loc != NULL) {
-        bc = bitset_container_create();
+        abort_if_none (
+            bc = bitset_container_create()
+        );
         uint64_t *out = bc->words + b;
         if (i == 0) {
             memcpy(out, words, 8 * end);
@@ -230,7 +233,9 @@ void bitset_container_offset(const bitset_container_t *c, container_t **loc,
     }
 
     if (bc == NULL || bc->cardinality != 0) {
-        bc = bitset_container_create();
+        abort_if_none (
+            bc = bitset_container_create()
+        );
     }
 
     uint64_t *out = bc->words;

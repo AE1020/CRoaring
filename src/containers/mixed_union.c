@@ -165,7 +165,9 @@ bool array_array_container_union(const array_container_t *src_1,
                                  container_t **dst) {
     int totalCardinality = src_1->cardinality + src_2->cardinality;
     if (totalCardinality <= DEFAULT_MAX_SIZE) {
-        *dst = array_container_create_given_capacity(totalCardinality);
+        tolerate_none (
+            *dst = array_container_create_given_capacity(totalCardinality)
+        );
         if (*dst != NULL) {
             array_container_union(src_1, src_2, downcast *dst);
         } else {
@@ -173,7 +175,9 @@ bool array_array_container_union(const array_container_t *src_1,
         }
         return false;  // not a bitset
     }
-    *dst = bitset_container_create();
+    tolerate_none (
+        *dst = bitset_container_create()
+    );
     bool returnval = true;  // expect a bitset
     if (*dst != NULL) {
         bitset_container_t *ourbitset = downcast *dst;
@@ -181,9 +185,10 @@ bool array_array_container_union(const array_container_t *src_1,
         ourbitset->cardinality = (int32_t)bitset_set_list_withcard(
             ourbitset->words, src_1->cardinality, src_2->array,
             src_2->cardinality);
-        if (ourbitset->cardinality <= DEFAULT_MAX_SIZE) {
-            // need to convert!
-            *dst = array_container_from_bitset(ourbitset);
+        if (ourbitset->cardinality <= DEFAULT_MAX_SIZE) {  // need to convert!
+            tolerate_none (
+                *dst = array_container_from_bitset(ourbitset)
+            );
             bitset_container_free(ourbitset);
             returnval = false;  // not going to be a bitset
         }
@@ -198,8 +203,10 @@ bool array_array_container_inplace_union(array_container_t *src_1,
     *dst = NULL;
     if (totalCardinality <= DEFAULT_MAX_SIZE) {
         if (src_1->capacity < totalCardinality) {
-            *dst = array_container_create_given_capacity(
-                2 * totalCardinality);  // be purposefully generous
+            int32_t new_capacity = 2 * totalCardinality;  // be generous, 2x
+            tolerate_none (
+                *dst = array_container_create_given_capacity(new_capacity)
+            );
             if (*dst != NULL) {
                 array_container_union(src_1, src_2, downcast *dst);
             } else {
@@ -221,7 +228,9 @@ bool array_array_container_inplace_union(array_container_t *src_1,
             return false;  // not a bitset
         }
     }
-    *dst = bitset_container_create();
+    tolerate_none (
+        *dst = bitset_container_create()
+    );
     bool returnval = true;  // expect a bitset
     if (*dst != NULL) {
         bitset_container_t *ourbitset = downcast *dst;
@@ -264,7 +273,9 @@ bool array_array_container_lazy_union(const array_container_t *src_1,
     // expensive. We arrived to this design based on extensive benchmarking.
     //
     if (totalCardinality <= ARRAY_LAZY_LOWERBOUND) {
-        *dst = array_container_create_given_capacity(totalCardinality);
+        tolerate_none (
+            *dst = array_container_create_given_capacity(totalCardinality)
+        );
         if (*dst != NULL) {
             array_container_union(src_1, src_2, downcast *dst);
         } else {
@@ -272,7 +283,9 @@ bool array_array_container_lazy_union(const array_container_t *src_1,
         }
         return false;  // not a bitset
     }
-    *dst = bitset_container_create();
+    tolerate_none (
+        *dst = bitset_container_create()
+    );
     bool returnval = true;  // expect a bitset
     if (*dst != NULL) {
         bitset_container_t *ourbitset = downcast *dst;
@@ -302,8 +315,10 @@ bool array_array_container_lazy_inplace_union(array_container_t *src_1,
     //
     if (totalCardinality <= ARRAY_LAZY_LOWERBOUND) {
         if (src_1->capacity < totalCardinality) {
-            *dst = array_container_create_given_capacity(
-                2 * totalCardinality);  // be purposefully generous
+            int32_t new_capacity = 2 * totalCardinality;  // be generous, 2x
+            tolerate_none (
+                *dst = array_container_create_given_capacity(new_capacity)
+            );
             if (*dst != NULL) {
                 array_container_union(src_1, src_2, downcast *dst);
             } else {
@@ -357,7 +372,9 @@ bool array_array_container_lazy_inplace_union(array_container_t *src_1,
             return false;  // not a bitset
         }
     }
-    *dst = bitset_container_create();
+    tolerate_none (
+        *dst = bitset_container_create()
+    );
     bool returnval = true;  // expect a bitset
     if (*dst != NULL) {
         bitset_container_t *ourbitset = downcast *dst;

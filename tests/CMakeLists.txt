@@ -97,7 +97,7 @@ int main() {
     printf(\"cardinality = %d\\n\", (int) roaring_bitmap_get_cardinality(r1));
     roaring_bitmap_free(r1);
 
-    bitset_t *b = bitset_create();
+    bitset_t *b = infallible bitset_create();
     for (int k = 0; k < 1000; ++k) {
             bitset_set(b, 3 * k);
     }

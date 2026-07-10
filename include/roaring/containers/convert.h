@@ -27,32 +27,38 @@ namespace internal {
 
 /* Convert an array into a bitset. The input container is not freed or modified.
  */
-bitset_container_t *bitset_container_from_array(const array_container_t *arr);
+Fallible(bitset_container_t *)
+    bitset_container_from_array(const array_container_t *arr);
 
 /* Convert a run into a bitset. The input container is not freed or modified. */
-bitset_container_t *bitset_container_from_run(const run_container_t *arr);
+Fallible(bitset_container_t *)
+    bitset_container_from_run(const run_container_t *arr);
 
 /* Convert a run into an array. The input container is not freed or modified. */
-array_container_t *array_container_from_run(const run_container_t *arr);
+Fallible(array_container_t *)
+    array_container_from_run(const run_container_t *arr);
 
 /* Convert a bitset into an array. The input container is not freed or modified.
  */
-array_container_t *array_container_from_bitset(const bitset_container_t *bits);
+Fallible(array_container_t *)
+    array_container_from_bitset(const bitset_container_t *bits);
 
 /* Convert an array into a run. The input container is not freed or modified.
  */
-run_container_t *run_container_from_array(const array_container_t *c);
+Fallible(run_container_t *)
+    run_container_from_array(const array_container_t *c);
 
 /* convert a run into either an array or a bitset
  * might free the container. This does not free the input run container. */
-container_t *convert_to_bitset_or_array_container(run_container_t *rc,
-                                                  int32_t card,
-                                                  uint8_t *resulttype);
+Fallible(container_t *)
+    convert_to_bitset_or_array_container(run_container_t *rc, int32_t card,
+                                         uint8_t *resulttype);
 
 /* convert containers to and from runcontainers, as is most space efficient.
  * The container might be freed. */
-container_t *convert_run_optimize(container_t *c, uint8_t typecode_original,
-                                  uint8_t *typecode_after);
+Fallible(container_t *)
+    convert_run_optimize(container_t *c, uint8_t typecode_original,
+                         uint8_t *typecode_after);
 
 /* converts a run container to either an array or a bitset, IF it saves space.
  */
@@ -70,8 +76,9 @@ container_t *convert_run_to_efficient_container_and_free(
  * Create new container which is a union of run container and
  * range [min, max]. Caller is responsible for freeing run container.
  */
-container_t *container_from_run_range(const run_container_t *run, uint32_t min,
-                                      uint32_t max, uint8_t *typecode_after);
+Fallible(container_t *)
+    container_from_run_range(const run_container_t *run, uint32_t min,
+                             uint32_t max, uint8_t *typecode_after);
 
 #ifdef __cplusplus
 }  // namespace internal {

@@ -21,17 +21,25 @@ namespace internal {
 // file contains grubby stuff that must know impl. details of all container
 // types.
 CROARING_ALLOW_UNALIGNED
-bitset_container_t *bitset_container_from_array(const array_container_t *ac) {
-    bitset_container_t *ans = bitset_container_create();
+Fallible(bitset_container_t *)
+    bitset_container_from_array(const array_container_t *ac) {
+    bitset_container_t *ans;
+    return_if_none (
+        ans = bitset_container_create()
+    );
     int limit = array_container_cardinality(ac);
     for (int i = 0; i < limit; ++i) bitset_container_set(ans, ac->array[i]);
     return ans;
 }
 
 CROARING_ALLOW_UNALIGNED
-bitset_container_t *bitset_container_from_run(const run_container_t *arr) {
+Fallible(bitset_container_t *)
+    bitset_container_from_run(const run_container_t *arr) {
     int card = run_container_cardinality(arr);
-    bitset_container_t *answer = bitset_container_create();
+    bitset_container_t *answer;
+    return_if_none (
+        answer = bitset_container_create()
+    );
     for (int rlepos = 0; rlepos < arr->n_runs; ++rlepos) {
         rle16_t vl = arr->runs[rlepos];
         bitset_set_lenrange(answer->words, vl.value, vl.length);
@@ -40,9 +48,12 @@ bitset_container_t *bitset_container_from_run(const run_container_t *arr) {
     return answer;
 }
 
-array_container_t *array_container_from_run(const run_container_t *arr) {
-    array_container_t *answer =
-        array_container_create_given_capacity(run_container_cardinality(arr));
+Fallible(array_container_t *)
+    array_container_from_run(const run_container_t *arr) {
+    array_container_t *answer;
+    return_if_none (
+        answer = array_container_create_given_capacity(run_container_cardinality(arr))
+    );
     answer->cardinality = 0;
     for (int rlepos = 0; rlepos < arr->n_runs; ++rlepos) {
         int run_start = arr->runs[rlepos].value;
@@ -55,9 +66,12 @@ array_container_t *array_container_from_run(const run_container_t *arr) {
     return answer;
 }
 
-array_container_t *array_container_from_bitset(const bitset_container_t *bits) {
-    array_container_t *result =
-        array_container_create_given_capacity(bits->cardinality);
+Fallible(array_container_t *)
+    array_container_from_bitset(const bitset_container_t *bits) {
+    array_container_t *result;
+    return_if_none (
+        result = array_container_create_given_capacity(bits->cardinality)
+    );
     result->cardinality = bits->cardinality;
 #if CROARING_IS_X64
 #if CROARING_COMPILER_SUPPORTS_AVX512
@@ -97,9 +111,13 @@ static void add_run(run_container_t *rc, int s, int e) {
     rc->n_runs++;
 }
 
-run_container_t *run_container_from_array(const array_container_t *c) {
+Fallible(run_container_t *)
+    run_container_from_array(const array_container_t *c) {
     int32_t n_runs = array_container_number_of_runs(c);
-    run_container_t *answer = run_container_create_given_capacity(n_runs);
+    run_container_t *answer;
+    return_if_none (
+        answer = run_container_create_given_capacity(n_runs)
+    );
     int prev = -2;
     int run_start = -1;
     int32_t card = c->cardinality;
@@ -125,11 +143,14 @@ run_container_t *run_container_from_array(const array_container_t *c) {
  * Allocates and returns new container, which caller is responsible for freeing.
  * It does not free the run container.
  */
-container_t *convert_to_bitset_or_array_container(run_container_t *rc,
-                                                  int32_t card,
-                                                  uint8_t *resulttype) {
+Fallible(container_t *)
+    convert_to_bitset_or_array_container(run_container_t *rc, int32_t card,
+                                         uint8_t *resulttype) {
     if (card <= DEFAULT_MAX_SIZE) {
-        array_container_t *answer = array_container_create_given_capacity(card);
+        array_container_t *answer;
+        return_if_none (
+            answer = array_container_create_given_capacity(card)
+        );
         answer->cardinality = 0;
         for (int rlepos = 0; rlepos < rc->n_runs; ++rlepos) {
             uint16_t run_start = rc->runs[rlepos].value;
@@ -145,7 +166,10 @@ container_t *convert_to_bitset_or_array_container(run_container_t *rc,
         // run_container_free(r);
         return answer;
     }
-    bitset_container_t *answer = bitset_container_create();
+    bitset_container_t *answer;
+    return_if_none (
+        answer = bitset_container_create()
+    );
     for (int rlepos = 0; rlepos < rc->n_runs; ++rlepos) {
         uint16_t run_start = rc->runs[rlepos].value;
         bitset_set_lenrange(answer->words, run_start, rc->runs[rlepos].length);
@@ -180,9 +204,12 @@ container_t *convert_run_to_efficient_container(run_container_t *c,
         *typecode_after = RUN_CONTAINER_TYPE;
         return c;
     }
-    if (card <= DEFAULT_MAX_SIZE) {
-        // to array
-        array_container_t *answer = array_container_create_given_capacity(card);
+    if (card <= DEFAULT_MAX_SIZE) {  // to array
+        array_container_t *answer;
+        if (is_none(answer = array_container_create_given_capacity(card))) {
+            *typecode_after = RUN_CONTAINER_TYPE;
+            return c;  // allocation failed, couldn't make more efficient
+        }
         answer->cardinality = 0;
         for (int rlepos = 0; rlepos < c->n_runs; ++rlepos) {
             int run_start = c->runs[rlepos].value;
@@ -197,7 +224,11 @@ container_t *convert_run_to_efficient_container(run_container_t *c,
     }
 
     // else to bitset
-    bitset_container_t *answer = bitset_container_create();
+    bitset_container_t *answer;
+    if (is_none(answer = bitset_container_create())) {
+        *typecode_after = RUN_CONTAINER_TYPE;
+        return c;  // allocation failed, couldn't make more efficient
+    }
 
     for (int rlepos = 0; rlepos < c->n_runs; ++rlepos) {
         int start = c->runs[rlepos].value;
@@ -224,11 +255,15 @@ container_t *convert_run_to_efficient_container_and_free(
 // TODO: split into run-  array-  and bitset-  subfunctions for sanity;
 // a few function calls won't really matter.
 
-container_t *convert_run_optimize(container_t *c, uint8_t typecode_original,
-                                  uint8_t *typecode_after) {
+Fallible(container_t *)
+    convert_run_optimize(container_t *c, uint8_t typecode_original,
+                         uint8_t *typecode_after) {
     if (typecode_original == RUN_CONTAINER_TYPE) {
-        container_t *newc =
-            convert_run_to_efficient_container(downcast c, typecode_after);
+        container_t *newc;
+        return_if_none (
+            newc = convert_run_to_efficient_container(
+                        downcast c, typecode_after)
+        );
         if (newc != c) {
             container_free(c, typecode_original);
         }
@@ -248,7 +283,10 @@ container_t *convert_run_optimize(container_t *c, uint8_t typecode_original,
             return c;
         }
         // else convert array to run container
-        run_container_t *answer = run_container_create_given_capacity(n_runs);
+        run_container_t *answer;
+        return_if_none (
+            answer = run_container_create_given_capacity(n_runs)
+        );
         int prev = -2;
         int run_start = -1;
 
@@ -286,7 +324,10 @@ container_t *convert_run_optimize(container_t *c, uint8_t typecode_original,
         // bitset to runcontainer (ported from Java  RunContainer(
         // BitmapContainer bc, int nbrRuns))
         assert(n_runs > 0);  // no empty bitmaps
-        run_container_t *answer = run_container_create_given_capacity(n_runs);
+        run_container_t *answer;
+        return_if_none (
+            answer = run_container_create_given_capacity(n_runs)
+        );
 
         int long_ctr = 0;
         uint64_t cur_word = c_qua_bitset->words[0];
@@ -328,10 +369,14 @@ container_t *convert_run_optimize(container_t *c, uint8_t typecode_original,
     }
 }
 
-container_t *container_from_run_range(const run_container_t *run, uint32_t min,
-                                      uint32_t max, uint8_t *typecode_after) {
+Fallible(container_t *)
+    container_from_run_range(const run_container_t *run, uint32_t min,
+                             uint32_t max, uint8_t *typecode_after) {
     // We expect most of the time to end up with a bitset container
-    bitset_container_t *bitset = bitset_container_create();
+    bitset_container_t *bitset;
+    return_if_none (
+        bitset = bitset_container_create()
+    );
     *typecode_after = BITSET_CONTAINER_TYPE;
     int32_t union_cardinality = 0;
     for (int32_t i = 0; i < run->n_runs; ++i) {
@@ -347,7 +392,10 @@ container_t *container_from_run_range(const run_container_t *run, uint32_t min,
     bitset->cardinality = union_cardinality;
     if (bitset->cardinality <= DEFAULT_MAX_SIZE) {
         // we need to convert to an array container
-        array_container_t *array = array_container_from_bitset(bitset);
+        array_container_t *array;
+        tolerate_none (  // the bitset is freed either way
+            array = array_container_from_bitset(bitset)
+        );
         *typecode_after = ARRAY_CONTAINER_TYPE;
         bitset_container_free(bitset);
         return array;

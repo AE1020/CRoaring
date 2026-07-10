@@ -180,7 +180,10 @@ DEFINE_TEST(sanity_check_doublechecking_64) {
     //
     uint64_t rnk = rand() % r.cardinality();
     uint64_t element;
-    assert_true(r.select(rnk, &element));
+    if (!r.select(rnk, &element)) {
+        assert_true(false);
+        return;
+    }
 
     // Deliberately get check (the std::set) out of sync to ensure match fails
     //

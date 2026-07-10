@@ -24,14 +24,19 @@ namespace internal {
 bool array_bitset_container_xor(const array_container_t *src_1,
                                 const bitset_container_t *src_2,
                                 container_t **dst) {
-    bitset_container_t *result = bitset_container_create();
+    bitset_container_t *result;
+    abort_if_none (
+        result = bitset_container_create()
+    );
     bitset_container_copy(src_2, result);
     result->cardinality = (int32_t)bitset_flip_list_withcard(
         result->words, result->cardinality, src_1->array, src_1->cardinality);
 
     // do required type conversions.
     if (result->cardinality <= DEFAULT_MAX_SIZE) {
-        *dst = array_container_from_bitset(result);
+        abort_if_none (
+            *dst = array_container_from_bitset(result)
+        );
         bitset_container_free(result);
         return false;  // not bitset
     }
@@ -62,7 +67,10 @@ void array_bitset_container_lazy_xor(const array_container_t *src_1,
 bool run_bitset_container_xor(const run_container_t *src_1,
                               const bitset_container_t *src_2,
                               container_t **dst) {
-    bitset_container_t *result = bitset_container_create();
+    bitset_container_t *result;
+    abort_if_none (
+        result = bitset_container_create()
+    );
 
     bitset_container_copy(src_2, result);
     for (int32_t rlepos = 0; rlepos < src_1->n_runs; ++rlepos) {
@@ -73,7 +81,9 @@ bool run_bitset_container_xor(const run_container_t *src_1,
     result->cardinality = bitset_container_compute_cardinality(result);
 
     if (result->cardinality <= DEFAULT_MAX_SIZE) {
-        *dst = array_container_from_bitset(result);
+        abort_if_none (
+            *dst = array_container_from_bitset(result)
+        );
         bitset_container_free(result);
         return false;  // not bitset
     }
@@ -112,7 +122,10 @@ int array_run_container_xor(const array_container_t *src_1,
     // use of lazy following Java impl.
     const int arbitrary_threshold = 32;
     if (src_1->cardinality < arbitrary_threshold) {
-        run_container_t *ans = run_container_create();
+        run_container_t *ans;
+        abort_if_none (
+            ans = run_container_create()
+        );
         array_run_container_lazy_xor(src_1, src_2, ans);  // keeps runs.
         uint8_t typecode_after;
         *dst =
@@ -124,13 +137,19 @@ int array_run_container_xor(const array_container_t *src_1,
     if (card <= DEFAULT_MAX_SIZE) {
         // Java implementation works with the array, xoring the run elements via
         // iterator
-        array_container_t *temp = array_container_from_run(src_2);
+        array_container_t *temp;
+        abort_if_none (
+            temp = array_container_from_run(src_2)
+        );
         bool ret_is_bitset = array_array_container_xor(temp, src_1, dst);
         array_container_free(temp);
         return ret_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
 
     } else {  // guess that it will end up as a bitset
-        bitset_container_t *result = bitset_container_from_run(src_2);
+        bitset_container_t *result;
+        abort_if_none (
+            result = bitset_container_from_run(src_2)
+        );
         bool is_bitset = bitset_array_container_ixor(result, src_1, dst);
         // any necessary type conversion has been done by the ixor
         int retval = (is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE);
@@ -179,7 +198,10 @@ void array_run_container_lazy_xor(const array_container_t *src_1,
 
 int run_run_container_xor(const run_container_t *src_1,
                           const run_container_t *src_2, container_t **dst) {
-    run_container_t *ans = run_container_create();
+    run_container_t *ans;
+    abort_if_none (
+        ans = run_container_create()
+    );
     run_container_xor(src_1, src_2, ans);
     uint8_t typecode_after;
     *dst = convert_run_to_efficient_container_and_free(ans, &typecode_after);
@@ -200,18 +222,23 @@ bool array_array_container_xor(const array_container_t *src_1,
     int totalCardinality =
         src_1->cardinality + src_2->cardinality;  // upper bound
     if (totalCardinality <= DEFAULT_MAX_SIZE) {
-        *dst = array_container_create_given_capacity(totalCardinality);
+        abort_if_none (
+            *dst = array_container_create_given_capacity(totalCardinality)
+        );
         array_container_xor(src_1, src_2, downcast *dst);
         return false;  // not a bitset
     }
-    *dst = bitset_container_from_array(src_1);
+    abort_if_none (
+        *dst = bitset_container_from_array(src_1)
+    );
     bool returnval = true;  // expect a bitset
     bitset_container_t *ourbitset = downcast *dst;
     ourbitset->cardinality = (uint32_t)bitset_flip_list_withcard(
         ourbitset->words, src_1->cardinality, src_2->array, src_2->cardinality);
-    if (ourbitset->cardinality <= DEFAULT_MAX_SIZE) {
-        // need to convert!
-        *dst = array_container_from_bitset(ourbitset);
+    if (ourbitset->cardinality <= DEFAULT_MAX_SIZE) {  // need to convert!
+        abort_if_none (
+            *dst = array_container_from_bitset(ourbitset)
+        );
         bitset_container_free(ourbitset);
         returnval = false;  // not going to be a bitset
     }
@@ -239,11 +266,15 @@ bool array_array_container_lazy_xor(const array_container_t *src_1,
     // possible.
     //
     if (totalCardinality <= ARRAY_LAZY_LOWERBOUND) {
-        *dst = array_container_create_given_capacity(totalCardinality);
+        abort_if_none (
+            *dst = array_container_create_given_capacity(totalCardinality)
+        );
         if (*dst != NULL) array_container_xor(src_1, src_2, downcast *dst);
         return false;  // not a bitset
     }
-    *dst = bitset_container_from_array(src_1);
+    abort_if_none (
+        *dst = bitset_container_from_array(src_1)
+    );
     bool returnval = true;  // expect a bitset (maybe, for XOR??)
     if (*dst != NULL) {
         bitset_container_t *ourbitset = downcast *dst;
@@ -261,10 +292,15 @@ bool array_array_container_lazy_xor(const array_container_t *src_1,
 bool bitset_bitset_container_xor(const bitset_container_t *src_1,
                                  const bitset_container_t *src_2,
                                  container_t **dst) {
-    bitset_container_t *ans = bitset_container_create();
+    bitset_container_t *ans;
+    abort_if_none (
+        ans = bitset_container_create()
+    );
     int card = bitset_container_xor(src_1, src_2, ans);
     if (card <= DEFAULT_MAX_SIZE) {
-        *dst = array_container_from_bitset(ans);
+        abort_if_none (
+            *dst = array_container_from_bitset(ans)
+        );
         bitset_container_free(ans);
         return false;  // not bitset
     } else {
@@ -288,7 +324,9 @@ bool bitset_array_container_ixor(bitset_container_t *src_1,
         src_1->words, src_1->cardinality, src_2->array, src_2->cardinality);
 
     if (src_1->cardinality <= DEFAULT_MAX_SIZE) {
-        *dst = array_container_from_bitset(src_1);
+        abort_if_none (
+            *dst = array_container_from_bitset(src_1)
+        );
         bitset_container_free(src_1);
         return false;  // not bitset
     } else
@@ -305,7 +343,9 @@ bool bitset_bitset_container_ixor(bitset_container_t *src_1,
                                   container_t **dst) {
     int card = bitset_container_xor(src_1, src_2, src_1);
     if (card <= DEFAULT_MAX_SIZE) {
-        *dst = array_container_from_bitset(src_1);
+        abort_if_none (
+            *dst = array_container_from_bitset(src_1)
+        );
         bitset_container_free(src_1);
         return false;  // not bitset
     } else {

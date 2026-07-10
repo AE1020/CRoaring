@@ -45,11 +45,11 @@ uint64_t *words;
 END_DECLARE_CROARING_CONTAINER(bitset_container_t)
 
 /* Create a new bitset. Return NULL in case of failure. */
-bitset_container_t *bitset_container_create(void);
+Fallible(bitset_container_t *) bitset_container_create(void);
 
 /* Create a bitset without zeroing the words. Caller must overwrite `words`
  * before the container is used. Return NULL in case of failure. */
-bitset_container_t *bitset_container_create_uninitialized(void);
+Fallible(bitset_container_t *) bitset_container_create_uninitialized(void);
 
 /* Free memory. */
 void bitset_container_free(bitset_container_t *bitset);
@@ -61,7 +61,8 @@ void bitset_container_clear(bitset_container_t *bitset);
 void bitset_container_set_all(bitset_container_t *bitset);
 
 /* Duplicate bitset */
-bitset_container_t *bitset_container_clone(const bitset_container_t *src);
+Fallible(bitset_container_t *)
+    bitset_container_clone(const bitset_container_t *src);
 
 /* Set the bit in [begin,end). WARNING: as of April 2016, this method is slow
  * and

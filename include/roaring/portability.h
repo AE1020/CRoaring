@@ -35,8 +35,17 @@
 #if !defined(NEEDFUL_CAST_SHORTHANDS)
 #define NEEDFUL_CAST_SHORTHANDS 1  // cast(), downcast, nocast, etc.
 #endif
+#if !defined(NEEDFUL_FALLIBLE_SHORTHANDS)
+#define NEEDFUL_FALLIBLE_SHORTHANDS 1  // nullptr, abort_if_none
+#endif
+#else
+#if !defined(NEEDFUL_NULLPTR_SHIM)  // can't `#define nullptr needful_nullptr`
+#define NEEDFUL_NULLPTR_SHIM 1      // ...nullptr is a keyword in C++
+#endif
 #endif
 #include "needful.h"  // all macros prefixed with `needful_` or `NEEDFUL_`
+#define Fallible NeedfulFallible
+#define infallible needful_infallible
 
 // BEGIN_ROARING_EXPORTS / END_ROARING_EXPORTS surround API declaration blocks.
 // In a non-enhanced C++ build (.c compiled as .cpp) they make `extern "C" {`

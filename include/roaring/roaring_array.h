@@ -274,8 +274,10 @@ uint32_t ra_portable_header_size_from_counts(int32_t num_containers,
 static inline void ra_unshare_container_at_index(roaring_array_t *ra,
                                                  uint16_t i) {
     assert(i < ra->size);
-    ra->containers[i] =
-        get_writable_copy_if_shared(ra->containers[i], &ra->typecodes[i]);
+    abort_if_none (
+        ra->containers[i] =
+            get_writable_copy_if_shared(ra->containers[i], &ra->typecodes[i])
+    );
 }
 
 /**

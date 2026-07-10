@@ -389,7 +389,7 @@ void register_array_container(std::vector<Entry> &out) {
             "iterations.";
         e.setup = []() -> void * {
             auto *s = new ArrayState;
-            s->B = array_container_create();
+            s->B = infallible array_container_create();
             return s;
         };
         e.run = [](void *sv) -> int64_t {
@@ -425,7 +425,7 @@ void register_array_container(std::vector<Entry> &out) {
             "array_container_contains() throughput.";
         e.setup = []() -> void * {
             auto *s = new ArrayState;
-            s->B = array_container_create();
+            s->B = infallible array_container_create();
             populate_array_stride(s->B, kArrayStride);
             return s;
         };
@@ -464,7 +464,7 @@ void register_array_container(std::vector<Entry> &out) {
             "and produced the infamous 0.01 cycles-per-op figure.";
         e.setup = []() -> void * {
             auto *s = new ArrayState;
-            s->B = array_container_create();
+            s->B = infallible array_container_create();
             populate_array_stride(s->B, kArrayStride);
             return s;
         };
@@ -500,7 +500,7 @@ void register_array_container(std::vector<Entry> &out) {
             "emitting a container's values into the user-facing buffer.";
         e.setup = []() -> void * {
             auto *s = new S;
-            s->B = array_container_create();
+            s->B = infallible array_container_create();
             populate_array_stride(s->B, kArrayStride);
             s->out = static_cast<uint32_t *>(
                 malloc(sizeof(uint32_t) * array_container_cardinality(s->B)));
@@ -536,7 +536,7 @@ void register_array_container(std::vector<Entry> &out) {
             for (int c = 0; c < kContainers; ++c) {
                 seed = seed * 1103515245u + 12345u;
                 const int card = 1 + static_cast<int>((seed >> 16) % 16);
-                array_container_t *B = array_container_create();
+                array_container_t *B = infallible array_container_create();
                 for (int k = 0; k < card; ++k) {
                     array_container_add(B, static_cast<uint16_t>(k * 97 + c));
                 }
@@ -590,9 +590,9 @@ void register_array_container(std::vector<Entry> &out) {
                              int stride1, int stride2, bool pow2_b2) {
         auto build_pair = [stride1, stride2, pow2_b2]() {
             auto *s = new ArrayPairState;
-            s->B1 = array_container_create();
-            s->B2 = array_container_create();
-            s->BO = array_container_create();
+            s->B1 = infallible array_container_create();
+            s->B2 = infallible array_container_create();
+            s->BO = infallible array_container_create();
             for (int x = 0; x < (1 << 16); x += stride1) {
                 array_container_add(s->B1, static_cast<uint16_t>(x));
             }
@@ -715,7 +715,7 @@ void register_array_container(std::vector<Entry> &out) {
             auto *s = new ManyState;
             s->arrays.reserve(kManyArrays);
             for (int i = 0; i < kManyArrays; ++i) {
-                s->arrays.push_back(array_container_create());
+                s->arrays.push_back(infallible array_container_create());
             }
             return s;
         };
@@ -772,7 +772,7 @@ void register_bitset_container(std::vector<Entry> &out) {
             "flipped from 0 to 1.";
         e.setup = []() -> void * {
             auto *s = new BitsetState;
-            s->B = bitset_container_create();
+            s->B = infallible bitset_container_create();
             return s;
         };
         e.run = [](void *sv) -> int64_t {
@@ -806,7 +806,7 @@ void register_bitset_container(std::vector<Entry> &out) {
             "primarily measures L1 throughput on the word array.";
         e.setup = []() -> void * {
             auto *s = new BitsetState;
-            s->B = bitset_container_create();
+            s->B = infallible bitset_container_create();
             populate_bitset_stride(s->B, 3);
             return s;
         };
@@ -838,7 +838,7 @@ void register_bitset_container(std::vector<Entry> &out) {
             "the kpc-read overhead is amortised.";
         e.setup = []() -> void * {
             auto *s = new BitsetState;
-            s->B = bitset_container_create();
+            s->B = infallible bitset_container_create();
             populate_bitset_stride(s->B, 3);
             return s;
         };
@@ -865,7 +865,7 @@ void register_bitset_container(std::vector<Entry> &out) {
             "hardware popcount throughput of the target machine.";
         e.setup = []() -> void * {
             auto *s = new BitsetState;
-            s->B = bitset_container_create();
+            s->B = infallible bitset_container_create();
             populate_bitset_stride(s->B, 3);
             return s;
         };
@@ -894,7 +894,7 @@ void register_bitset_container(std::vector<Entry> &out) {
             "once and reported noise for the other 499 iterations.";
         e.setup = []() -> void * {
             auto *s = new BitsetState;
-            s->B = bitset_container_create();
+            s->B = infallible bitset_container_create();
             populate_bitset_stride(s->B, 3);
             return s;
         };
@@ -923,7 +923,7 @@ void register_bitset_container(std::vector<Entry> &out) {
         constexpr size_t kQueries = 1024;
         auto setup = []() -> void * {
             auto *s = new S;
-            s->B = bitset_container_create();
+            s->B = infallible bitset_container_create();
             while (bitset_container_cardinality(s->B) < 16384) {
                 bitset_container_set(s->B,
                                      static_cast<uint16_t>(pcg32_random()));
@@ -1012,9 +1012,9 @@ void register_bitset_container(std::vector<Entry> &out) {
         };
         auto build = []() -> void * {
             auto *s = new S;
-            s->B1 = bitset_container_create();
-            s->B2 = bitset_container_create();
-            s->BO = bitset_container_create();
+            s->B1 = infallible bitset_container_create();
+            s->B2 = infallible bitset_container_create();
+            s->BO = infallible bitset_container_create();
             populate_bitset_stride(s->B1, 3);
             populate_bitset_stride(s->B2, 5);
             return s;
@@ -1111,7 +1111,7 @@ void register_bitset_container(std::vector<Entry> &out) {
             "word of the source bitmap.";
         e.setup = []() -> void * {
             auto *s = new BitsetState;
-            s->B = bitset_container_create();
+            s->B = infallible bitset_container_create();
             for (int k = 0; k < 4096; ++k) {
                 bitset_container_set(
                     s->B, static_cast<uint16_t>(ranged_random(1 << 16)));
@@ -1120,7 +1120,8 @@ void register_bitset_container(std::vector<Entry> &out) {
         };
         e.run = [](void *sv) -> int64_t {
             auto *s = static_cast<BitsetState *>(sv);
-            array_container_t *conv = array_container_from_bitset(s->B);
+            array_container_t *conv =
+                infallible array_container_from_bitset(s->B);
             int64_t card = conv->cardinality;
             array_container_free(conv);
             return card;
@@ -1161,7 +1162,7 @@ void register_run_container(std::vector<Entry> &out) {
             "is reported against kArrayCount.";
         e.setup = []() -> void * {
             auto *s = new RunState;
-            s->B = run_container_create();
+            s->B = infallible run_container_create();
             return s;
         };
         e.run = [](void *sv) -> int64_t {
@@ -1191,7 +1192,7 @@ void register_run_container(std::vector<Entry> &out) {
             "data distribution.";
         e.setup = []() -> void * {
             auto *s = new RunState;
-            s->B = run_container_create();
+            s->B = infallible run_container_create();
             populate_run_stride(s->B, 3);
             return s;
         };
@@ -1224,7 +1225,7 @@ void register_run_container(std::vector<Entry> &out) {
             "repopulated before every timed iteration.";
         e.setup = []() -> void * {
             auto *s = new RunState;
-            s->B = run_container_create();
+            s->B = infallible run_container_create();
             populate_run_stride(s->B, 3);
             return s;
         };
@@ -1254,9 +1255,9 @@ void register_run_container(std::vector<Entry> &out) {
         };
         auto build = []() -> void * {
             auto *s = new S;
-            s->B1 = run_container_create();
-            s->B2 = run_container_create();
-            s->BO = run_container_create();
+            s->B1 = infallible run_container_create();
+            s->B2 = infallible run_container_create();
+            s->BO = infallible run_container_create();
             populate_run_stride(s->B1, 3);
             populate_run_stride(s->B2, 5);
             s->input_total = s->B1->n_runs + s->B2->n_runs;
@@ -1371,17 +1372,17 @@ Entry make(const char *name, const char *description, uint32_t n,
 
 void register_equals(std::vector<Entry> &out) {
     using equals_bench::make;
-    auto a_create = []() { return array_container_create(); };
+    auto a_create = []() { return infallible array_container_create(); };
     auto a_free = [](array_container_t *c) { array_container_free(c); };
     auto a_add = [](array_container_t *c, uint16_t v) {
         array_container_add(c, v);
     };
-    auto b_create = []() { return bitset_container_create(); };
+    auto b_create = []() { return infallible bitset_container_create(); };
     auto b_free = [](bitset_container_t *c) { bitset_container_free(c); };
     auto b_add = [](bitset_container_t *c, uint16_t v) {
         bitset_container_add(c, v);
     };
-    auto r_create = []() { return run_container_create(); };
+    auto r_create = []() { return infallible run_container_create(); };
     auto r_free = [](run_container_t *c) { run_container_free(c); };
     auto r_add = [](run_container_t *c, uint16_t v) {
         run_container_add(c, v);
@@ -1489,18 +1490,19 @@ void register_store_loops(std::vector<Entry> &out) {
     };
     auto setup = [add_runs]() -> void * {
         auto *s = new S;
-        s->array = array_container_create();
+        s->array = infallible array_container_create();
         populate_array_stride(s->array, 16);
-        s->bitset = bitset_container_create();
+        s->bitset = infallible bitset_container_create();
         populate_bitset_stride(s->bitset, 3);
-        s->runs1 = run_container_create();
+        s->runs1 = infallible run_container_create();
         add_runs(s->runs1, 11, 32, 0);
-        s->runs2 = run_container_create();
+        s->runs2 = infallible run_container_create();
         add_runs(s->runs2, 6, 24, 7);
-        s->short_runs = run_container_create();
+        s->short_runs = infallible run_container_create();
         add_runs(s->short_runs, 2, 32, 0);
-        s->array_out = array_container_create_given_capacity(DEFAULT_MAX_SIZE);
-        s->run_out = run_container_create();
+        s->array_out =
+            infallible array_container_create_given_capacity(DEFAULT_MAX_SIZE);
+        s->run_out = infallible run_container_create();
         return s;
     };
     auto teardown = [](void *sv) {

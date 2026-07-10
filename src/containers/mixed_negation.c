@@ -101,7 +101,9 @@ bool array_container_negation_range(const array_container_t *src,
                                     container_t **dst) {
     /* close port of the Java implementation */
     if (range_start >= range_end) {
-        *dst = array_container_clone(src);
+        abort_if_none (
+            *dst = array_container_clone(src)
+        );
         return false;
     }
 
@@ -122,7 +124,10 @@ bool array_container_negation_range(const array_container_t *src,
     const int32_t new_cardinality = src->cardinality + cardinality_change;
 
     if (new_cardinality > DEFAULT_MAX_SIZE) {
-        bitset_container_t *temp = bitset_container_from_array(src);
+        bitset_container_t *temp;
+        abort_if_none (
+            temp = bitset_container_from_array(src)
+        );
         bitset_flip_range(temp->words, (uint32_t)range_start,
                           (uint32_t)range_end);
         temp->cardinality = new_cardinality;
@@ -130,8 +135,10 @@ bool array_container_negation_range(const array_container_t *src,
         return true;
     }
 
-    array_container_t *arr =
-        array_container_create_given_capacity(new_cardinality);
+    array_container_t *arr;
+    abort_if_none (
+        arr = array_container_create_given_capacity(new_cardinality)
+    );
     *dst = arr;
     if (new_cardinality == 0) {
         arr->cardinality = new_cardinality;
@@ -200,9 +207,9 @@ int array_container_negation_range_to_any(const array_container_t *src,
     if (range_end - range_start - src->cardinality > DEFAULT_MAX_SIZE &&
         run_container_serialized_size_in_bytes(src->cardinality + 1) <
             BITSET_CONTAINER_SIZE_IN_WORDS * (int32_t)sizeof(uint64_t)) {
-        run_container_t *ans =
-            run_container_create_given_capacity(src->cardinality + 1);
-        if (ans == NULL) {
+        run_container_t *ans;
+        if (is_none(ans = run_container_create_given_capacity(src->cardinality +
+                                                              1))) {
             *dst = NULL;
             return RUN_CONTAINER_TYPE;
         }
@@ -230,8 +237,12 @@ int array_container_negation_range_to_any(const array_container_t *src,
     }
     if (range_start == 0 && range_end == (1 << 16)) {
         // The negation of a whole array is always a bitset, built in one pass.
-        bitset_container_t *ans = bitset_container_create();
-        if (ans != NULL) array_container_negation(src, ans);
+        bitset_container_t *ans;
+        if (is_none(ans = bitset_container_create())) {
+            *dst = NULL;
+            return BITSET_CONTAINER_TYPE;
+        }
+        array_container_negation(src, ans);
         *dst = ans;
         return BITSET_CONTAINER_TYPE;
     }
@@ -256,7 +267,10 @@ bool bitset_container_negation_range(const bitset_container_t *src,
     // actual result cardinality, then go directly for the known final cont.
 
     // keep computation using bitsets as long as possible.
-    bitset_container_t *t = bitset_container_clone(src);
+    bitset_container_t *t;
+    abort_if_none (
+        t = bitset_container_clone(src)
+    );
     bitset_flip_range(t->words, (uint32_t)range_start, (uint32_t)range_end);
     t->cardinality = bitset_container_compute_cardinality(t);
 
@@ -264,7 +278,9 @@ bool bitset_container_negation_range(const bitset_container_t *src,
         *dst = t;
         return true;
     } else {
-        *dst = array_container_from_bitset(t);
+        abort_if_none (
+            *dst = array_container_from_bitset(t)
+        );
         bitset_container_free(t);
         return false;
     }
@@ -289,7 +305,9 @@ bool bitset_container_negation_range_inplace(bitset_container_t *src,
         *dst = src;
         return true;
     }
-    *dst = array_container_from_bitset(src);
+    abort_if_none (
+        *dst = array_container_from_bitset(src)
+    );
     bitset_container_free(src);
     return false;
 }
@@ -308,12 +326,16 @@ int run_container_negation_range(const run_container_t *src,
 
     // follows the Java implementation
     if (range_end <= range_start) {
-        *dst = run_container_clone(src);
+        abort_if_none (
+            *dst = run_container_clone(src)
+        );
         return RUN_CONTAINER_TYPE;
     }
 
-    run_container_t *ans = run_container_create_given_capacity(
-        src->n_runs + 1);  // src->n_runs + 1);
+    run_container_t *ans;
+    abort_if_none (
+        ans = run_container_create_given_capacity(src->n_runs + 1)
+    );
     int k = 0;
     for (; k < src->n_runs && src->runs[k].value < range_start; ++k) {
         ans->runs[k] = src->runs[k];

@@ -34,8 +34,8 @@ extern inline int run_container_index_equalorlarger(const run_container_t *arr,
 extern inline bool run_container_is_full(const run_container_t *run);
 extern inline bool run_container_nonzero_cardinality(const run_container_t *rc);
 extern inline int32_t run_container_serialized_size_in_bytes(int32_t num_runs);
-extern inline run_container_t *run_container_create_range(uint32_t start,
-                                                          uint32_t stop);
+extern inline Fallible(run_container_t *)
+    run_container_create_range(uint32_t start, uint32_t stop);
 
 // not `extern inline` (defined below in this file)
 int run_container_cardinality(const run_container_t *run);
@@ -90,12 +90,11 @@ bool run_container_add(run_container_t *run, uint16_t pos) {
 }
 
 /* Create a new run container. Return NULL in case of failure. */
-run_container_t *run_container_create_given_capacity(int32_t size) {
+Fallible(run_container_t *) run_container_create_given_capacity(int32_t size) {
     run_container_t *run;
-    /* Allocate the run container itself. */
-    if ((run = roaring_typed_malloc(run_container_t)) == NULL) {
-        return NULL;
-    }
+    return_if_none (  /* Allocate the run container itself. */
+        run = roaring_typed_malloc(run_container_t)
+    );
 
 #if ROARING_CONTAINERS_STORE_TYPE
     run->container_type = RUN_CONTAINER_TYPE;
@@ -103,9 +102,9 @@ run_container_t *run_container_create_given_capacity(int32_t size) {
 
     if (size <= 0) {  // we don't want to rely on malloc(0)
         run->runs = NULL;
-    } else if ((run->runs = roaring_typed_malloc_n(rle16_t, size)) == NULL) {
+    } else if (is_none(run->runs = roaring_typed_malloc_n(rle16_t, size))) {
         roaring_free(run);
-        return NULL;
+        return nullptr;
     }
     run->capacity = size;
     run->n_runs = 0;
@@ -123,15 +122,18 @@ int run_container_shrink_to_fit(run_container_t *src) {
     src->capacity = n_runs;
     return (capacity - n_runs) * (int)sizeof(rle16_t);
 }
+
 /* Create a new run container. Return NULL in case of failure. */
-run_container_t *run_container_create(void) {
+Fallible(run_container_t *) run_container_create(void) {
     return run_container_create_given_capacity(RUN_DEFAULT_INIT_SIZE);
 }
 
 CROARING_ALLOW_UNALIGNED
-run_container_t *run_container_clone(const run_container_t *src) {
-    run_container_t *run = run_container_create_given_capacity(src->capacity);
-    if (run == NULL) return NULL;
+Fallible(run_container_t *) run_container_clone(const run_container_t *src) {
+    run_container_t *run;
+    return_if_none (
+        run = run_container_create_given_capacity(src->capacity)
+    );
     run->capacity = src->capacity;
     run->n_runs = src->n_runs;
     memcpy(run->runs, src->runs, src->n_runs * sizeof(rle16_t));
@@ -162,7 +164,9 @@ void run_container_offset(const run_container_t *c, container_t **loc,
     }
 
     if (loc && lo_cap) {
-        lo = run_container_create_given_capacity(lo_cap);
+        abort_if_none (
+            lo = run_container_create_given_capacity(lo_cap)
+        );
         memcpy(lo->runs, c->runs, lo_cap * sizeof(rle16_t));
         lo->n_runs = lo_cap;
         for (unsigned int i = 0; i < lo_cap; ++i) {
@@ -172,7 +176,9 @@ void run_container_offset(const run_container_t *c, container_t **loc,
     }
 
     if (hic && hi_cap) {
-        hi = run_container_create_given_capacity(hi_cap);
+        abort_if_none (
+            hi = run_container_create_given_capacity(hi_cap)
+        );
         memcpy(hi->runs, c->runs + pivot, hi_cap * sizeof(rle16_t));
         hi->n_runs = hi_cap;
         for (unsigned int i = 0; i < hi_cap; ++i) {

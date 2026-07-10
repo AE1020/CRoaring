@@ -20,9 +20,7 @@ using namespace roaring::misc;
 #include "test_memory_hook.h"
 
 DEFINE_TEST(printf_test) {
-    run_container_t* B = run_container_create();
-
-    assert_non_null(B);
+    run_container_t* B = infallible run_container_create();
 
     run_container_add(B, 1);
     run_container_add(B, 2);
@@ -37,8 +35,7 @@ DEFINE_TEST(printf_test) {
 }
 
 DEFINE_TEST(add_contains_test) {
-    run_container_t* B = run_container_create();
-    assert_non_null(B);
+    run_container_t* B = infallible run_container_create();
 
     int expected_card = 0;
     for (size_t x = 0; x < 1 << 16; x += 3) {
@@ -87,17 +84,11 @@ DEFINE_TEST(add_contains_test) {
 }
 
 DEFINE_TEST(and_or_test) {
-    run_container_t* B1 = run_container_create();
-    run_container_t* B2 = run_container_create();
-    run_container_t* BI = run_container_create();
-    run_container_t* BO = run_container_create();
-    run_container_t* TMP = run_container_create();
-
-    assert_non_null(B1);
-    assert_non_null(B2);
-    assert_non_null(BI);
-    assert_non_null(BO);
-    assert_non_null(TMP);
+    run_container_t* B1 = infallible run_container_create();
+    run_container_t* B2 = infallible run_container_create();
+    run_container_t* BI = infallible run_container_create();
+    run_container_t* BO = infallible run_container_create();
+    run_container_t* TMP = infallible run_container_create();
 
     for (size_t x = 0; x < (1 << 16); x += 3) {
         run_container_add(B1, x);
@@ -130,8 +121,7 @@ DEFINE_TEST(and_or_test) {
 // returns 0 on error, 1 if ok.
 DEFINE_TEST(to_uint32_array_test) {
     for (size_t offset = 1; offset < 128; offset *= 2) {
-        run_container_t* B = run_container_create();
-        assert_non_null(B);
+        run_container_t* B = infallible run_container_create();
 
         for (int k = 0; k < (1 << 16); k += offset) {
             run_container_add(B, k);
@@ -152,8 +142,8 @@ DEFINE_TEST(to_uint32_array_test) {
 }
 
 DEFINE_TEST(select_test) {
-    run_container_t* B = run_container_create();
-    assert_non_null(B);
+    run_container_t* B = infallible run_container_create();
+
     uint16_t base = 27;
     for (uint16_t value = base; value < base + 200; value += 5) {
         run_container_add(B, value);
@@ -182,7 +172,8 @@ static inline void _run_container_add_range(run_container_t* run, uint32_t min,
 }
 
 DEFINE_TEST(remove_range_test) {
-    run_container_t* run = run_container_create();
+    run_container_t* run = infallible run_container_create();
+
     _run_container_add_range(run, 100, 150);
     _run_container_add_range(run, 200, 250);
     _run_container_add_range(run, 300, 350);
@@ -222,8 +213,7 @@ DEFINE_TEST(remove_range_test) {
 // Shifting the tail right must make room for all the runs, not just the
 // ones being shifted.
 DEFINE_TEST(shift_tail_right_grows_for_all_runs_test) {
-    run_container_t* run = run_container_create_given_capacity(4);
-    assert_non_null(run);
+    run_container_t* run = infallible run_container_create_given_capacity(4);
     for (uint16_t v = 0; v < 40; v += 10) {
         run_container_add(run, v);  // four separate runs
     }
@@ -241,7 +231,7 @@ DEFINE_TEST(shift_tail_right_grows_for_all_runs_test) {
 
 DEFINE_TEST(shrink_to_fit_answers_bytes_test) {
     test_track_memory();
-    run_container_t* run = run_container_create_given_capacity(100);
+    run_container_t* run = infallible run_container_create_given_capacity(100);
     run_container_add(run, 1);
     run_container_add(run, 5);
     run_container_add(run, 9);
@@ -259,11 +249,11 @@ DEFINE_TEST(shrink_to_fit_answers_bytes_test) {
 
 DEFINE_TEST(shrink_to_fit_emptied_holds_no_more_than_new_test) {
     test_track_memory();
-    run_container_t* fresh = run_container_create();
+    run_container_t* fresh = infallible run_container_create();
     size_t new_blocks = test_memory()->blocks;
     size_t new_bytes = test_memory()->bytes;
     run_container_free(fresh);
-    run_container_t* run = run_container_create_given_capacity(8);
+    run_container_t* run = infallible run_container_create_given_capacity(8);
     run_container_add(run, 7);
     run_container_remove(run, 7);
     size_t held = test_memory()->bytes;
@@ -281,7 +271,7 @@ DEFINE_TEST(shrink_to_fit_emptied_holds_no_more_than_new_test) {
 
 DEFINE_TEST(shrink_to_fit_failed_realloc_test) {
     test_track_memory();
-    run_container_t* run = run_container_create_given_capacity(100);
+    run_container_t* run = infallible run_container_create_given_capacity(100);
     run_container_add(run, 1);
     run_container_add(run, 5);
     size_t held = test_memory()->bytes;

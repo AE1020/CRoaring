@@ -198,5 +198,12 @@ END_ROARING_EXPORTS
 #define downcast needful_downcast
 #define CROARING_UNDEF_CAST_SHORTHANDS 1
 #endif
+#if !defined(NEEDFUL_FALLIBLE_SHORTHANDS) || !NEEDFUL_FALLIBLE_SHORTHANDS
+#define is_none /* (_expr) */ needful_is_none
+#define return_if_none /* (_expr_) */ needful_return_if_none
+#define abort_if_none /* (_expr_) */ needful_abort_if_none
+#define tolerate_none /* (_expr_) */ needful_tolerate_none
+#define CROARING_UNDEF_FALLIBLE_SHORTHANDS 1
+#endif
 
 #endif /* ROARING_TYPES_H */

@@ -26,8 +26,10 @@ using namespace roaring::misc;
 static inline void container_checked_add(container_t *container, uint16_t val,
                                          uint8_t typecode) {
     uint8_t new_type;
-    container_t *new_container =
-        container_add(container, val, typecode, &new_type);
+    container_t *new_container;
+    abort_if_none (
+        new_container = container_add(container, val, typecode, &new_type)
+    );
     assert_int_equal(typecode, new_type);
     assert_ptr_equal(container, new_container);
 }
@@ -49,28 +51,33 @@ static inline void delegated_add(container_t *container, uint8_t typecode,
     }
 }
 
-static inline container_t *container_create(uint8_t typecode) {
+static inline Fallible(container_t *) container_create(uint8_t typecode) {
     container_t *result = NULL;
     switch (typecode) {
         case BITSET_CONTAINER_TYPE:
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             break;
         case ARRAY_CONTAINER_TYPE:
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             break;
         case RUN_CONTAINER_TYPE:
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             break;
         default:
             needful_unreachable;
     }
-    assert_non_null(result);
     return result;
 }
 
 void generic_equal_test(uint8_t type1, uint8_t type2) {
-    container_t *container1 = container_create(type1);
-    container_t *container2 = container_create(type2);
+    container_t *container1 = infallible container_create(type1);
+    container_t *container2 = infallible container_create(type2);
     assert_true(container_equals(container1, type1, container2, type2));
     for (int i = 0; i < 100; i++) {
         container_checked_add(container1, i * 10, type1);
@@ -89,8 +96,8 @@ void generic_equal_test(uint8_t type1, uint8_t type2) {
     container_free(container2, type2);
 
     // full container
-    container1 = container_create(type1);
-    container2 = container_create(type2);
+    container1 = infallible container_create(type1);
+    container2 = infallible container_create(type2);
     for (uint32_t i = 0; i < 65536; i++) {
         delegated_add(container1, type1, i);
         delegated_add(container2, type2, i);
@@ -100,8 +107,8 @@ void generic_equal_test(uint8_t type1, uint8_t type2) {
     container_free(container2, type2);
 
     // first elements differ
-    container1 = container_create(type1);
-    container2 = container_create(type2);
+    container1 = infallible container_create(type1);
+    container2 = infallible container_create(type2);
     for (int i = 0; i < 65536; i++) {
         if (i != 0) delegated_add(container1, type1, i);
         if (i != 1) delegated_add(container2, type2, i);
@@ -111,8 +118,8 @@ void generic_equal_test(uint8_t type1, uint8_t type2) {
     container_free(container2, type2);
 
     // last elements differ
-    container1 = container_create(type1);
-    container2 = container_create(type2);
+    container1 = infallible container_create(type1);
+    container2 = infallible container_create(type2);
     for (int i = 0; i < 65536; i++) {
         if (i != 65534) delegated_add(container1, type1, i);
         if (i != 65535) delegated_add(container2, type2, i);
@@ -159,8 +166,8 @@ DEFINE_TEST(equal_run_bitset_test) {
 }
 
 void generic_subset_test(uint8_t type1, uint8_t type2) {
-    container_t *container1 = container_create(type1);
-    container_t *container2 = container_create(type2);
+    container_t *container1 = infallible container_create(type1);
+    container_t *container2 = infallible container_create(type2);
     assert_true(container_is_subset(container1, type1, container2, type2));
     for (int i = 0; i < 100; i++) {
         container_checked_add(container1, i * 11, type1);
@@ -215,7 +222,7 @@ DEFINE_TEST(subset_run_bitset_test) {
 }
 
 static void generic_iterator_skip(uint8_t type) {
-    container_t *container = container_create(type);
+    container_t *container = infallible container_create(type);
     for (int i = 0; i < 100; i++) {
         container_checked_add(container, i * 11, type);
     }
@@ -266,7 +273,7 @@ DEFINE_TEST(iterator_skip_run_test) {
 }
 
 static void generic_iterator_skip_backward(uint8_t type) {
-    container_t *container = container_create(type);
+    container_t *container = infallible container_create(type);
     for (int i = 0; i < 100; i++) {
         container_checked_add(container, i * 11, type);
     }

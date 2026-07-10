@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define ROARING_USE_SHORTHANDS 1  // see stripinc() in amalgamation.sh
+
 #include <roaring/bitset/bitset.h>
 #include <roaring/containers/container_defs.h>
 #include <roaring/memory.h>
@@ -31,12 +33,11 @@ extern inline size_t bitset_size_in_bits(const bitset_t *bitset);
 extern inline size_t bitset_size_in_bytes(const bitset_t *bitset);
 
 /* Create a new bitset. Return NULL in case of failure. */
-bitset_t *bitset_create(void) {
-    bitset_t *bitset = NULL;
-    /* Allocate the bitset itself. */
-    if ((bitset = roaring_typed_malloc(bitset_t)) == NULL) {
-        return NULL;
-    }
+Fallible(bitset_t *) bitset_create(void) {
+    bitset_t *bitset;
+    return_if_none (  /* Allocate the bitset itself. */
+        bitset = roaring_typed_malloc(bitset_t)
+    );
     bitset->array = NULL;
     bitset->arraysize = 0;
     bitset->capacity = 0;
@@ -45,36 +46,34 @@ bitset_t *bitset_create(void) {
 
 /* Create a new bitset able to contain size bits. Return NULL in case of
  * failure. */
-bitset_t *bitset_create_with_capacity(size_t size) {
-    bitset_t *bitset = NULL;
-    /* Allocate the bitset itself. */
-    if ((bitset = roaring_typed_malloc(bitset_t)) == NULL) {
-        return NULL;
-    }
+Fallible(bitset_t *) bitset_create_with_capacity(size_t size) {
+    bitset_t *bitset;
+    return_if_none (  /* Allocate the bitset itself. */
+        bitset = roaring_typed_malloc(bitset_t)
+    );
     bitset->arraysize =
         (size + sizeof(uint64_t) * 8 - 1) / (sizeof(uint64_t) * 8);
     bitset->capacity = bitset->arraysize;
-    if ((bitset->array = (uint64_t *)roaring_calloc(
-             bitset->arraysize, sizeof(uint64_t))) == NULL) {
+    if (is_none(bitset->array = (uint64_t *)roaring_calloc(bitset->arraysize,
+                                                           sizeof(uint64_t)))) {
         roaring_free(bitset);
-        return NULL;
+        return nullptr;
     }
     return bitset;
 }
 
 /* Create a copy */
-bitset_t *bitset_copy(const bitset_t *bitset) {
-    bitset_t *copy = NULL;
-    /* Allocate the bitset itself. */
-    if ((copy = roaring_typed_malloc(bitset_t)) == NULL) {
-        return NULL;
-    }
+Fallible(bitset_t *) bitset_copy(const bitset_t *bitset) {
+    bitset_t *copy;
+    return_if_none (  /* Allocate the bitset itself. */
+        copy = roaring_typed_malloc(bitset_t)
+    );
     memcpy(copy, bitset, sizeof(bitset_t));
     copy->capacity = copy->arraysize;
-    if ((copy->array = roaring_typed_malloc_n(uint64_t, bitset->arraysize)) ==
-        NULL) {
+    if (is_none(copy->array =
+                    roaring_typed_malloc_n(uint64_t, bitset->arraysize))) {
         roaring_free(copy);
-        return NULL;
+        return nullptr;
     }
     memcpy(copy->array, bitset->array, sizeof(uint64_t) * bitset->arraysize);
     return copy;

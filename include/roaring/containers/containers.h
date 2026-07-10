@@ -145,8 +145,9 @@ namespace internal {
  * If copy_on_write = false, then clone.
  * Return NULL in case of failure.
  **/
-container_t *get_copy_of_container(container_t *container, uint8_t *typecode,
-                                   bool copy_on_write);
+Fallible(container_t *)
+    get_copy_of_container(container_t *container, uint8_t *typecode,
+                          bool copy_on_write);
 
 /* Frees a shared container (actually decrement its counter and only frees when
  * the counter falls to zero). */
@@ -156,8 +157,9 @@ void shared_container_free(shared_container_t *container);
 there is just one instance left,
 clone instances when the counter is higher than one
 */
-container_t *shared_container_extract_copy(shared_container_t *container,
-                                           uint8_t *typecode);
+Fallible(container_t *)
+    shared_container_extract_copy(shared_container_t *container,
+                                  uint8_t *typecode);
 
 /* access to container underneath */
 static inline const container_t *container_unwrap_shared(
@@ -199,11 +201,12 @@ static inline uint8_t get_container_type(const container_t *c, uint8_t type) {
  * is responsible for deallocation. If the container is not shared, then it is
  * physically cloned. Sharable containers are not cloneable.
  */
-container_t *container_clone(const container_t *container, uint8_t typecode);
+Fallible(container_t *)
+    container_clone(const container_t *container, uint8_t typecode);
 
 /* access to container underneath, cloning it if needed */
-static inline container_t *get_writable_copy_if_shared(container_t *c,
-                                                       uint8_t *type) {
+static inline Fallible(container_t *)
+    get_writable_copy_if_shared(container_t *c, uint8_t *type) {
     if (*type == SHARED_CONTAINER_TYPE) {  // shared, return enclosed container
         return shared_container_extract_copy(downcast c, type);
     } else {
@@ -223,8 +226,8 @@ static const char *shared_container_names[] = {
 // if a new container is produced, caller responsible for freeing the previous
 // one
 // container should not be a shared container
-static inline bitset_container_t *container_to_bitset(container_t *c,
-                                                      uint8_t typecode) {
+static inline Fallible(bitset_container_t *)
+    container_to_bitset(container_t *c, uint8_t typecode) {
     switch (typecode) {
         case BITSET_CONTAINER_TYPE:
             return downcast c;  // nothing to do
@@ -344,9 +347,9 @@ static inline int container_shrink_to_fit(container_t *c, uint8_t type) {
 /* initially always use a run container, even if an array might be
  * marginally
  * smaller */
-static inline container_t *container_range_of_ones(uint32_t range_start,
-                                                   uint32_t range_end,
-                                                   uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_range_of_ones(uint32_t range_start, uint32_t range_end,
+                            uint8_t *result_type) {
     assert(range_end >= range_start);
     uint64_t cardinality = range_end - range_start + 1;
     if (cardinality <= 2) {
@@ -360,9 +363,10 @@ static inline container_t *container_range_of_ones(uint32_t range_start,
 
 /*  Create a container with all the values between in [min,max) at a
     distance k*step from min. */
-static inline container_t *container_from_range(uint8_t *type, uint32_t min,
-                                                uint32_t max, uint16_t step) {
-    if (step == 0) return NULL;  // being paranoid
+static inline Fallible(container_t *)
+    container_from_range(uint8_t *type, uint32_t min, uint32_t max,
+                         uint16_t step) {
+    if (step == 0) return nullptr;  // being paranoid
     if (step == 1) {
         return container_range_of_ones(min, max, type);
         // Note: the result is not always a run (need to check the cardinality)
@@ -371,16 +375,22 @@ static inline container_t *container_from_range(uint8_t *type, uint32_t min,
     }
     int size = (max - min + step - 1) / step;
     if (size <= DEFAULT_MAX_SIZE) {  // array container
-        *type = ARRAY_CONTAINER_TYPE;
-        array_container_t *array = array_container_create_given_capacity(size);
+        array_container_t *array;
+        return_if_none (
+            array = array_container_create_given_capacity(size)
+        );
         array_container_add_from_range(array, min, max, step);
         assert(array->cardinality == size);
+        *type = ARRAY_CONTAINER_TYPE;
         return array;
     } else {  // bitset container
-        *type = BITSET_CONTAINER_TYPE;
-        bitset_container_t *bitset = bitset_container_create();
+        bitset_container_t *bitset;
+        return_if_none (
+            bitset = bitset_container_create()
+        );
         bitset_container_add_from_range(bitset, min, max, step);
         assert(bitset->cardinality == size);
+        *type = BITSET_CONTAINER_TYPE;
         return bitset;
     }
 }
@@ -390,14 +400,18 @@ static inline container_t *container_from_range(uint8_t *type, uint32_t min,
  */
 static inline container_t *container_repair_after_lazy(container_t *c,
                                                        uint8_t *type) {
-    c = get_writable_copy_if_shared(c, type);  // !!! unnecessary cloning
+    abort_if_none (  // would need flag to remember if copy made
+        c = get_writable_copy_if_shared(c, type)  // !!! unnecessary cloning
+    );
     container_t *result = NULL;
     switch (*type) {
         case BITSET_CONTAINER_TYPE: {
             bitset_container_t *bc = downcast c;
             bc->cardinality = bitset_container_compute_cardinality(bc);
             if (bc->cardinality <= DEFAULT_MAX_SIZE) {
-                result = array_container_from_bitset(bc);
+                abort_if_none (
+                    result = array_container_from_bitset(bc)
+                );
                 bitset_container_free(bc);
                 *type = ARRAY_CONTAINER_TYPE;
                 return result;
@@ -407,8 +421,11 @@ static inline container_t *container_repair_after_lazy(container_t *c,
         case ARRAY_CONTAINER_TYPE:
             return c;  // nothing to do
         case RUN_CONTAINER_TYPE:
-            return convert_run_to_efficient_container_and_free(downcast c,
-                                                               type);
+            abort_if_none (
+                result = convert_run_to_efficient_container_and_free(
+                    downcast c, type)
+            );
+            return result;
         default:
             needful_unreachable;
     }
@@ -522,11 +539,13 @@ static inline int container_to_uint32_array(uint32_t *output,
  * This function may allocate a new container, and caller is responsible for
  * memory deallocation
  */
-static inline container_t *container_add(
-    container_t *c, uint16_t val,
-    uint8_t typecode,  // !!! should be second argument?
-    uint8_t *new_typecode) {
-    c = get_writable_copy_if_shared(c, &typecode);
+static inline Fallible(container_t *)
+    container_add(container_t *c, uint16_t val,
+                  uint8_t typecode,  // !!! should be second argument?
+                  uint8_t *new_typecode) {
+    abort_if_none (  // would need flag to remember if copy made
+        c = get_writable_copy_if_shared(c, &typecode)
+    );
     switch (typecode) {
         case BITSET_CONTAINER_TYPE:
             bitset_container_set(downcast c, val);
@@ -538,7 +557,10 @@ static inline container_t *container_add(
                 *new_typecode = ARRAY_CONTAINER_TYPE;
                 return ac;
             } else {
-                bitset_container_t *bitset = bitset_container_from_array(ac);
+                bitset_container_t *bitset;
+                return_if_none (
+                    bitset = bitset_container_from_array(ac)
+                );
                 bitset_container_add(bitset, val);
                 *new_typecode = BITSET_CONTAINER_TYPE;
                 return bitset;
@@ -555,6 +577,7 @@ static inline container_t *container_add(
             return c;
         }
         default:
+            *new_typecode = SHARED_CONTAINER_TYPE;  // for compiler warning
             needful_unreachable;
     }
 }
@@ -566,11 +589,13 @@ static inline container_t *container_add(
  * This function may allocate a new container, and caller is responsible for
  * memory deallocation
  */
-static inline container_t *container_remove(
-    container_t *c, uint16_t val,
-    uint8_t typecode,  // !!! should be second argument?
-    uint8_t *new_typecode) {
-    c = get_writable_copy_if_shared(c, &typecode);
+static inline Fallible(container_t *)
+    container_remove(container_t *c, uint16_t val,
+                     uint8_t typecode,  // !!! should be second argument?
+                     uint8_t *new_typecode) {
+    abort_if_none (  // would need flag to remember if copy made
+        c = get_writable_copy_if_shared(c, &typecode)
+    );
     switch (typecode) {
         case BITSET_CONTAINER_TYPE:
             if (bitset_container_remove(downcast c, val)) {
@@ -744,9 +769,9 @@ static inline bool container_is_subset(const container_t *c1, uint8_t type1,
  * type result_type), requires a typecode. This allocates new memory, caller
  * is responsible for deallocation.
  */
-static inline container_t *container_and(const container_t *c1, uint8_t type1,
-                                         const container_t *c2, uint8_t type2,
-                                         uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_and(const container_t *c1, uint8_t type1, const container_t *c2,
+                  uint8_t type2, uint8_t *result_type) {
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
@@ -759,28 +784,36 @@ static inline container_t *container_and(const container_t *c1, uint8_t type1,
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             array_container_intersection(downcast c1, downcast c2,
                                          downcast result);
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             run_container_intersection(downcast c1, downcast c2,
                                        downcast result);
             return convert_run_to_efficient_container_and_free(downcast result,
                                                                result_type);
 
         case CONTAINER_PAIR(BITSET, ARRAY):
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             array_bitset_container_intersection(downcast c2, downcast c1,
                                                 downcast result);
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
             array_bitset_container_intersection(downcast c1, downcast c2,
                                                 downcast result);
@@ -801,14 +834,18 @@ static inline container_t *container_and(const container_t *c1, uint8_t type1,
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
             array_run_container_intersection(downcast c1, downcast c2,
                                              downcast result);
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
             array_run_container_intersection(downcast c2, downcast c1,
                                              downcast result);
@@ -918,10 +955,12 @@ static inline bool container_intersect(const container_t *c1, uint8_t type1,
  The type of the first container may change. Returns the modified
  (and possibly new) container.
 */
-static inline container_t *container_iand(container_t *c1, uint8_t type1,
-                                          const container_t *c2, uint8_t type2,
-                                          uint8_t *result_type) {
-    c1 = get_writable_copy_if_shared(c1, &type1);
+static inline Fallible(container_t *)
+    container_iand(container_t *c1, uint8_t type1, const container_t *c2,
+                   uint8_t type2, uint8_t *result_type) {
+    abort_if_none (  // would need flag to remember if copy made
+        c1 = get_writable_copy_if_shared(c1, &type1)
+    );
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
@@ -938,7 +977,9 @@ static inline container_t *container_iand(container_t *c1, uint8_t type1,
             return c1;
 
         case CONTAINER_PAIR(RUN, RUN):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             run_container_intersection(downcast c1, downcast c2,
                                        downcast result);
             // as of January 2016, Java code used non-in-place intersection for
@@ -946,9 +987,10 @@ static inline container_t *container_iand(container_t *c1, uint8_t type1,
             return convert_run_to_efficient_container_and_free(downcast result,
                                                                result_type);
 
-        case CONTAINER_PAIR(BITSET, ARRAY):
-            // c1 is a bitmap so no inplace possible
-            result = array_container_create();
+        case CONTAINER_PAIR(BITSET, ARRAY):  // c1 bitmap, in-place impossible
+            return_if_none (
+                result = array_container_create()
+            );
             array_bitset_container_intersection(downcast c2, downcast c1,
                                                 downcast result);
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
@@ -977,14 +1019,18 @@ static inline container_t *container_iand(container_t *c1, uint8_t type1,
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
             array_run_container_intersection(downcast c1, downcast c2,
                                              downcast result);
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
             array_run_container_intersection(downcast c2, downcast c1,
                                              downcast result);
@@ -1000,15 +1046,17 @@ static inline container_t *container_iand(container_t *c1, uint8_t type1,
  * result_type), requires a typecode. This allocates new memory, caller
  * is responsible for deallocation.
  */
-static inline container_t *container_or(const container_t *c1, uint8_t type1,
-                                        const container_t *c2, uint8_t type2,
-                                        uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_or(const container_t *c1, uint8_t type1, const container_t *c2,
+                 uint8_t type2, uint8_t *result_type) {
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             bitset_container_or(downcast c1, downcast c2, downcast result);
             *result_type = BITSET_CONTAINER_TYPE;
             return result;
@@ -1021,23 +1069,31 @@ static inline container_t *container_or(const container_t *c1, uint8_t type1,
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             run_container_union(downcast c1, downcast c2, downcast result);
             *result_type = RUN_CONTAINER_TYPE;
             // todo: could be optimized since will never convert to array
-            result = convert_run_to_efficient_container_and_free(
-                downcast result, result_type);
+            abort_if_none (  // a return must free run container
+                result = convert_run_to_efficient_container_and_free(
+                    downcast result, result_type)
+            );
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             array_bitset_container_union(downcast c2, downcast c1,
                                          downcast result);
             *result_type = BITSET_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             array_bitset_container_union(downcast c1, downcast c2,
                                          downcast result);
             *result_type = BITSET_CONTAINER_TYPE;
@@ -1045,12 +1101,16 @@ static inline container_t *container_or(const container_t *c1, uint8_t type1,
 
         case CONTAINER_PAIR(BITSET, RUN):
             if (run_container_is_full(downcast c2)) {
-                result = run_container_create();
+                return_if_none (
+                    result = run_container_create()
+                );
                 *result_type = RUN_CONTAINER_TYPE;
                 run_container_copy(downcast c2, downcast result);
                 return result;
             }
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             run_bitset_container_union(downcast c2, downcast c1,
                                        downcast result);
             *result_type = BITSET_CONTAINER_TYPE;
@@ -1058,31 +1118,43 @@ static inline container_t *container_or(const container_t *c1, uint8_t type1,
 
         case CONTAINER_PAIR(RUN, BITSET):
             if (run_container_is_full(downcast c1)) {
-                result = run_container_create();
+                return_if_none (
+                    result = run_container_create()
+                );
                 *result_type = RUN_CONTAINER_TYPE;
                 run_container_copy(downcast c1, downcast result);
                 return result;
             }
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             run_bitset_container_union(downcast c1, downcast c2,
                                        downcast result);
             *result_type = BITSET_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             array_run_container_union(downcast c1, downcast c2,
                                       downcast result);
-            result = convert_run_to_efficient_container_and_free(
-                downcast result, result_type);
+            abort_if_none (  // a return must free run container
+                result = convert_run_to_efficient_container_and_free(
+                    downcast result, result_type)
+            );
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             array_run_container_union(downcast c2, downcast c1,
                                       downcast result);
-            result = convert_run_to_efficient_container_and_free(
-                downcast result, result_type);
+            abort_if_none (  // a return must free run container
+                result = convert_run_to_efficient_container_and_free(
+                    downcast result, result_type)
+            );
             return result;
 
         default:
@@ -1098,17 +1170,18 @@ static inline container_t *container_or(const container_t *c1, uint8_t type1,
  * This lazy version delays some operations such as the maintenance of the
  * cardinality. It requires repair later on the generated containers.
  */
-static inline container_t *container_lazy_or(const container_t *c1,
-                                             uint8_t type1,
-                                             const container_t *c2,
-                                             uint8_t type2,
-                                             uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_lazy_or(const container_t *c1, uint8_t type1,
+                      const container_t *c2, uint8_t type2,
+                      uint8_t *result_type) {
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             bitset_container_or_nocard(downcast c1, downcast c2,
                                        downcast result);  // is lazy
             *result_type = BITSET_CONTAINER_TYPE;
@@ -1122,23 +1195,30 @@ static inline container_t *container_lazy_or(const container_t *c1,
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             run_container_union(downcast c1, downcast c2, downcast result);
             *result_type = RUN_CONTAINER_TYPE;
             // we are being lazy
             result = convert_run_to_efficient_container_and_free(
                 downcast result, result_type);
+
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             array_bitset_container_lazy_union(downcast c2, downcast c1,
                                               downcast result);  // is lazy
             *result_type = BITSET_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             array_bitset_container_lazy_union(downcast c1, downcast c2,
                                               downcast result);  // is lazy
             *result_type = BITSET_CONTAINER_TYPE;
@@ -1146,12 +1226,16 @@ static inline container_t *container_lazy_or(const container_t *c1,
 
         case CONTAINER_PAIR(BITSET, RUN):
             if (run_container_is_full(downcast c2)) {
-                result = run_container_create();
+                return_if_none (
+                    result = run_container_create()
+                );
                 *result_type = RUN_CONTAINER_TYPE;
                 run_container_copy(downcast c2, downcast result);
                 return result;
             }
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             run_bitset_container_lazy_union(downcast c2, downcast c1,
                                             downcast result);  // is lazy
             *result_type = BITSET_CONTAINER_TYPE;
@@ -1159,19 +1243,25 @@ static inline container_t *container_lazy_or(const container_t *c1,
 
         case CONTAINER_PAIR(RUN, BITSET):
             if (run_container_is_full(downcast c1)) {
-                result = run_container_create();
+                return_if_none (
+                    result = run_container_create()
+                );
                 *result_type = RUN_CONTAINER_TYPE;
                 run_container_copy(downcast c1, downcast result);
                 return result;
             }
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             run_bitset_container_lazy_union(downcast c1, downcast c2,
                                             downcast result);  // is lazy
             *result_type = BITSET_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             array_run_container_union(downcast c1, downcast c2,
                                       downcast result);
             *result_type = RUN_CONTAINER_TYPE;
@@ -1180,7 +1270,9 @@ static inline container_t *container_lazy_or(const container_t *c1,
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             array_run_container_union(downcast c2, downcast c1,
                                       downcast result);  // TODO make lazy
             *result_type = RUN_CONTAINER_TYPE;
@@ -1202,10 +1294,12 @@ static inline container_t *container_lazy_or(const container_t *c1,
  * The type of the first container may change. Returns the modified
  * (and possibly new) container
  */
-static inline container_t *container_ior(container_t *c1, uint8_t type1,
-                                         const container_t *c2, uint8_t type2,
-                                         uint8_t *result_type) {
-    c1 = get_writable_copy_if_shared(c1, &type1);
+static inline Fallible(container_t *)
+    container_ior(container_t *c1, uint8_t type1, const container_t *c2,
+                  uint8_t type2, uint8_t *result_type) {
+    abort_if_none (  // would need flag to remember if copy made
+        c1 = get_writable_copy_if_shared(c1, &type1)
+    );
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
@@ -1213,7 +1307,9 @@ static inline container_t *container_ior(container_t *c1, uint8_t type1,
             bitset_container_or(downcast c1, downcast c2, downcast c1);
 #if CROARING_OR_BITSET_CONVERSION_TO_FULL
             if (cast(bitset_container_t *, c1)->cardinality == (1 << 16)) {
-                result = run_container_create_range(0, (1 << 16));  // convert
+                return_if_none (  // convert
+                    result = run_container_create_range(0, (1 << 16))
+                );
                 *result_type = RUN_CONTAINER_TYPE;
                 return result;
             }
@@ -1240,9 +1336,10 @@ static inline container_t *container_ior(container_t *c1, uint8_t type1,
             *result_type = BITSET_CONTAINER_TYPE;  // never array
             return c1;
 
-        case CONTAINER_PAIR(ARRAY, BITSET):
-            // c1 is an array, so no in-place possible
-            result = bitset_container_create();
+        case CONTAINER_PAIR(ARRAY, BITSET):  // c1 array, in-place impossible
+            return_if_none (
+                result = bitset_container_create()
+            );
             *result_type = BITSET_CONTAINER_TYPE;
             array_bitset_container_union(downcast c1, downcast c2,
                                          downcast result);
@@ -1250,7 +1347,9 @@ static inline container_t *container_ior(container_t *c1, uint8_t type1,
 
         case CONTAINER_PAIR(BITSET, RUN):
             if (run_container_is_full(downcast c2)) {
-                result = run_container_create();
+                return_if_none (
+                    result = run_container_create()
+                );
                 *result_type = RUN_CONTAINER_TYPE;
                 run_container_copy(downcast c2, downcast result);
                 return result;
@@ -1265,14 +1364,18 @@ static inline container_t *container_ior(container_t *c1, uint8_t type1,
                 *result_type = RUN_CONTAINER_TYPE;
                 return c1;
             }
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             run_bitset_container_union(downcast c1, downcast c2,
                                        downcast result);
             *result_type = BITSET_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             array_run_container_union(downcast c1, downcast c2,
                                       downcast result);
             result = convert_run_to_efficient_container_and_free(
@@ -1301,10 +1404,9 @@ static inline container_t *container_ior(container_t *c1, uint8_t type1,
  * This lazy version delays some operations such as the maintenance of the
  * cardinality. It requires repair later on the generated containers.
  */
-static inline container_t *container_lazy_ior(container_t *c1, uint8_t type1,
-                                              const container_t *c2,
-                                              uint8_t type2,
-                                              uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_lazy_ior(container_t *c1, uint8_t type1, const container_t *c2,
+                       uint8_t type2, uint8_t *result_type) {
     assert(type1 != SHARED_CONTAINER_TYPE);
     // c1 = get_writable_copy_if_shared(c1,&type1);
     c2 = container_unwrap_shared(c2, &type2);
@@ -1316,7 +1418,9 @@ static inline container_t *container_lazy_ior(container_t *c1, uint8_t type1,
             bitset_container_or(downcast c1, downcast c2, downcast c1);
             // it is possible that two bitsets can lead to a full container
             if (cast(bitset_container_t *, c1)->cardinality == (1 << 16)) {
-                result = run_container_create_range(0, (1 << 16));  // convert
+                return_if_none (  // convert
+                    result = run_container_create_range(0, (1 << 16))
+                );
                 *result_type = RUN_CONTAINER_TYPE;
                 return result;
             }
@@ -1348,9 +1452,10 @@ static inline container_t *container_lazy_ior(container_t *c1, uint8_t type1,
             *result_type = BITSET_CONTAINER_TYPE;            // never array
             return c1;
 
-        case CONTAINER_PAIR(ARRAY, BITSET):
-            // c1 is an array, so no in-place possible
-            result = bitset_container_create();
+        case CONTAINER_PAIR(ARRAY, BITSET):  // c1 array, in-place impossible
+            return_if_none (
+                result = bitset_container_create()
+            );
             *result_type = BITSET_CONTAINER_TYPE;
             array_bitset_container_lazy_union(downcast c1, downcast c2,
                                               downcast result);  // is lazy
@@ -1358,7 +1463,9 @@ static inline container_t *container_lazy_ior(container_t *c1, uint8_t type1,
 
         case CONTAINER_PAIR(BITSET, RUN):
             if (run_container_is_full(downcast c2)) {
-                result = run_container_create();
+                return_if_none (
+                    result = run_container_create()
+                );
                 *result_type = RUN_CONTAINER_TYPE;
                 run_container_copy(downcast c2, downcast result);
                 return result;
@@ -1373,14 +1480,18 @@ static inline container_t *container_lazy_ior(container_t *c1, uint8_t type1,
                 *result_type = RUN_CONTAINER_TYPE;
                 return c1;
             }
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             run_bitset_container_lazy_union(downcast c1, downcast c2,
                                             downcast result);  // lazy
             *result_type = BITSET_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             array_run_container_union(downcast c1, downcast c2,
                                       downcast result);
             *result_type = RUN_CONTAINER_TYPE;
@@ -1518,17 +1629,18 @@ static inline void container_add_offset(const container_t *c, uint8_t type,
  * This lazy version delays some operations such as the maintenance of the
  * cardinality. It requires repair later on the generated containers.
  */
-static inline container_t *container_lazy_xor(const container_t *c1,
-                                              uint8_t type1,
-                                              const container_t *c2,
-                                              uint8_t type2,
-                                              uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_lazy_xor(const container_t *c1, uint8_t type1,
+                       const container_t *c2, uint8_t type2,
+                       uint8_t *result_type) {
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             bitset_container_xor_nocard(downcast c1, downcast c2,
                                         downcast result);  // is lazy
             *result_type = BITSET_CONTAINER_TYPE;
@@ -1548,35 +1660,45 @@ static inline container_t *container_lazy_xor(const container_t *c1,
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             *result_type = BITSET_CONTAINER_TYPE;
             array_bitset_container_lazy_xor(downcast c2, downcast c1,
                                             downcast result);
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             *result_type = BITSET_CONTAINER_TYPE;
             array_bitset_container_lazy_xor(downcast c1, downcast c2,
                                             downcast result);
             return result;
 
         case CONTAINER_PAIR(BITSET, RUN):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             run_bitset_container_lazy_xor(downcast c2, downcast c1,
                                           downcast result);
             *result_type = BITSET_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            result = bitset_container_create();
+            return_if_none (
+                result = bitset_container_create()
+            );
             run_bitset_container_lazy_xor(downcast c1, downcast c2,
                                           downcast result);
             *result_type = BITSET_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             array_run_container_lazy_xor(downcast c1, downcast c2,
                                          downcast result);
             *result_type = RUN_CONTAINER_TYPE;
@@ -1585,7 +1707,9 @@ static inline container_t *container_lazy_xor(const container_t *c1,
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            result = run_container_create();
+            return_if_none (
+                result = run_container_create()
+            );
             array_run_container_lazy_xor(downcast c2, downcast c1,
                                          downcast result);
             *result_type = RUN_CONTAINER_TYPE;
@@ -1607,10 +1731,12 @@ static inline container_t *container_lazy_xor(const container_t *c1,
  * The type of the first container may change. Returns the modified (and
  * possibly new) container.
  */
-static inline container_t *container_ixor(container_t *c1, uint8_t type1,
-                                          const container_t *c2, uint8_t type2,
-                                          uint8_t *result_type) {
-    c1 = get_writable_copy_if_shared(c1, &type1);
+static inline Fallible(container_t *)
+    container_ixor(container_t *c1, uint8_t type1, const container_t *c2,
+                   uint8_t type2, uint8_t *result_type) {
+    abort_if_none (  // would need flag to remember if copy made
+        c1 = get_writable_copy_if_shared(c1, &type1)
+    );
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
@@ -1689,10 +1815,9 @@ static inline container_t *container_ixor(container_t *c1, uint8_t type1,
  * This lazy version delays some operations such as the maintenance of the
  * cardinality. It requires repair later on the generated containers.
  */
-static inline container_t *container_lazy_ixor(container_t *c1, uint8_t type1,
-                                               const container_t *c2,
-                                               uint8_t type2,
-                                               uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_lazy_ixor(container_t *c1, uint8_t type1, const container_t *c2,
+                        uint8_t type2, uint8_t *result_type) {
     assert(type1 != SHARED_CONTAINER_TYPE);
     // c1 = get_writable_copy_if_shared(c1,&type1);
     c2 = container_unwrap_shared(c2, &type2);
@@ -1723,11 +1848,10 @@ static inline container_t *container_lazy_ixor(container_t *c1, uint8_t type1,
  * container (having type result_type), requires a typecode. This allocates new
  * memory, caller is responsible for deallocation.
  */
-static inline container_t *container_andnot(const container_t *c1,
-                                            uint8_t type1,
-                                            const container_t *c2,
-                                            uint8_t type2,
-                                            uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_andnot(const container_t *c1, uint8_t type1,
+                     const container_t *c2, uint8_t type2,
+                     uint8_t *result_type) {
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
@@ -1740,7 +1864,9 @@ static inline container_t *container_andnot(const container_t *c1,
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             array_array_container_andnot(downcast c1, downcast c2,
                                          downcast result);
             *result_type = ARRAY_CONTAINER_TYPE;
@@ -1748,7 +1874,9 @@ static inline container_t *container_andnot(const container_t *c1,
 
         case CONTAINER_PAIR(RUN, RUN):
             if (run_container_is_full(downcast c2)) {
-                result = array_container_create();
+                return_if_none (
+                    result = array_container_create()
+                );
                 *result_type = ARRAY_CONTAINER_TYPE;
                 return result;
             }
@@ -1764,7 +1892,9 @@ static inline container_t *container_andnot(const container_t *c1,
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             array_bitset_container_andnot(downcast c1, downcast c2,
                                           downcast result);
             *result_type = ARRAY_CONTAINER_TYPE;
@@ -1772,7 +1902,9 @@ static inline container_t *container_andnot(const container_t *c1,
 
         case CONTAINER_PAIR(BITSET, RUN):
             if (run_container_is_full(downcast c2)) {
-                result = array_container_create();
+                return_if_none (
+                    result = array_container_create()
+                );
                 *result_type = ARRAY_CONTAINER_TYPE;
                 return result;
             }
@@ -1791,11 +1923,15 @@ static inline container_t *container_andnot(const container_t *c1,
 
         case CONTAINER_PAIR(ARRAY, RUN):
             if (run_container_is_full(downcast c2)) {
-                result = array_container_create();
+                return_if_none (
+                    result = array_container_create()
+                );
                 *result_type = ARRAY_CONTAINER_TYPE;
                 return result;
             }
-            result = array_container_create();
+            return_if_none (
+                result = array_container_create()
+            );
             array_run_container_andnot(downcast c1, downcast c2,
                                        downcast result);
             *result_type = ARRAY_CONTAINER_TYPE;
@@ -1821,11 +1957,12 @@ static inline container_t *container_andnot(const container_t *c1,
  * The type of the first container may change. Returns the modified (and
  * possibly new) container.
  */
-static inline container_t *container_iandnot(container_t *c1, uint8_t type1,
-                                             const container_t *c2,
-                                             uint8_t type2,
-                                             uint8_t *result_type) {
-    c1 = get_writable_copy_if_shared(c1, &type1);
+static inline Fallible(container_t *)
+    container_iandnot(container_t *c1, uint8_t type1, const container_t *c2,
+                      uint8_t type2, uint8_t *result_type) {
+    abort_if_none (  // would need flag to remember if copy made
+        c1 = get_writable_copy_if_shared(c1, &type1)
+    );
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
@@ -1928,8 +2065,8 @@ static inline bool container_iterate64(const container_t *c, uint8_t type,
     }
 }
 
-static inline container_t *container_not(const container_t *c, uint8_t type,
-                                         uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_not(const container_t *c, uint8_t type, uint8_t *result_type) {
     c = container_unwrap_shared(c, &type);
     container_t *result = NULL;
     switch (type) {
@@ -1978,9 +2115,11 @@ static inline container_t *container_not_range(const container_t *c,
     }
 }
 
-static inline container_t *container_inot(container_t *c, uint8_t type,
-                                          uint8_t *result_type) {
-    c = get_writable_copy_if_shared(c, &type);
+static inline Fallible(container_t *)
+    container_inot(container_t *c, uint8_t type, uint8_t *result_type) {
+    abort_if_none (  // would need flag to remember if copy made
+        c = get_writable_copy_if_shared(c, &type)
+    );
     container_t *result = NULL;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
@@ -2004,11 +2143,12 @@ static inline container_t *container_inot(container_t *c, uint8_t type,
     }
 }
 
-static inline container_t *container_inot_range(container_t *c, uint8_t type,
-                                                uint32_t range_start,
-                                                uint32_t range_end,
-                                                uint8_t *result_type) {
-    c = get_writable_copy_if_shared(c, &type);
+static inline Fallible(container_t *)
+    container_inot_range(container_t *c, uint8_t type, uint32_t range_start,
+                         uint32_t range_end, uint8_t *result_type) {
+    abort_if_none (  // would need flag to remember if copy made
+        c = get_writable_copy_if_shared(c, &type)
+    );
     container_t *result = NULL;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
@@ -2196,9 +2336,9 @@ static inline int container_get_index(const container_t *c, uint8_t type,
  * The type of the first container may change. Returns the modified
  * (and possibly new) container.
  */
-static inline container_t *container_add_range(container_t *c, uint8_t type,
-                                               uint32_t min, uint32_t max,
-                                               uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_add_range(container_t *c, uint8_t type, uint32_t min,
+                        uint32_t max, uint8_t *result_type) {
     // NB: when selecting new container type, we perform only inexpensive checks
     switch (type) {
         case BITSET_CONTAINER_TYPE: {
@@ -2241,7 +2381,10 @@ static inline container_t *container_add_range(container_t *c, uint8_t type,
                 return array;
             } else {
                 *result_type = BITSET_CONTAINER_TYPE;
-                bitset_container_t *bitset = bitset_container_from_array(array);
+                bitset_container_t *bitset;
+                return_if_none (
+                    bitset = bitset_container_from_array(array)
+                );
                 bitset_set_lenrange(bitset->words, min, max - min);
                 bitset->cardinality = union_cardinality;
                 return bitset;
@@ -2282,9 +2425,9 @@ static inline container_t *container_add_range(container_t *c, uint8_t type,
  * has been created and the caller is responsible for freeing the original
  * container.
  */
-static inline container_t *container_remove_range(container_t *c, uint8_t type,
-                                                  uint32_t min, uint32_t max,
-                                                  uint8_t *result_type) {
+static inline NeedfulOption(container_t *)
+    container_remove_range(container_t *c, uint8_t type, uint32_t min,
+                           uint32_t max, uint8_t *result_type) {
     switch (type) {
         case BITSET_CONTAINER_TYPE: {
             bitset_container_t *bitset = downcast c;
@@ -2294,12 +2437,17 @@ static inline container_t *container_remove_range(container_t *c, uint8_t type,
                 bitset_lenrange_cardinality(bitset->words, min, max - min);
 
             if (result_cardinality == 0) {
-                return NULL;
+                return nullptr;
             } else if (result_cardinality <= DEFAULT_MAX_SIZE) {
+                container_t *result;
                 *result_type = ARRAY_CONTAINER_TYPE;
                 bitset_reset_range(bitset->words, min, max + 1);
                 bitset->cardinality = result_cardinality;
-                return array_container_from_bitset(bitset);
+                if (is_none(result = array_container_from_bitset(bitset))) {
+                    *result_type = BITSET_CONTAINER_TYPE;
+                    return bitset;  // allocation failure, don't compact
+                }
+                return result;
             } else {
                 *result_type = BITSET_CONTAINER_TYPE;
                 bitset_reset_range(bitset->words, min, max + 1);
@@ -2318,7 +2466,7 @@ static inline container_t *container_remove_range(container_t *c, uint8_t type,
             int32_t result_cardinality = nvals_less + nvals_greater;
 
             if (result_cardinality == 0) {
-                return NULL;
+                return nullptr;
             } else {
                 *result_type = ARRAY_CONTAINER_TYPE;
                 array_container_remove_range(
@@ -2330,11 +2478,11 @@ static inline container_t *container_remove_range(container_t *c, uint8_t type,
             run_container_t *run = downcast c;
 
             if (run->n_runs == 0) {
-                return NULL;
+                return nullptr;
             }
             if (min <= run_container_minimum(run) &&
                 max >= run_container_maximum(run)) {
-                return NULL;
+                return nullptr;
             }
 
             run_container_remove_range(run, min, max);

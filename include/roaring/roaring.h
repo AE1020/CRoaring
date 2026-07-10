@@ -1430,6 +1430,14 @@ END_ROARING_EXPORTS
 #undef CROARING_UNDEF_CAST_SHORTHANDS
 #endif
 
+#if CROARING_UNDEF_FALLIBLE_SHORTHANDS
+#undef is_none
+#undef return_if_none
+#undef abort_if_none
+#undef tolerate_none
+#undef CROARING_UNDEF_FALLIBLE_SHORTHANDS
+#endif
+
 #endif /* ROARING_H */
 
 #ifdef __cplusplus

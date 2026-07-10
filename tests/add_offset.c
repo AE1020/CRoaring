@@ -43,7 +43,7 @@ static int setup_container_add_offset_test(void **state_) {
 
     switch (test.type) {
         case BITSET_CONTAINER_TYPE:
-            bc = bitset_container_create();
+            bc = infallible bitset_container_create();
             assert_true(bc != NULL);
             for (size_t i = 0; i < test.n_values; i++) {
                 bitset_container_add(bc, test.values[i]);
@@ -51,7 +51,7 @@ static int setup_container_add_offset_test(void **state_) {
             state->in = bc;
             break;
         case ARRAY_CONTAINER_TYPE:
-            ac = array_container_create();
+            ac = infallible array_container_create();
             assert_true(ac != NULL);
             for (size_t i = 0; i < test.n_values; i++) {
                 array_container_add(ac, test.values[i]);
@@ -59,7 +59,7 @@ static int setup_container_add_offset_test(void **state_) {
             state->in = ac;
             break;
         case RUN_CONTAINER_TYPE:
-            rc = run_container_create();
+            rc = infallible run_container_create();
             assert_true(rc != NULL);
             for (size_t i = 0; i < test.n_values; i++) {
                 run_container_add(rc, test.values[i]);

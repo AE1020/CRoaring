@@ -147,13 +147,17 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
 
             if ((type2 == BITSET_CONTAINER_TYPE) &&
                 (type1 != BITSET_CONTAINER_TYPE)) {
-                c = container_lazy_ior(c2, type2, c1, type1, &result_type);
+                abort_if_none (
+                    c = container_lazy_ior(c2, type2, c1, type1, &result_type)
+                );
                 container_free(c1, type1);
                 if (c != c2) {
                     container_free(c2, type2);
                 }
             } else {
-                c = container_lazy_ior(c1, type1, c2, type2, &result_type);
+                abort_if_none (
+                    c = container_lazy_ior(c1, type1, c2, type2, &result_type)
+                );
                 container_free(c2, type2);
                 if (c != c1) {
                     container_free(c1, type1);

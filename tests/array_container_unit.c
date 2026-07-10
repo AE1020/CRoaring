@@ -22,8 +22,7 @@ using namespace roaring::internal;
 #include "test_memory_hook.h"
 
 DEFINE_TEST(printf_test) {
-    array_container_t* B = array_container_create();
-    assert_non_null(B);
+    array_container_t* B = infallible array_container_create();
 
     array_container_add(B, 1U);
     array_container_add(B, 2U);
@@ -38,8 +37,7 @@ DEFINE_TEST(printf_test) {
 }
 
 DEFINE_TEST(add_contains_test) {
-    array_container_t* B = array_container_create();
-    assert_non_null(B);
+    array_container_t* B = infallible array_container_create();
 
     int expected_card = 0;
 
@@ -91,17 +89,11 @@ DEFINE_TEST(add_contains_test) {
 DEFINE_TEST(and_or_test) {
     DESCRIBE_TEST;
 
-    array_container_t* B1 = array_container_create();
-    array_container_t* B2 = array_container_create();
-    array_container_t* BI = array_container_create();
-    array_container_t* BO = array_container_create();
-    array_container_t* TMP = array_container_create();
-
-    assert_non_null(B1);
-    assert_non_null(B2);
-    assert_non_null(BI);
-    assert_non_null(BO);
-    assert_non_null(TMP);
+    array_container_t* B1 = infallible array_container_create();
+    array_container_t* B2 = infallible array_container_create();
+    array_container_t* BI = infallible array_container_create();
+    array_container_t* BO = infallible array_container_create();
+    array_container_t* TMP = infallible array_container_create();
 
     for (size_t x = 0; x < (1 << 16); x += 17) {
         array_container_add(B1, x);
@@ -138,8 +130,7 @@ DEFINE_TEST(and_or_test) {
 
 DEFINE_TEST(to_uint32_array_test) {
     for (size_t offset = 1; offset < 128; offset *= 2) {
-        array_container_t* B = array_container_create();
-        assert_non_null(B);
+        array_container_t* B = infallible array_container_create();
 
         for (size_t k = 0; k < (1 << 16); k += offset) {
             assert_true(array_container_add(B, k));
@@ -166,7 +157,7 @@ DEFINE_TEST(to_uint32_array_test) {
 DEFINE_TEST(to_uint32_array_small_test) {
     static unsigned char buffer[64 + 4 * 80 + 3 + 64];
     for (int32_t card = 0; card <= 80; ++card) {
-        array_container_t* B = array_container_create();
+        array_container_t* B = infallible array_container_create();
         assert_non_null(B);
         for (int32_t k = 0; k < card; ++k) {
             array_container_add(B, (uint16_t)(k * 7 + 3));
@@ -195,8 +186,8 @@ DEFINE_TEST(to_uint32_array_small_test) {
 }
 
 DEFINE_TEST(select_test) {
-    array_container_t* B = array_container_create();
-    assert_non_null(B);
+    array_container_t* B = infallible array_container_create();
+
     uint16_t base = 27;
     for (uint16_t value = base; value < base + 200; value += 5) {
         array_container_add(B, value);
@@ -219,7 +210,7 @@ DEFINE_TEST(select_test) {
 // Compares array_container_number_of_runs with a direct count, including
 // runs that end at 65535.
 DEFINE_TEST(number_of_runs_test) {
-    array_container_t* a = array_container_create();
+    array_container_t* a = infallible array_container_create();
     assert_non_null(a);
     assert_int_equal(array_container_number_of_runs(a), 0);
     uint64_t rng = 42;
@@ -256,7 +247,8 @@ DEFINE_TEST(number_of_runs_test) {
 }
 
 DEFINE_TEST(capacity_test) {
-    array_container_t* array = array_container_create();
+    array_container_t* array = infallible array_container_create();
+
     for (uint32_t i = 0; i < DEFAULT_MAX_SIZE; i++) {
         array_container_add(array, (uint16_t)i);
         assert_true(array->capacity <= DEFAULT_MAX_SIZE);
@@ -308,13 +300,13 @@ DEFINE_TEST(mini_fuzz_array_container_intersection_inplace) {
     uint16_t* buffer2 = typed_malloc_n(uint16_t, DEFAULT_MAX_SIZE);
     uint16_t* buffer3 = typed_malloc_n(uint16_t, DEFAULT_MAX_SIZE);
     for (size_t z = 0; z < 3000; z++) {
-        array_container_t* array1 = array_container_create();
-        array_container_t* array2 = array_container_create();
-        array_container_t* array3 = array_container_create();
+        array_container_t* array1 = infallible array_container_create();
+        array_container_t* array2 = infallible array_container_create();
+        array_container_t* array3 = infallible array_container_create();
 
-        bitset_container_t* bitset1 = bitset_container_create();
-        bitset_container_t* bitset2 = bitset_container_create();
-        bitset_container_t* bitset3 = bitset_container_create();
+        bitset_container_t* bitset1 = infallible bitset_container_create();
+        bitset_container_t* bitset2 = infallible bitset_container_create();
+        bitset_container_t* bitset3 = infallible bitset_container_create();
         size_t l1 = populate(buffer1, DEFAULT_MAX_SIZE);
         size_t l2 = populate(buffer2, DEFAULT_MAX_SIZE);
         size_t l3 = populate(buffer3, DEFAULT_MAX_SIZE);
@@ -369,23 +361,28 @@ DEFINE_TEST(mini_fuzz_array_container_intersection_inplace) {
 
 DEFINE_TEST(mini_fuzz_recycle_array_container_intersection_inplace) {
     splitmix64_seed(12345);
+
     uint16_t* buffer1 = typed_malloc_n(uint16_t, DEFAULT_MAX_SIZE);
     uint16_t* buffer2 = typed_malloc_n(uint16_t, DEFAULT_MAX_SIZE);
     uint16_t* buffer3 = typed_malloc_n(uint16_t, DEFAULT_MAX_SIZE);
-    array_container_t* array1 = array_container_create();
-    array_container_t* array2 = array_container_create();
-    array_container_t* array3 = array_container_create();
 
-    bitset_container_t* bitset1 = bitset_container_create();
-    bitset_container_t* bitset2 = bitset_container_create();
-    bitset_container_t* bitset3 = bitset_container_create();
+    array_container_t* array1 = infallible array_container_create();
+    array_container_t* array2 = infallible array_container_create();
+    array_container_t* array3 = infallible array_container_create();
+
+    bitset_container_t* bitset1 = infallible bitset_container_create();
+    bitset_container_t* bitset2 = infallible bitset_container_create();
+    bitset_container_t* bitset3 = infallible bitset_container_create();
+
     for (size_t z = 0; z < 3000; z++) {
         bitset_container_clear(bitset1);
         bitset_container_clear(bitset2);
         bitset_container_clear(bitset3);
+
         array1->cardinality = 0;
         array2->cardinality = 0;
         array3->cardinality = 0;
+
         size_t l1 = populate(buffer1, DEFAULT_MAX_SIZE);
         size_t l2 = populate(buffer2, DEFAULT_MAX_SIZE);
         size_t l3 = populate(buffer3, DEFAULT_MAX_SIZE);
@@ -441,7 +438,8 @@ DEFINE_TEST(mini_fuzz_recycle_array_container_intersection_inplace) {
 
 DEFINE_TEST(shrink_to_fit_answers_bytes_test) {
     test_track_memory();
-    array_container_t* B = array_container_create_given_capacity(100);
+    array_container_t* B =
+        infallible array_container_create_given_capacity(100);
     array_container_add(B, 1);
     array_container_add(B, 5);
     array_container_add(B, 9);
@@ -459,7 +457,8 @@ DEFINE_TEST(shrink_to_fit_answers_bytes_test) {
 
 DEFINE_TEST(shrink_to_fit_failed_realloc_test) {
     test_track_memory();
-    array_container_t* B = array_container_create_given_capacity(100);
+    array_container_t* B =
+        infallible array_container_create_given_capacity(100);
     array_container_add(B, 1);
     array_container_add(B, 5);
     size_t held = test_memory()->bytes;

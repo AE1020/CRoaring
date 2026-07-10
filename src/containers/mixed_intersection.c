@@ -122,7 +122,11 @@ bool run_bitset_container_intersection(const run_container_t *src_1,
                                        const bitset_container_t *src_2,
                                        container_t **dst) {
     if (run_container_is_full(src_1)) {
-        if (*dst != src_2) *dst = bitset_container_clone(src_2);
+        if (*dst != src_2) {
+            abort_if_none (
+                *dst = bitset_container_clone(src_2)
+            );
+        }
         return true;
     }
     int32_t card = run_container_cardinality(src_1);
@@ -132,7 +136,10 @@ bool run_bitset_container_intersection(const run_container_t *src_1,
         if (card > src_2->cardinality) {
             card = src_2->cardinality;
         }
-        array_container_t *answer = array_container_create_given_capacity(card);
+        array_container_t *answer;
+        tolerate_none (
+            answer = array_container_create_given_capacity(card)
+        );
         *dst = answer;
         if (*dst == NULL) {
             return false;
@@ -169,7 +176,10 @@ bool run_bitset_container_intersection(const run_container_t *src_1,
         if (src_2->cardinality > DEFAULT_MAX_SIZE) {
             return true;
         } else {
-            array_container_t *newanswer = array_container_from_bitset(src_2);
+            array_container_t *newanswer;
+            tolerate_none (
+                newanswer = array_container_from_bitset(src_2)
+            );
             if (newanswer == NULL) {
                 *dst = NULL;
                 return false;
@@ -179,8 +189,10 @@ bool run_bitset_container_intersection(const run_container_t *src_1,
         }
     } else {  // no inplace
         // we expect the answer to be a bitmap (if we are lucky)
-        bitset_container_t *answer = bitset_container_clone(src_2);
-
+        bitset_container_t *answer;
+        tolerate_none (
+            answer = bitset_container_clone(src_2)
+        );
         *dst = answer;
         if (answer == NULL) {
             return true;
@@ -198,7 +210,10 @@ bool run_bitset_container_intersection(const run_container_t *src_1,
         if (answer->cardinality > DEFAULT_MAX_SIZE) {
             return true;
         } else {
-            array_container_t *newanswer = array_container_from_bitset(answer);
+            array_container_t *newanswer;
+            tolerate_none (
+                newanswer = array_container_from_bitset(answer)
+            );
             bitset_container_free(downcast *dst);
             if (newanswer == NULL) {
                 *dst = NULL;
@@ -338,14 +353,18 @@ bool bitset_bitset_container_intersection(const bitset_container_t *src_1,
                                           container_t **dst) {
     const int newCardinality = bitset_container_and_justcard(src_1, src_2);
     if (newCardinality > DEFAULT_MAX_SIZE) {
-        *dst = bitset_container_create();
+        tolerate_none (
+            *dst = bitset_container_create()
+        );
         if (*dst != NULL) {
             bitset_container_and_nocard(src_1, src_2, downcast *dst);
             cast(bitset_container_t *, *dst)->cardinality = newCardinality;
         }
         return true;  // it is a bitset
     }
-    *dst = array_container_create_given_capacity(newCardinality);
+    tolerate_none (
+        *dst = array_container_create_given_capacity(newCardinality)
+    );
     if (*dst != NULL) {
         cast(array_container_t *, *dst)->cardinality = newCardinality;
         extract_intersection_to_array(src_1, src_2,
@@ -365,7 +384,9 @@ bool bitset_bitset_container_intersection_inplace(
         cast(bitset_container_t *, *dst)->cardinality = newCardinality;
         return true;  // it is a bitset
     }
-    *dst = array_container_create_given_capacity(newCardinality);
+    tolerate_none (
+        *dst = array_container_create_given_capacity(newCardinality)
+    );
     if (*dst != NULL) {
         cast(array_container_t *, *dst)->cardinality = newCardinality;
         extract_intersection_to_array(src_1, src_2,

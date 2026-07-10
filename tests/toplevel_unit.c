@@ -53,7 +53,7 @@ bool roaring_iterator_sumall(uint32_t value, void *param) {
 DEFINE_TEST(issue660) {
     roaring_bitmap_t *r1 = roaring_bitmap_create();
     roaring_bitmap_add(r1, 0);
-    bitset_t *b = bitset_create();
+    bitset_t *b = infallible bitset_create();
     bool success =
         roaring_bitmap_to_bitset(r1, b);  // Segfault happens on this line
     assert_true(success);
@@ -427,13 +427,14 @@ void convert_all_containers(roaring_bitmap_t *r, uint8_t dst_type) {
         // first step: convert src_type to ARRAY
         if (ra->typecodes[i] == BITSET_CONTAINER_TYPE) {
             array_container_t *dst_container =
-                array_container_from_bitset(downcast ra->containers[i]);
+                infallible array_container_from_bitset(
+                    downcast ra->containers[i]);
             bitset_container_free(downcast ra->containers[i]);
             ra->containers[i] = dst_container;
             ra->typecodes[i] = ARRAY_CONTAINER_TYPE;
         } else if (ra->typecodes[i] == RUN_CONTAINER_TYPE) {
             array_container_t *dst_container =
-                array_container_from_run(downcast ra->containers[i]);
+                infallible array_container_from_run(downcast ra->containers[i]);
             run_container_free(downcast ra->containers[i]);
             ra->containers[i] = dst_container;
             ra->typecodes[i] = ARRAY_CONTAINER_TYPE;
@@ -443,13 +444,14 @@ void convert_all_containers(roaring_bitmap_t *r, uint8_t dst_type) {
         // second step: convert ARRAY to dst_type
         if (dst_type == BITSET_CONTAINER_TYPE) {
             bitset_container_t *dst_container =
-                bitset_container_from_array(downcast ra->containers[i]);
+                infallible bitset_container_from_array(
+                    downcast ra->containers[i]);
             array_container_free(downcast ra->containers[i]);
             ra->containers[i] = dst_container;
             ra->typecodes[i] = BITSET_CONTAINER_TYPE;
         } else if (dst_type == RUN_CONTAINER_TYPE) {
             run_container_t *dst_container =
-                run_container_from_array(downcast ra->containers[i]);
+                infallible run_container_from_array(downcast ra->containers[i]);
             array_container_free(downcast ra->containers[i]);
             ra->containers[i] = dst_container;
             ra->typecodes[i] = RUN_CONTAINER_TYPE;
@@ -1517,7 +1519,7 @@ DEFINE_TEST(test_serialize) {
     roaring_bitmap_free(r2);
 
     /* manually create a run container, and inject ito a roaring bitmap */
-    run_container_t *run = run_container_create_given_capacity(1024);
+    run_container_t *run = infallible run_container_create_given_capacity(1024);
     assert_non_null(run);
     for (int i = 0; i < 768; i++) run_container_add(run, 3 * i);
 
@@ -6213,7 +6215,7 @@ DEFINE_TEST(convert_to_bitset) {
         roaring_bitmap_add(r1, i);
     }
     roaring_bitmap_add_range(r1, 500000, 600000);
-    bitset_t *bitset = bitset_create();
+    bitset_t *bitset = infallible bitset_create();
     bool success = roaring_bitmap_to_bitset(r1, bitset);
     assert_true(success);  // could fail due to memory allocation.
     assert_true(bitset_count(bitset) == roaring_bitmap_get_cardinality(r1));

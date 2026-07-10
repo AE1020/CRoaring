@@ -26,8 +26,9 @@
 #pragma GCC diagnostic ignored "-Wuninitialized"
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
 #endif
+
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -1388,8 +1389,11 @@ int bitset_container_index_equalorlarger(const bitset_container_t *container, ui
 }
 
 #ifdef __cplusplus
-} } }  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
+
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif

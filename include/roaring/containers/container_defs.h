@@ -13,12 +13,15 @@
 #include <type_traits>  // used by casting helper for compile-time check
 #endif
 
+#include <roaring/portability.h>  // for BEGIN_ROARING_EXPORTS
+
 // The preferences are a separate file to separate out tweakable parameters
 #include <roaring/containers/perfparameters.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
 namespace roaring {
-namespace internal {  // No extern "C" (contains template)
+namespace internal {
 #endif
 
 /*
@@ -104,9 +107,10 @@ const typecode_t SHARED_CONTAINER_TYPE = CROARING_SHARED_CONTAINER_TYPE;
 #endif
 
 #ifdef __cplusplus
-}
-}  // namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 /**
  * Macros for pairing container type codes, suitable for switch statements.

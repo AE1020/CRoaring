@@ -8,3 +8,9 @@ IncludeCategories:
     Priority: 3
   - Regex: '.*'
     Priority: 1
+
+# BEGIN_ROARING_EXPORTS and END_ROARING_EXPORTS stand alone on their lines,
+# without a semicolon: don't read what follows as part of a declaration.
+StatementMacros:
+  - BEGIN_ROARING_EXPORTS
+  - END_ROARING_EXPORTS

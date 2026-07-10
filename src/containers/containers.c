@@ -1,9 +1,10 @@
 #define ROARING_USE_SHORTHANDS 1  // see stripinc() in amalgamation.sh
 #include <roaring/containers/containers.h>
 #include <roaring/memory.h>
+#include <roaring/portability.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -1140,7 +1141,7 @@ uint16_t container_iterator_find_run_start(const container_t *c,
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

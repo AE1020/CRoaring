@@ -17,8 +17,8 @@
 #endif  // CROARING_COMPILER_SUPPORTS_AVX512
 #endif
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -628,7 +628,7 @@ bool array_container_iterate64(const array_container_t *cont, uint32_t base,
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

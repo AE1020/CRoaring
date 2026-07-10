@@ -11,8 +11,8 @@
 #include <roaring/memory.h>
 #include <roaring/roaring_array.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -821,7 +821,7 @@ bool ra_portable_deserialize(roaring_array_t *answer, const char *buf,
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

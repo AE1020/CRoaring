@@ -12,6 +12,7 @@
 
 #include <roaring/art/art.h>
 #include <roaring/memory.h>
+#include <roaring/portability.h>
 
 #include "test.h"
 

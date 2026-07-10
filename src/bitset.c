@@ -10,8 +10,8 @@
 #include <roaring/portability.h>
 #include <roaring/roaring_types.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace api {  // bitset_t was once internal, but made public in the API
 #endif
@@ -497,7 +497,7 @@ bool bitset_trim(bitset_t *bitset) {
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

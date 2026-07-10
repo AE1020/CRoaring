@@ -17,8 +17,8 @@
 
 #include <roaring/portability.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 #endif
 
@@ -82,8 +82,8 @@ namespace roaring {
 #endif
 
 #ifdef __cplusplus
-}
-}  // extern "C" { namespace roaring {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif /* INCLUDE_UTILASM_H_ */

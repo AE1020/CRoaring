@@ -1,6 +1,7 @@
 #include <stdlib.h>
 
 #include <roaring/memory.h>
+#include <roaring/portability.h>
 
 // without the following, we get lots of warnings about posix_memalign
 #ifndef __cplusplus

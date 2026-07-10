@@ -23,8 +23,8 @@
 #include <roaring/roaring_types.h>  // roaring_iterator
 #include <roaring/utilasm.h>        // CROARING_ASM_XXX macros
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 
 // Note: in pure C++ code, you should avoid putting `using` in header files
@@ -517,9 +517,9 @@ int bitset_container_index_equalorlarger(const bitset_container_t *container,
                                          uint16_t x);
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif /* INCLUDE_CONTAINERS_BITSET_H_ */

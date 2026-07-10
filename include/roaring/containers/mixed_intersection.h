@@ -24,8 +24,8 @@
 #include <roaring/containers/bitset.h>
 #include <roaring/containers/run.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -102,9 +102,9 @@ bool bitset_bitset_container_intersection_inplace(
     container_t **dst);
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif /* INCLUDE_CONTAINERS_MIXED_INTERSECTION_H_ */

@@ -31,8 +31,8 @@
 
 // #include "containers.h"
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -177,9 +177,9 @@ int run_run_container_ixor(run_container_t *src_1, const run_container_t *src_2,
                            container_t **dst);
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif

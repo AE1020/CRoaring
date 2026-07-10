@@ -14,8 +14,8 @@
 #include <roaring/containers/mixed_negation.h>
 #include <roaring/containers/run.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -417,7 +417,7 @@ int run_container_negation_range_inplace(run_container_t *src,
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

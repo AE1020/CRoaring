@@ -20,9 +20,11 @@
 #pragma GCC diagnostic ignored "-Wuninitialized"
 #pragma GCC diagnostic ignored "-Wmaybe-uninitialized"
 #endif
+
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
 using namespace ::roaring::internal;
-extern "C" {
+
 namespace roaring {
 namespace internal {
 #endif
@@ -2647,10 +2649,11 @@ CROARING_UNTARGET_AVX512
 #endif  // #if CROARING_IS_X64
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
+
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif

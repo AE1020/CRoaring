@@ -32,8 +32,8 @@
 
 #include <roaring/portability.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace api {
 #endif
@@ -305,9 +305,9 @@ inline void bitset_print(const bitset_t *b) {
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace api {
+}  // namespace api {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif

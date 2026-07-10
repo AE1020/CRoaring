@@ -10,8 +10,8 @@
 #include <roaring/containers/bitset.h>
 #include <roaring/containers/run.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -34,9 +34,9 @@ bool run_container_equals_bitset(const run_container_t* container1,
                                  const bitset_container_t* container2);
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif /* CONTAINERS_MIXED_EQUAL_H_ */

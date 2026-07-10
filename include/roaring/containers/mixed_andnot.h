@@ -18,8 +18,8 @@
 #include <roaring/containers/bitset.h>
 #include <roaring/containers/run.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -183,9 +183,9 @@ bool bitset_bitset_container_iandnot(bitset_container_t *src_1,
                                      container_t **dst);
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif

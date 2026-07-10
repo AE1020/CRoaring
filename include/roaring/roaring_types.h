@@ -16,8 +16,8 @@
 
 #include <roaring/portability.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -152,10 +152,10 @@ typedef struct roaring_container_iterator_s {
 } roaring_container_iterator_t;
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 /**
  * To support inlining for optimum performance, many Roaring internals are

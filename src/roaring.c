@@ -15,10 +15,14 @@
 #include <roaring/containers/containers.h>
 #include <roaring/roaring_array.h>
 
+BEGIN_ROARING_EXPORTS
+// portability.h defines these in the global namespace, not in roaring::api
+extern inline int roaring_trailing_zeroes(unsigned long long input_num);
+extern inline int roaring_leading_zeroes(unsigned long long input_num);
+
 #ifdef __cplusplus
 using namespace ::roaring::internal;
 
-extern "C" {
 namespace roaring {
 namespace api {
 #endif
@@ -27,8 +31,6 @@ namespace api {
 #define CROARING_SERIALIZATION_CONTAINER 2
 extern inline bool roaring_bitmap_contains(const roaring_bitmap_t *r,
                                            uint32_t val);
-extern inline int roaring_trailing_zeroes(unsigned long long input_num);
-extern inline int roaring_leading_zeroes(unsigned long long input_num);
 extern inline void roaring_bitmap_init_cleared(roaring_bitmap_t *r);
 extern inline bool roaring_bitmap_get_copy_on_write(const roaring_bitmap_t *r);
 extern inline void roaring_bitmap_set_copy_on_write(roaring_bitmap_t *r,
@@ -3831,7 +3833,7 @@ bool roaring_bitmap_to_bitset(const roaring_bitmap_t *r, bitset_t *bitset) {
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

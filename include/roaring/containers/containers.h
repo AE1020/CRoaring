@@ -30,8 +30,8 @@
 #include <roaring/containers/mixed_xor.h>
 #include <roaring/containers/run.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -2732,9 +2732,9 @@ uint16_t container_iterator_find_run_start(const container_t *c,
                                            uint16_t *value, bool *has_more);
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif

@@ -22,8 +22,9 @@
 #include <stdio.h>
 
 #include <roaring/portability.h>
+
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace misc {
 #endif /* __cplusplus */
@@ -289,9 +290,9 @@ static inline void tellmeall() {
 #endif /* CROARING_IS_X64 */
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace misc {
+}  // namespace misc {
+}  // namespace roaring {
 #endif /* __cplusplus */
+END_ROARING_EXPORTS
 
 #endif /* CROARING_INCLUDE_MISC_CONFIGREPORT_H_ */

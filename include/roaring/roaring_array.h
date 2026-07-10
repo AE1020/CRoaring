@@ -22,8 +22,8 @@
 #include <roaring/array_util.h>
 #include <roaring/containers/containers.h>  // get_writable_copy_if_shared()
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 
 // Note: in pure C++ code, you should avoid putting `using` in header files
@@ -315,9 +315,9 @@ void ra_copy_range(roaring_array_t *ra, uint32_t begin, uint32_t end,
 void ra_shift_tail(roaring_array_t *ra, int32_t count, int32_t distance);
 
 #ifdef __cplusplus
-}  // namespace internal
-}
-}  // extern "C" { namespace roaring {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif

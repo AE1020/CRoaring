@@ -2,10 +2,10 @@
 #include <roaring/roaring.h>
 #include <roaring/roaring_array.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
 using namespace ::roaring::internal;
 
-extern "C" {
 namespace roaring {
 namespace api {
 #endif
@@ -250,7 +250,7 @@ roaring_bitmap_t *roaring_bitmap_or_many_heap(uint32_t number,
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace api {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

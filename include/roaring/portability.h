@@ -25,6 +25,25 @@
 #ifndef CROARING_INCLUDE_PORTABILITY_H_
 #define CROARING_INCLUDE_PORTABILITY_H_
 
+// BEGIN_ROARING_EXPORTS / END_ROARING_EXPORTS surround API declaration blocks.
+// In a non-enhanced C++ build (.c compiled as .cpp) they make `extern "C" {`
+// and `}` to preserve C linkage.  In ROARING_CPP_ENHANCED builds the wrapper
+// types appearing in API are C++ classes, so extern "C" is suppressed while
+// namespacing is still applied.
+//
+#ifdef __cplusplus
+#if ROARING_CPP_ENHANCED
+#define BEGIN_ROARING_EXPORTS /* no extern "C" in enhanced builds */
+#define END_ROARING_EXPORTS
+#else
+#define BEGIN_ROARING_EXPORTS extern "C" {
+#define END_ROARING_EXPORTS }
+#endif
+#else
+#define BEGIN_ROARING_EXPORTS
+#define END_ROARING_EXPORTS
+#endif
+
 // Users who need _GNU_SOURCE should define it?
 // #ifndef _GNU_SOURCE
 // #define _GNU_SOURCE 1
@@ -71,9 +90,7 @@
 #include <stdalign.h>
 #endif
 
-#ifdef __cplusplus
-extern "C" {  // portability definitions are in global scope, not a namespace
-#endif
+BEGIN_ROARING_EXPORTS  // portability definitions in global scope, not namespace
 
 #if defined(__SIZEOF_LONG_LONG__) && __SIZEOF_LONG_LONG__ != 8
 #error This code assumes  64-bit long longs (by use of the GCC intrinsics). Your system is not currently supported.
@@ -343,9 +360,7 @@ static inline int roaring_hamming(uint64_t x) {
 #define UINT32_C(c) (c##UL)
 #endif  // UINT32_C
 
-#ifdef __cplusplus
-}  // extern "C" {
-#endif  // __cplusplus
+END_ROARING_EXPORTS
 
 // this is almost standard?
 #undef STRINGIFY_IMPLEMENTATION_

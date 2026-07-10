@@ -40,11 +40,12 @@
 #endif  // CROARING_IS_X64
 
 #if CROARING_IS_X64 || CROARING_IS_ARM64
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
+
 enum {
     // x64
     ROARING_SUPPORTS_AVX2 = 1,
@@ -59,10 +60,11 @@ enum {
  * The result is computed once and cached.
  */
 int croaring_hardware_support(void);
+
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 #endif  // CROARING_IS_X64 || CROARING_IS_ARM64
 #endif  // ROARING_ISADETECTION_H

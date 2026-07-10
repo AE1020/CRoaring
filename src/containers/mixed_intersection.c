@@ -9,8 +9,8 @@
 #include <roaring/containers/convert.h>
 #include <roaring/containers/mixed_intersection.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -374,7 +374,7 @@ bool bitset_bitset_container_intersection_inplace(
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

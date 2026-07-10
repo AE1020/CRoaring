@@ -16,9 +16,9 @@
 #include <stdbool.h>
 #include <stddef.h>  // for size_t
 
-#ifdef __cplusplus
-extern "C" {
-#endif
+#include <roaring/portability.h>  // for BEGIN_ROARING_EXPORTS
+
+BEGIN_ROARING_EXPORTS
 
 typedef void* (*roaring_malloc_p)(size_t);
 typedef void* (*roaring_realloc_p)(void*, size_t);
@@ -68,8 +68,6 @@ static inline void* croaring_realloc_shrink(void* p, size_t size,
 #define roaring_typed_realloc_n(T, p, n) \
     ((T*)roaring_realloc((p), sizeof(T) * (n)))
 
-#ifdef __cplusplus
-}
-#endif
+END_ROARING_EXPORTS
 
 #endif  // INCLUDE_ROARING_MEMORY_H_

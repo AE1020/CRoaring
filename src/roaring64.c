@@ -25,10 +25,10 @@
 
 #define CROARING_BITSET_ALIGNMENT 64
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
 using namespace ::roaring::internal;
 
-extern "C" {
 namespace roaring {
 namespace api {
 #endif
@@ -3837,7 +3837,7 @@ size_t roaring64_iterator_read_prev_ranges(roaring64_iterator_t *it,
 }
 
 #ifdef __cplusplus
-}  // extern "C"
-}  // namespace roaring
-}  // namespace api
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

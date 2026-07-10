@@ -19,8 +19,8 @@
 #include <roaring/roaring.h>
 #include <roaring/roaring_types.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace api {
 #endif
@@ -964,9 +964,9 @@ size_t roaring64_iterator_read_prev_ranges(roaring64_iterator_t *it,
                                            size_t count);
 
 #ifdef __cplusplus
-}  // extern "C"
-}  // namespace roaring
-}  // namespace api
+}  // namespace api {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif /* ROARING64_H */

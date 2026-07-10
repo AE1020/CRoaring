@@ -27,7 +27,7 @@
 #define ART_KEY_BYTES 6
 
 #ifdef __cplusplus
-extern "C" {
+extern "C" {  // no BEGIN_ROARING_EXPORTS (art.h doesn't include portability.h)
 namespace roaring {
 namespace internal {
 #endif

@@ -120,8 +120,8 @@ CROARING_EXTERN_C __declspec(dllimport) int __stdcall IsProcessorFeaturePresent(
 #endif
 #endif  // CROARING_IS_ARM64 && defined(_WIN32)
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -440,8 +440,9 @@ int croaring_hardware_support(void) {
 }
 
 #endif  // CROARING_IS_ARM64
+
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

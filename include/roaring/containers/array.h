@@ -23,8 +23,8 @@
 #include <roaring/containers/container_defs.h>  // container_t, perfparameters
 #include <roaring/portability.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 
 // Note: in pure C++ code, you should avoid putting `using` in header files
@@ -571,9 +571,9 @@ static inline void array_container_remove_range(array_container_t *array,
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS
 
 #endif /* INCLUDE_CONTAINERS_ARRAY_H_ */

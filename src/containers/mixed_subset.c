@@ -2,8 +2,8 @@
 #include <roaring/array_util.h>
 #include <roaring/containers/mixed_subset.h>
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {
 namespace roaring {
 namespace internal {
 #endif
@@ -140,7 +140,7 @@ bool bitset_container_is_subset_run(const bitset_container_t* container1,
 }
 
 #ifdef __cplusplus
-}
-}
-}  // extern "C" { namespace roaring { namespace internal {
+}  // namespace internal {
+}  // namespace roaring {
 #endif
+END_ROARING_EXPORTS

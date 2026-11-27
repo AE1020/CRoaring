@@ -47,13 +47,14 @@ bool array_bitset_container_intersect(const array_container_t *src_1,
 
 /*
  * Compute the intersection between src_1 and src_2 and write the result
- * to *dst. If the return function is true, the result is a bitset_container_t
+ * to *dst. If *result_is_bitset is set true, the result is a bitset_container_t
  * otherwise is a array_container_t. We assume that dst is not pre-allocated. In
  * case of failure, *dst will be NULL.
  */
-bool bitset_bitset_container_intersection(const bitset_container_t *src_1,
+void bitset_bitset_container_intersection(const bitset_container_t *src_1,
                                           const bitset_container_t *src_2,
-                                          container_t **dst);
+                                          container_t **dst,
+                                          bool *result_is_bitset);
 
 /* Compute the intersection between src_1 and src_2 and write the result to
  * dst. It is allowed for dst to be equal to src_1. We assume that dst is a
@@ -63,13 +64,14 @@ void array_run_container_intersection(const array_container_t *src_1,
                                       array_container_t *dst);
 
 /* Compute the intersection between src_1 and src_2 and write the result to
- * *dst. If the result is true then the result is a bitset_container_t
- * otherwise is a array_container_t.
+ * *dst. If *result_is_bitset is set true then the result is a
+ * bitset_container_t otherwise is a array_container_t.
  * If *dst == src_2, then an in-place intersection is attempted
  **/
-bool run_bitset_container_intersection(const run_container_t *src_1,
+void run_bitset_container_intersection(const run_container_t *src_1,
                                        const bitset_container_t *src_2,
-                                       container_t **dst);
+                                       container_t **dst,
+                                       bool *result_is_bitset);
 
 /* Compute the size of the intersection between src_1 and src_2 . */
 int array_run_container_intersection_cardinality(const array_container_t *src_1,
@@ -97,9 +99,9 @@ bool run_bitset_container_intersect(const run_container_t *src_1,
  * to free the container.
  * In all cases, the result is in *dst.
  */
-bool bitset_bitset_container_intersection_inplace(
+void bitset_bitset_container_intersection_inplace(
     bitset_container_t *src_1, const bitset_container_t *src_2,
-    container_t **dst);
+    container_t **dst, bool *result_is_bitset);
 
 #ifdef __cplusplus
 }  // namespace internal {

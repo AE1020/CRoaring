@@ -2098,7 +2098,8 @@ DEFINE_TEST(array_array_inplace_union_spare_capacity_test) {
         assert_non_null(want);
         array_container_union(a, b, want);
         container_t* dst = NULL;
-        bool is_bitset = array_array_container_inplace_union(a, b, &dst);
+        bool is_bitset;
+        array_array_container_inplace_union(a, b, &dst, &is_bitset);
         if (a->cardinality + b->cardinality <= DEFAULT_MAX_SIZE &&
             dst == NULL) {
             assert_false(is_bitset);

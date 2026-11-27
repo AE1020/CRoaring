@@ -775,12 +775,13 @@ static inline Fallible(container_t *)
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
+    bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            *result_type = bitset_bitset_container_intersection(
-                               downcast c1, downcast c2, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            bitset_bitset_container_intersection(downcast c1, downcast c2,
+                                                 &result, &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
@@ -820,17 +821,17 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(BITSET, RUN):
-            *result_type = run_bitset_container_intersection(
-                               downcast c2, downcast c1, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            run_bitset_container_intersection(downcast c2, downcast c1, &result,
+                                              &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            *result_type = run_bitset_container_intersection(
-                               downcast c1, downcast c2, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            run_bitset_container_intersection(downcast c1, downcast c2, &result,
+                                              &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
@@ -963,12 +964,13 @@ static inline Fallible(container_t *)
     );
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
+    bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            *result_type = bitset_bitset_container_intersection_inplace(
-                               downcast c1, downcast c2, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            bitset_bitset_container_intersection_inplace(
+                downcast c1, downcast c2, &result, &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
@@ -1005,17 +1007,17 @@ static inline Fallible(container_t *)
 
         case CONTAINER_PAIR(BITSET, RUN):
             // will attempt in-place computation
+            run_bitset_container_intersection(downcast c2, downcast c1, &c1,
+                                              &result_is_bitset);
             *result_type =
-                run_bitset_container_intersection(downcast c2, downcast c1, &c1)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return c1;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            *result_type = run_bitset_container_intersection(
-                               downcast c1, downcast c2, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            run_bitset_container_intersection(downcast c1, downcast c2, &result,
+                                              &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
@@ -1052,6 +1054,7 @@ static inline Fallible(container_t *)
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
+    bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
             return_if_none (
@@ -1062,10 +1065,10 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
+            array_array_container_union(downcast c1, downcast c2, &result,
+                                        &result_is_bitset);
             *result_type =
-                array_array_container_union(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
@@ -1177,6 +1180,7 @@ static inline Fallible(container_t *)
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
+    bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
             return_if_none (
@@ -1188,10 +1192,10 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            *result_type = array_array_container_lazy_union(
-                               downcast c1, downcast c2, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            array_array_container_lazy_union(downcast c1, downcast c2, &result,
+                                             &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
@@ -1302,6 +1306,7 @@ static inline Fallible(container_t *)
     );
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
+    bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
             bitset_container_or(downcast c1, downcast c2, downcast c1);
@@ -1318,10 +1323,10 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            *result_type = array_array_container_inplace_union(
-                               downcast c1, downcast c2, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            array_array_container_inplace_union(downcast c1, downcast c2,
+                                                &result, &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             if ((result == NULL) && (*result_type == ARRAY_CONTAINER_TYPE)) {
                 return c1;  // the computation was done in-place!
             }
@@ -1411,6 +1416,7 @@ static inline Fallible(container_t *)
     // c1 = get_writable_copy_if_shared(c1,&type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
+    bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
 #if CROARING_LAZY_OR_BITSET_CONVERSION_TO_FULL
@@ -1432,10 +1438,10 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            *result_type = array_array_container_lazy_inplace_union(
-                               downcast c1, downcast c2, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            array_array_container_lazy_inplace_union(
+                downcast c1, downcast c2, &result, &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             if ((result == NULL) && (*result_type == ARRAY_CONTAINER_TYPE)) {
                 return c1;  // the computation was done in-place!
             }

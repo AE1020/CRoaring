@@ -416,8 +416,9 @@ inline bool array_container_contains(const array_container_t *arr,
     return false;
 }
 
-void array_container_offset(const array_container_t *c, container_t **loc,
-                            container_t **hic, uint16_t offset);
+Fallible(bool)
+    array_container_offset(const array_container_t *c, container_t **loc,
+                           container_t **hic, uint16_t offset);
 
 //* Check whether a range of values from range_start (included) to range_end
 //(excluded) is present. */

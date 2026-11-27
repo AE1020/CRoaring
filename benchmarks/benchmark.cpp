@@ -44,7 +44,8 @@
 #include <unistd.h>
 #include <vector>
 
-#define NEEDFUL_CAST_SHORTHANDS 1  // downcast, cast(), etc.
+#define NEEDFUL_CAST_SHORTHANDS 1      // downcast, cast(), etc.
+#define NEEDFUL_FALLIBLE_SHORTHANDS 1  // abort_if_none, etc.
 #include <roaring/containers/array.h>
 #include <roaring/containers/bitset.h>
 #include <roaring/containers/convert.h>
@@ -1534,7 +1535,9 @@ void register_store_loops(std::vector<Entry> &out) {
         "split into two new containers.",
         [](S *s) -> int64_t {
             container_t *lo = NULL, *hi = NULL;
-            array_container_offset(s->array, &lo, &hi, 1000);
+            abort_if_none (
+                array_container_offset(s->array, &lo, &hi, 1000)
+            );
             int64_t card = cast(array_container_t *, lo)->cardinality +
                            cast(array_container_t *, hi)->cardinality;
             array_container_free(downcast lo);
@@ -1546,7 +1549,9 @@ void register_store_loops(std::vector<Entry> &out) {
         "third value by 1000, split into two new containers.",
         [](S *s) -> int64_t {
             container_t *lo = NULL, *hi = NULL;
-            bitset_container_offset(s->bitset, &lo, &hi, 1000);
+            abort_if_none (
+                bitset_container_offset(s->bitset, &lo, &hi, 1000)
+            );
             int64_t card = cast(bitset_container_t *, lo)->cardinality +
                            cast(bitset_container_t *, hi)->cardinality;
             bitset_container_free(downcast lo);

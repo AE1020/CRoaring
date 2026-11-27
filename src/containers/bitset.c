@@ -188,8 +188,9 @@ Fallible(bitset_container_t *)
     return bitset;
 }
 
-void bitset_container_offset(const bitset_container_t *c, container_t **loc,
-                             container_t **hic, uint16_t offset) {
+Fallible(bool)
+    bitset_container_offset(const bitset_container_t *c, container_t **loc,
+                            container_t **hic, uint16_t offset) {
     bitset_container_t *bc = NULL;
     uint64_t val;
     uint16_t b, i, end;
@@ -200,7 +201,7 @@ void bitset_container_offset(const bitset_container_t *c, container_t **loc,
 
     const uint64_t *words = c->words;
     if (loc != NULL) {
-        abort_if_none (
+        return_if_none (
             bc = bitset_container_create()
         );
         uint64_t *out = bc->words + b;
@@ -220,7 +221,7 @@ void bitset_container_offset(const bitset_container_t *c, container_t **loc,
             *loc = bc;
         }
         if (bc->cardinality == c->cardinality) {
-            return;
+            return true;
         }
     }
 
@@ -229,13 +230,17 @@ void bitset_container_offset(const bitset_container_t *c, container_t **loc,
         if (bc->cardinality == 0) {
             bitset_container_free(bc);
         }
-        return;
+        return true;
     }
 
     if (bc == NULL || bc->cardinality != 0) {
-        abort_if_none (
-            bc = bitset_container_create()
-        );
+        if (is_none(bc = bitset_container_create())) {
+            if (loc != NULL && *loc != NULL) {
+                bitset_container_free(downcast *loc);
+                *loc = NULL;
+            }
+            return false;
+        }
     }
 
     uint64_t *out = bc->words;
@@ -253,9 +258,10 @@ void bitset_container_offset(const bitset_container_t *c, container_t **loc,
     bc->cardinality = bitset_container_compute_cardinality(bc);
     if (bc->cardinality == 0) {
         bitset_container_free(bc);
-        return;
+        return true;
     }
     *hic = bc;
+    return true;
 }
 
 void bitset_container_set_range(bitset_container_t *bitset, uint32_t begin,

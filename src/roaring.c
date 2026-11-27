@@ -2743,7 +2743,9 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
         c = ra_get_container_at_index(ra1, (uint16_t)i, &t);
         c = container_unwrap_shared(c, &t);
 
-        container_add_offset(c, t, lo_ptr, hi_ptr, in_offset);
+        abort_if_none (
+            container_add_offset(c, t, lo_ptr, hi_ptr, in_offset)
+        );
         if (lo != NULL) {
             offset_append_with_merge(ra, (int)k, lo, t);
         }

@@ -140,8 +140,8 @@ Fallible(run_container_t *) run_container_clone(const run_container_t *src) {
     return run;
 }
 
-void run_container_offset(const run_container_t *c, container_t **loc,
-                          container_t **hic, uint16_t offset) {
+Fallible(bool) run_container_offset(const run_container_t *c, container_t **loc,
+                                    container_t **hic, uint16_t offset) {
     run_container_t *lo = NULL, *hi = NULL;
 
     bool split;
@@ -164,7 +164,7 @@ void run_container_offset(const run_container_t *c, container_t **loc,
     }
 
     if (loc && lo_cap) {
-        abort_if_none (
+        return_if_none (
             lo = run_container_create_given_capacity(lo_cap)
         );
         memcpy(lo->runs, c->runs, lo_cap * sizeof(rle16_t));
@@ -176,9 +176,13 @@ void run_container_offset(const run_container_t *c, container_t **loc,
     }
 
     if (hic && hi_cap) {
-        abort_if_none (
-            hi = run_container_create_given_capacity(hi_cap)
-        );
+        if (is_none(hi = run_container_create_given_capacity(hi_cap))) {
+            if (lo != NULL) {
+                run_container_free(lo);
+                *loc = NULL;
+            }
+            return false;
+        }
         memcpy(hi->runs, c->runs + pivot, hi_cap * sizeof(rle16_t));
         hi->n_runs = hi_cap;
         for (unsigned int i = 0; i < hi_cap; ++i) {
@@ -201,6 +205,7 @@ void run_container_offset(const run_container_t *c, container_t **loc,
             hi->runs[0].value = 0;
         }
     }
+    return true;
 }
 
 /* Free memory. */

@@ -2477,7 +2477,9 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
 
         uint8_t typecode = get_typecode(leaf);
         const container_t *c = get_container(r, leaf);
-        container_add_offset(c, typecode, lo_ptr, hi_ptr, in_offset);
+        abort_if_none (
+            container_add_offset(c, typecode, lo_ptr, hi_ptr, in_offset)
+        );
 
         if (lo != NULL) {
             if (prev_hi_leaf != NULL && prev_hi_k == k) {

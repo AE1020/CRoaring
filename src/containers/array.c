@@ -104,8 +104,9 @@ Fallible(array_container_t *)
     return answer;
 }
 
-void array_container_offset(const array_container_t *c, container_t **loc,
-                            container_t **hic, uint16_t offset) {
+Fallible(bool)
+    array_container_offset(const array_container_t *c, container_t **loc,
+                           container_t **hic, uint16_t offset) {
     array_container_t *lo = NULL, *hi = NULL;
     int top, lo_cap, hi_cap;
 
@@ -114,7 +115,7 @@ void array_container_offset(const array_container_t *c, container_t **loc,
     const uint16_t *array = c->array;
     lo_cap = count_less(array, c->cardinality, top);
     if (loc && lo_cap) {
-        abort_if_none (
+        return_if_none (
             lo = array_container_create_given_capacity(lo_cap)
         );
         uint16_t *out = lo->array;
@@ -127,9 +128,13 @@ void array_container_offset(const array_container_t *c, container_t **loc,
 
     hi_cap = c->cardinality - lo_cap;
     if (hic && hi_cap) {
-        abort_if_none (
-            hi = array_container_create_given_capacity(hi_cap)
-        );
+        if (is_none(hi = array_container_create_given_capacity(hi_cap))) {
+            if (lo != NULL) {
+                array_container_free(lo);
+                *loc = NULL;
+            }
+            return false;
+        }
         uint16_t *out = hi->array;
         for (int i = 0; i < hi_cap; ++i) {
             out[i] = array[lo_cap + i] + offset;
@@ -137,6 +142,7 @@ void array_container_offset(const array_container_t *c, container_t **loc,
         hi->cardinality = hi_cap;
         *hic = hi;
     }
+    return true;
 }
 
 int array_container_shrink_to_fit(array_container_t *src) {

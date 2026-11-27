@@ -111,9 +111,12 @@ static void container_add_offset_test(void **state_) {
 
     assert_true(test.n_values > 0);
 
-    container_add_offset(state->in, type, &state->lo, &state->hi, offset);
-    container_add_offset(state->in, type, NULL, &state->hi_only, offset);
-    container_add_offset(state->in, type, &state->lo_only, NULL, offset);
+    assert_true(
+        container_add_offset(state->in, type, &state->lo, &state->hi, offset));
+    assert_true(
+        container_add_offset(state->in, type, NULL, &state->hi_only, offset));
+    assert_true(
+        container_add_offset(state->in, type, &state->lo_only, NULL, offset));
 
     if ((int)offset + test.values[0] > UINT16_MAX) {
         assert_null(state->lo);

@@ -1645,11 +1645,12 @@ static inline Fallible(container_t *)
  * is not 'NULL', it should point to a 'NULL' container. Whenever one of them is
  * 'NULL' the shifted elements for that part will not be computed. If either of
  * the resulting containers turns out to be empty, the pointed container will
- * remain 'NULL'.
+ * remain 'NULL'.  If an allocation fails, both are left 'NULL' and the result
+ * is none (false).
  */
-static inline void container_add_offset(const container_t *c, uint8_t type,
-                                        container_t **lo, container_t **hi,
-                                        uint16_t offset) {
+static inline Fallible(bool)
+    container_add_offset(const container_t *c, uint8_t type, container_t **lo,
+                         container_t **hi, uint16_t offset) {
     assert(offset != 0);
     assert(container_nonzero_cardinality(c, type));
     assert(lo != NULL || hi != NULL);
@@ -1658,16 +1659,13 @@ static inline void container_add_offset(const container_t *c, uint8_t type,
 
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            bitset_container_offset(downcast c, lo, hi, offset);
-            break;
+            return bitset_container_offset(downcast c, lo, hi, offset);
         case ARRAY_CONTAINER_TYPE:
-            array_container_offset(downcast c, lo, hi, offset);
-            break;
+            return array_container_offset(downcast c, lo, hi, offset);
         case RUN_CONTAINER_TYPE:
-            run_container_offset(downcast c, lo, hi, offset);
-            break;
+            return run_container_offset(downcast c, lo, hi, offset);
         default:
-            needful_unreachable_void;
+            needful_unreachable;
     }
 }
 

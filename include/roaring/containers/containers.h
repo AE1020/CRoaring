@@ -2098,17 +2098,17 @@ static inline Fallible(container_t *)
     typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            bitset_container_negation(downcast c, &result, &result_is_bitset);
+            result = bitset_container_negation(downcast c, &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
-            array_container_negation_range_to_any(downcast c, 0, 1 << 16,
-                                                  &result, &typecode);
+            result = array_container_negation_range_to_any(downcast c, 0,
+                                                           1 << 16, &typecode);
             *result_type = typecode;
             return result;
         case RUN_CONTAINER_TYPE:
-            run_container_negation(downcast c, &result, &typecode);
+            result = run_container_negation(downcast c, &typecode);
             *result_type = typecode;
             return result;
 
@@ -2128,19 +2128,19 @@ static inline container_t *container_not_range(const container_t *c,
     typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            bitset_container_negation_range(downcast c, range_start, range_end,
-                                            &result, &result_is_bitset);
+            result = bitset_container_negation_range(
+                downcast c, range_start, range_end, &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
-            array_container_negation_range_to_any(
-                downcast c, range_start, range_end, &result, &typecode);
+            result = array_container_negation_range_to_any(
+                downcast c, range_start, range_end, &typecode);
             *result_type = typecode;
             return result;
         case RUN_CONTAINER_TYPE:
-            run_container_negation_range(downcast c, range_start, range_end,
-                                         &result, &typecode);
+            result = run_container_negation_range(downcast c, range_start,
+                                                  range_end, &typecode);
             *result_type = typecode;
             return result;
         default:
@@ -2158,20 +2158,20 @@ static inline Fallible(container_t *)
     typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            bitset_container_negation_inplace(downcast c, &result,
-                                              &result_is_bitset);
+            result = bitset_container_negation_inplace(downcast c,
+                                                       &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
             // will never be inplace
-            array_container_negation_range_to_any(downcast c, 0, 1 << 16,
-                                                  &result, &typecode);
+            result = array_container_negation_range_to_any(downcast c, 0,
+                                                           1 << 16, &typecode);
             *result_type = typecode;
             array_container_free(downcast c);
             return result;
         case RUN_CONTAINER_TYPE:
-            run_container_negation_inplace(downcast c, &result, &typecode);
+            result = run_container_negation_inplace(downcast c, &typecode);
             *result_type = typecode;
             return result;
         default:
@@ -2190,20 +2190,20 @@ static inline Fallible(container_t *)
     typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            bitset_container_negation_range_inplace(
-                downcast c, range_start, range_end, &result, &result_is_bitset);
+            result = bitset_container_negation_range_inplace(
+                downcast c, range_start, range_end, &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
-            array_container_negation_range_to_any(
-                downcast c, range_start, range_end, &result, &typecode);
+            result = array_container_negation_range_to_any(
+                downcast c, range_start, range_end, &typecode);
             *result_type = typecode;
             array_container_free(downcast c);
             return result;
         case RUN_CONTAINER_TYPE:
-            run_container_negation_range_inplace(downcast c, range_start,
-                                                 range_end, &result, &typecode);
+            result = run_container_negation_range_inplace(
+                downcast c, range_start, range_end, &typecode);
             *result_type = typecode;
             return result;
 

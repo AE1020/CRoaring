@@ -44,15 +44,16 @@ void array_container_negation(const array_container_t *src,
 }
 
 /* Negation across the entire range of the container
- * Compute the  negation of src  and write the result
- * to *dst.  *result_is_bitset is set true for a bitset result,
+ * Compute the  negation of src  and return the result.
+ * *result_is_bitset is set true for a bitset result,
  * otherwise the result is an array container.
- *  We assume that dst is not pre-allocated. In
- * case of failure, *dst will be NULL.
+ * In case of failure, the result will be NULL.
  */
-void bitset_container_negation(const bitset_container_t *src, container_t **dst,
-                               bool *result_is_bitset) {
-    bitset_container_negation_range(src, 0, (1 << 16), dst, result_is_bitset);
+container_t *bitset_container_negation(const bitset_container_t *src,
+                                       bool *result_is_bitset) {
+    container_t *dst =
+        bitset_container_negation_range(src, 0, (1 << 16), result_is_bitset);
+    return dst;
 }
 
 /* inplace version */
@@ -62,24 +63,24 @@ void bitset_container_negation(const bitset_container_t *src, container_t **dst,
  * bitset_container_t, then src is modified and no allocation is made.
  * If the output is to be an array_container_t, then caller is responsible
  * to free the container.
- * In all cases, the result is in *dst.
  */
-void bitset_container_negation_inplace(bitset_container_t *src,
-                                       container_t **dst,
-                                       bool *result_is_bitset) {
-    bitset_container_negation_range_inplace(src, 0, (1 << 16), dst,
-                                            result_is_bitset);
+container_t *bitset_container_negation_inplace(bitset_container_t *src,
+                                               bool *result_is_bitset) {
+    container_t *dst = bitset_container_negation_range_inplace(
+        src, 0, (1 << 16), result_is_bitset);
+    return dst;
 }
 
 /* Negation across the entire range of container
- * Compute the  negation of src  and write the result
- * to *dst.  Return values are the *_TYPECODES as defined * in containers.h
- *  We assume that dst is not pre-allocated. In
- * case of failure, *dst will be NULL.
+ * Compute the  negation of src  and return the result.
+ * *result_type is set to one of the *_TYPECODES as defined in containers.h
+ * In case of failure, the result will be NULL.
  */
-void run_container_negation(const run_container_t *src, container_t **dst,
-                            typecode_t *result_type) {
-    run_container_negation_range(src, 0, (1 << 16), dst, result_type);
+container_t *run_container_negation(const run_container_t *src,
+                                    typecode_t *result_type) {
+    container_t *dst =
+        run_container_negation_range(src, 0, (1 << 16), result_type);
+    return dst;
 }
 
 /*
@@ -87,29 +88,32 @@ void run_container_negation(const run_container_t *src, container_t **dst,
  * be a
  * run_container_t, and has the capacity to hold the result,
  * then src is modified and no allocation is made.
- * In all cases, the result is in *dst.
  */
-void run_container_negation_inplace(run_container_t *src, container_t **dst,
-                                    typecode_t *result_type) {
-    run_container_negation_range_inplace(src, 0, (1 << 16), dst, result_type);
+container_t *run_container_negation_inplace(run_container_t *src,
+                                            typecode_t *result_type) {
+    container_t *dst =
+        run_container_negation_range_inplace(src, 0, (1 << 16), result_type);
+    return dst;
 }
 
 /* Negation across a range of the container.
- * Compute the  negation of src  and write the result
- * to *dst. Returns true if the result is a bitset container
- * and false for an array container.  *dst is not preallocated.
+ * Compute the  negation of src  and return the result.
+ * Sets *result_is_bitset true if the result is a bitset container
+ * and false for an array container.
  */
 CROARING_ALLOW_UNALIGNED
-void array_container_negation_range(const array_container_t *src,
-                                    const int range_start, const int range_end,
-                                    container_t **dst, bool *result_is_bitset) {
+container_t *array_container_negation_range(const array_container_t *src,
+                                            const int range_start,
+                                            const int range_end,
+                                            bool *result_is_bitset) {
+    container_t *dst;
     /* close port of the Java implementation */
     if (range_start >= range_end) {
         abort_if_none (
-            *dst = array_container_clone(src)
+            dst = array_container_clone(src)
         );
         *result_is_bitset = false;
-        return;
+        return dst;
     }
 
     int32_t start_index =
@@ -136,20 +140,20 @@ void array_container_negation_range(const array_container_t *src,
         bitset_flip_range(temp->words, (uint32_t)range_start,
                           (uint32_t)range_end);
         temp->cardinality = new_cardinality;
-        *dst = temp;
+        dst = temp;
         *result_is_bitset = true;
-        return;
+        return dst;
     }
 
     array_container_t *arr;
     abort_if_none (
         arr = array_container_create_given_capacity(new_cardinality)
     );
-    *dst = arr;
+    dst = arr;
     if (new_cardinality == 0) {
         arr->cardinality = new_cardinality;
         *result_is_bitset = false;
-        return;
+        return dst;
     }
     // copy stuff before the active area
     memcpy(arr->array, src->array, start_index * sizeof(uint16_t));
@@ -172,21 +176,22 @@ void array_container_negation_range(const array_container_t *src,
            (src->cardinality - (last_index + 1)) * sizeof(uint16_t));
     arr->cardinality = new_cardinality;
     *result_is_bitset = false;
+    return dst;
 }
 
 /* Even when the result would fit, it is unclear how to make an
  * inplace version without inefficient copying.
  */
 
-void array_container_negation_range_inplace(array_container_t *src,
-                                            const int range_start,
-                                            const int range_end,
-                                            container_t **dst,
-                                            bool *result_is_bitset) {
-    array_container_negation_range(src, range_start, range_end, dst,
-                                   result_is_bitset);
+container_t *array_container_negation_range_inplace(array_container_t *src,
+                                                    const int range_start,
+                                                    const int range_end,
+                                                    bool *result_is_bitset) {
+    container_t *dst = array_container_negation_range(
+        src, range_start, range_end, result_is_bitset);
     // TODO : try a real inplace version
     array_container_free(src);
+    return dst;
 }
 
 // Appends the run [start, end] (inclusive) after the n runs, merging it with
@@ -204,11 +209,11 @@ static inline int32_t append_run(rle16_t *runs, int32_t n, uint32_t start,
 }
 
 CROARING_ALLOW_UNALIGNED
-void array_container_negation_range_to_any(const array_container_t *src,
-                                           const int range_start,
-                                           const int range_end,
-                                           container_t **dst,
-                                           typecode_t *result_type) {
+container_t *array_container_negation_range_to_any(const array_container_t *src,
+                                                   const int range_start,
+                                                   const int range_end,
+                                                   typecode_t *result_type) {
+    container_t *dst;
     // The result has more than DEFAULT_MAX_SIZE values, so it would be a
     // bitset, but it has at most cardinality + 1 runs: when these runs take
     // less room than a bitset, we build them directly. In the range, the
@@ -219,9 +224,9 @@ void array_container_negation_range_to_any(const array_container_t *src,
         run_container_t *ans;
         if (is_none(ans = run_container_create_given_capacity(src->cardinality +
                                                               1))) {
-            *dst = NULL;
+            dst = NULL;
             *result_type = RUN_CONTAINER_TYPE;
-            return;
+            return dst;
         }
         const uint16_t *array = src->array;
         const int32_t card = src->cardinality;
@@ -242,41 +247,42 @@ void array_container_negation_range_to_any(const array_container_t *src,
             n = append_run(runs, n, array[k], array[k]);
         }
         ans->n_runs = n;
-        *dst = ans;
+        dst = ans;
         *result_type = RUN_CONTAINER_TYPE;
-        return;
+        return dst;
     }
     if (range_start == 0 && range_end == (1 << 16)) {
         // The negation of a whole array is always a bitset, built in one pass.
         bitset_container_t *ans;
         if (is_none(ans = bitset_container_create())) {
-            *dst = NULL;
+            dst = NULL;
             *result_type = BITSET_CONTAINER_TYPE;
-            return;
+            return dst;
         }
         array_container_negation(src, ans);
-        *dst = ans;
+        dst = ans;
         *result_type = BITSET_CONTAINER_TYPE;
-        return;
+        return dst;
     }
     bool result_is_bitset;
-    array_container_negation_range(src, range_start, range_end, dst,
-                                   &result_is_bitset);
+    dst = array_container_negation_range(src, range_start, range_end,
+                                         &result_is_bitset);
     *result_type =
         result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
+    return dst;
 }
 
 /* Negation across a range of the container
- * Compute the  negation of src  and write the result
- * to *dst.  *result_is_bitset is set true for a bitset result,
+ * Compute the  negation of src  and return the result.
+ * *result_is_bitset is set true for a bitset result,
  * otherwise the result is an array container.
- *  We assume that dst is not pre-allocated. In
- * case of failure, *dst will be NULL.
+ * In case of failure, the result will be NULL.
  */
-void bitset_container_negation_range(const bitset_container_t *src,
-                                     const int range_start, const int range_end,
-                                     container_t **dst,
-                                     bool *result_is_bitset) {
+container_t *bitset_container_negation_range(const bitset_container_t *src,
+                                             const int range_start,
+                                             const int range_end,
+                                             bool *result_is_bitset) {
+    container_t *dst;
     // TODO maybe consider density-based estimate
     // and sometimes build result directly as array, with
     // conversion back to bitset if wrong.  Or determine
@@ -291,15 +297,16 @@ void bitset_container_negation_range(const bitset_container_t *src,
     t->cardinality = bitset_container_compute_cardinality(t);
 
     if (t->cardinality > DEFAULT_MAX_SIZE) {
-        *dst = t;
+        dst = t;
         *result_is_bitset = true;
     } else {
         abort_if_none (
-            *dst = array_container_from_bitset(t)
+            dst = array_container_from_bitset(t)
         );
         bitset_container_free(t);
         *result_is_bitset = false;
     }
+    return dst;
 }
 
 /* inplace version */
@@ -309,46 +316,47 @@ void bitset_container_negation_range(const bitset_container_t *src,
  * bitset_container_t, then src is modified and no allocation is made.
  * If the output is to be an array_container_t, then caller is responsible
  * to free the container.
- * In all cases, the result is in *dst.
  */
-void bitset_container_negation_range_inplace(bitset_container_t *src,
-                                             const int range_start,
-                                             const int range_end,
-                                             container_t **dst,
-                                             bool *result_is_bitset) {
+container_t *bitset_container_negation_range_inplace(bitset_container_t *src,
+                                                     const int range_start,
+                                                     const int range_end,
+                                                     bool *result_is_bitset) {
+    container_t *dst;
     bitset_flip_range(src->words, (uint32_t)range_start, (uint32_t)range_end);
     src->cardinality = bitset_container_compute_cardinality(src);
     if (src->cardinality > DEFAULT_MAX_SIZE) {
-        *dst = src;
+        dst = src;
         *result_is_bitset = true;
-        return;
+        return dst;
     }
     abort_if_none (
-        *dst = array_container_from_bitset(src)
+        dst = array_container_from_bitset(src)
     );
     bitset_container_free(src);
     *result_is_bitset = false;
+    return dst;
 }
 
 /* Negation across a range of container
- * Compute the  negation of src  and write the result
- * to *dst. Return values are the *_TYPECODES as defined * in containers.h
- *  We assume that dst is not pre-allocated. In
- * case of failure, *dst will be NULL.
+ * Compute the  negation of src  and return the result.
+ * *result_type is set to one of the *_TYPECODES as defined in containers.h
+ * In case of failure, the result will be NULL.
  */
 CROARING_ALLOW_UNALIGNED
-void run_container_negation_range(const run_container_t *src,
-                                  const int range_start, const int range_end,
-                                  container_t **dst, typecode_t *result_type) {
+container_t *run_container_negation_range(const run_container_t *src,
+                                          const int range_start,
+                                          const int range_end,
+                                          typecode_t *result_type) {
+    container_t *dst;
     uint8_t return_typecode;
 
     // follows the Java implementation
     if (range_end <= range_start) {
         abort_if_none (
-            *dst = run_container_clone(src)
+            dst = run_container_clone(src)
         );
         *result_type = RUN_CONTAINER_TYPE;
-        return;
+        return dst;
     }
 
     run_container_t *ans;
@@ -369,10 +377,11 @@ void run_container_negation_range(const run_container_t *src,
                                              src->runs[k].length);
     }
 
-    *dst = convert_run_to_efficient_container(ans, &return_typecode);
+    dst = convert_run_to_efficient_container(ans, &return_typecode);
     if (return_typecode != RUN_CONTAINER_TYPE) run_container_free(ans);
 
     *result_type = cast(typecode_t, return_typecode);
+    return dst;
 }
 
 /*
@@ -380,19 +389,18 @@ void run_container_negation_range(const run_container_t *src,
  * be a
  * run_container_t, and has the capacity to hold the result,
  * then src is modified and no allocation is made.
- * In all cases, the result is in *dst.
  */
-void run_container_negation_range_inplace(run_container_t *src,
-                                          const int range_start,
-                                          const int range_end,
-                                          container_t **dst,
-                                          typecode_t *result_type) {
+container_t *run_container_negation_range_inplace(run_container_t *src,
+                                                  const int range_start,
+                                                  const int range_end,
+                                                  typecode_t *result_type) {
+    container_t *dst;
     uint8_t return_typecode;
 
     if (range_end <= range_start) {
-        *dst = src;
+        dst = src;
         *result_type = RUN_CONTAINER_TYPE;
-        return;
+        return dst;
     }
 
     // TODO: efficient special case when range is 0 to 65535 inclusive
@@ -418,10 +426,10 @@ void run_container_negation_range_inplace(run_container_t *src,
 
             if (last_val_in_range ==
                 first_val_past_range) {  // no space for inplace
-                run_container_negation_range(src, range_start, range_end, dst,
-                                             result_type);
+                dst = run_container_negation_range(src, range_start, range_end,
+                                                   result_type);
                 run_container_free(src);
-                return;
+                return dst;
             }
         }
     }
@@ -453,10 +461,11 @@ void run_container_negation_range_inplace(run_container_t *src,
         buffered = next;
     }
 
-    *dst = convert_run_to_efficient_container(ans, &return_typecode);
+    dst = convert_run_to_efficient_container(ans, &return_typecode);
     if (return_typecode != RUN_CONTAINER_TYPE) run_container_free(ans);
 
     *result_type = cast(typecode_t, return_typecode);
+    return dst;
 }
 
 #ifdef __cplusplus

@@ -1065,8 +1065,8 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            array_array_container_union(downcast c1, downcast c2, &result,
-                                        &result_is_bitset);
+            result = array_array_container_union(downcast c1, downcast c2,
+                                                 &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1192,8 +1192,8 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            array_array_container_lazy_union(downcast c1, downcast c2, &result,
-                                             &result_is_bitset);
+            result = array_array_container_lazy_union(downcast c1, downcast c2,
+                                                      &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1323,13 +1323,11 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            array_array_container_inplace_union(downcast c1, downcast c2,
-                                                &result, &result_is_bitset);
+            result = array_array_container_inplace_union(
+                downcast c1, downcast c2, &result_is_bitset);
+            needful_possibly(result == c1);  // no new container if in-place
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
-            if ((result == NULL) && (*result_type == ARRAY_CONTAINER_TYPE)) {
-                return c1;  // the computation was done in-place!
-            }
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
@@ -1438,13 +1436,11 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            array_array_container_lazy_inplace_union(
-                downcast c1, downcast c2, &result, &result_is_bitset);
+            result = array_array_container_lazy_inplace_union(
+                downcast c1, downcast c2, &result_is_bitset);
+            needful_possibly(result == c1);  // no new container if in-place
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
-            if ((result == NULL) && (*result_type == ARRAY_CONTAINER_TYPE)) {
-                return c1;  // the computation was done in-place!
-            }
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):

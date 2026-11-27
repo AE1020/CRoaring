@@ -42,47 +42,39 @@ void array_bitset_container_lazy_union(const array_container_t *src_1,
                                        const bitset_container_t *src_2,
                                        bitset_container_t *dst);
 
-/*
- * Compute the union between src_1 and src_2 and write the result
- * to *dst. If *result_is_bitset is set true, the result is a bitset_container_t
- * otherwise is a array_container_t. We assume that dst is not pre-allocated. In
- * case of failure, *dst will be NULL.
+/* Compute the union between src_1 and src_2 and return the result. If
+ * *result_is_bitset is set true, the result is a bitset_container_t otherwise
+ * is a array_container_t. In case of failure, the result will be NULL.
  */
-void array_array_container_union(const array_container_t *src_1,
-                                 const array_container_t *src_2,
-                                 container_t **dst, bool *result_is_bitset);
-
-/*
- * Compute the union between src_1 and src_2 and write the result
- * to *dst if it cannot be written to src_1. If the return function is true,
- * the result is a bitset_container_t
- * otherwise is a array_container_t. When the result is an array_container_t, it
- * it either written to src_1 (if *dst is null) or to *dst.
- * If the result is a bitset_container_t and *dst is null, then there was a
- * failure.
- */
-void array_array_container_inplace_union(array_container_t *src_1,
+container_t *array_array_container_union(const array_container_t *src_1,
                                          const array_container_t *src_2,
-                                         container_t **dst,
                                          bool *result_is_bitset);
+
+/* Compute the union between src_1 and src_2.  If *result_is_bitset is set
+ * true, the result is a new bitset_container_t, otherwise it is an
+ * array_container_t.  An array result is written into src_1 when it fits, and
+ * src_1 is returned; otherwise a new container is returned.  In case of
+ * failure, NULL is returned.
+ */
+container_t *array_array_container_inplace_union(array_container_t *src_1,
+                                                 const array_container_t *src_2,
+                                                 bool *result_is_bitset);
 
 /*
  * Same as array_array_container_union except that it will more eagerly produce
  * a bitset.
  */
-void array_array_container_lazy_union(const array_container_t *src_1,
-                                      const array_container_t *src_2,
-                                      container_t **dst,
-                                      bool *result_is_bitset);
+container_t *array_array_container_lazy_union(const array_container_t *src_1,
+                                              const array_container_t *src_2,
+                                              bool *result_is_bitset);
 
 /*
  * Same as array_array_container_inplace_union except that it will more eagerly
  * produce a bitset.
  */
-void array_array_container_lazy_inplace_union(array_container_t *src_1,
-                                              const array_container_t *src_2,
-                                              container_t **dst,
-                                              bool *result_is_bitset);
+container_t *array_array_container_lazy_inplace_union(
+    array_container_t *src_1, const array_container_t *src_2,
+    bool *result_is_bitset);
 
 /* Compute the union of src_1 and src_2 and write the result to
  * dst. We assume that dst is a

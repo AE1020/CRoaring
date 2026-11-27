@@ -160,63 +160,64 @@ void array_run_container_inplace_union(const array_container_t *src_1,
     }
 }
 
-void array_array_container_union(const array_container_t *src_1,
-                                 const array_container_t *src_2,
-                                 container_t **dst, bool *result_is_bitset) {
+container_t *array_array_container_union(const array_container_t *src_1,
+                                         const array_container_t *src_2,
+                                         bool *result_is_bitset) {
+    container_t *dst;
     int totalCardinality = src_1->cardinality + src_2->cardinality;
     if (totalCardinality <= DEFAULT_MAX_SIZE) {
         tolerate_none (
-            *dst = array_container_create_given_capacity(totalCardinality)
+            dst = array_container_create_given_capacity(totalCardinality)
         );
-        if (*dst != NULL) {
-            array_container_union(src_1, src_2, downcast *dst);
+        if (dst != NULL) {
+            array_container_union(src_1, src_2, downcast dst);
         } else {
             *result_is_bitset = true;  // otherwise failure won't be caught
-            return;
+            return dst;
         }
         *result_is_bitset = false;
-        return;
+        return dst;
     }
     tolerate_none (
-        *dst = bitset_container_create()
+        dst = bitset_container_create()
     );
     *result_is_bitset = true;
-    if (*dst != NULL) {
-        bitset_container_t *ourbitset = downcast *dst;
+    if (dst != NULL) {
+        bitset_container_t *ourbitset = downcast dst;
         bitset_set_list(ourbitset->words, src_1->array, src_1->cardinality);
         ourbitset->cardinality = (int32_t)bitset_set_list_withcard(
             ourbitset->words, src_1->cardinality, src_2->array,
             src_2->cardinality);
         if (ourbitset->cardinality <= DEFAULT_MAX_SIZE) {  // need to convert!
             tolerate_none (
-                *dst = array_container_from_bitset(ourbitset)
+                dst = array_container_from_bitset(ourbitset)
             );
             bitset_container_free(ourbitset);
             *result_is_bitset = false;
         }
     }
+    return dst;
 }
 
-void array_array_container_inplace_union(array_container_t *src_1,
-                                         const array_container_t *src_2,
-                                         container_t **dst,
-                                         bool *result_is_bitset) {
+container_t *array_array_container_inplace_union(array_container_t *src_1,
+                                                 const array_container_t *src_2,
+                                                 bool *result_is_bitset) {
+    container_t *dst;
     int totalCardinality = src_1->cardinality + src_2->cardinality;
-    *dst = NULL;
     if (totalCardinality <= DEFAULT_MAX_SIZE) {
         if (src_1->capacity < totalCardinality) {
             int32_t new_capacity = 2 * totalCardinality;  // be generous, 2x
             tolerate_none (
-                *dst = array_container_create_given_capacity(new_capacity)
+                dst = array_container_create_given_capacity(new_capacity)
             );
-            if (*dst != NULL) {
-                array_container_union(src_1, src_2, downcast *dst);
+            if (dst != NULL) {
+                array_container_union(src_1, src_2, downcast dst);
             } else {
                 *result_is_bitset = true;  // otherwise failure won't be caught
-                return;
+                return dst;
             }
             *result_is_bitset = false;
-            return;
+            return dst;
         } else {
             // fast_union_uint16 cannot work in place: its vectorized stores
             // could overwrite values not yet read.
@@ -230,15 +231,15 @@ void array_array_container_inplace_union(array_container_t *src_1,
                 buffer, src_1->cardinality, src_2->array, src_2->cardinality,
                 src_1->array);
             *result_is_bitset = false;
-            return;
+            return src_1;
         }
     }
     tolerate_none (
-        *dst = bitset_container_create()
+        dst = bitset_container_create()
     );
     *result_is_bitset = true;
-    if (*dst != NULL) {
-        bitset_container_t *ourbitset = downcast *dst;
+    if (dst != NULL) {
+        bitset_container_t *ourbitset = downcast dst;
         bitset_set_list(ourbitset->words, src_1->array, src_1->cardinality);
         ourbitset->cardinality = (int32_t)bitset_set_list_withcard(
             ourbitset->words, src_1->cardinality, src_2->array,
@@ -253,17 +254,18 @@ void array_array_container_inplace_union(array_container_t *src_1,
                                           BITSET_CONTAINER_SIZE_IN_WORDS,
                                           src_1->array, 0);
             src_1->cardinality = ourbitset->cardinality;
-            *dst = src_1;
+            dst = src_1;
             bitset_container_free(ourbitset);
             *result_is_bitset = false;
         }
     }
+    return dst;
 }
 
-void array_array_container_lazy_union(const array_container_t *src_1,
-                                      const array_container_t *src_2,
-                                      container_t **dst,
-                                      bool *result_is_bitset) {
+container_t *array_array_container_lazy_union(const array_container_t *src_1,
+                                              const array_container_t *src_2,
+                                              bool *result_is_bitset) {
+    container_t *dst;
     int totalCardinality = src_1->cardinality + src_2->cardinality;
     //
     // We assume that operations involving bitset containers will be faster than
@@ -279,35 +281,35 @@ void array_array_container_lazy_union(const array_container_t *src_1,
     //
     if (totalCardinality <= ARRAY_LAZY_LOWERBOUND) {
         tolerate_none (
-            *dst = array_container_create_given_capacity(totalCardinality)
+            dst = array_container_create_given_capacity(totalCardinality)
         );
-        if (*dst != NULL) {
-            array_container_union(src_1, src_2, downcast *dst);
+        if (dst != NULL) {
+            array_container_union(src_1, src_2, downcast dst);
         } else {
             *result_is_bitset = true;  // otherwise failure won't be caught
-            return;
+            return dst;
         }
         *result_is_bitset = false;
-        return;
+        return dst;
     }
     tolerate_none (
-        *dst = bitset_container_create()
+        dst = bitset_container_create()
     );
     *result_is_bitset = true;
-    if (*dst != NULL) {
-        bitset_container_t *ourbitset = downcast *dst;
+    if (dst != NULL) {
+        bitset_container_t *ourbitset = downcast dst;
         bitset_set_list(ourbitset->words, src_1->array, src_1->cardinality);
         bitset_set_list(ourbitset->words, src_2->array, src_2->cardinality);
         ourbitset->cardinality = BITSET_UNKNOWN_CARDINALITY;
     }
+    return dst;
 }
 
-void array_array_container_lazy_inplace_union(array_container_t *src_1,
-                                              const array_container_t *src_2,
-                                              container_t **dst,
-                                              bool *result_is_bitset) {
+container_t *array_array_container_lazy_inplace_union(
+    array_container_t *src_1, const array_container_t *src_2,
+    bool *result_is_bitset) {
+    container_t *dst;
     int totalCardinality = src_1->cardinality + src_2->cardinality;
-    *dst = NULL;
     //
     // We assume that operations involving bitset containers will be faster than
     // operations involving solely array containers, except maybe when array
@@ -324,16 +326,16 @@ void array_array_container_lazy_inplace_union(array_container_t *src_1,
         if (src_1->capacity < totalCardinality) {
             int32_t new_capacity = 2 * totalCardinality;  // be generous, 2x
             tolerate_none (
-                *dst = array_container_create_given_capacity(new_capacity)
+                dst = array_container_create_given_capacity(new_capacity)
             );
-            if (*dst != NULL) {
-                array_container_union(src_1, src_2, downcast *dst);
+            if (dst != NULL) {
+                array_container_union(src_1, src_2, downcast dst);
             } else {
                 *result_is_bitset = true;  // otherwise failure won't be caught
-                return;
+                return dst;
             }
             *result_is_bitset = false;
-            return;
+            return dst;
         } else {
             memmove(src_1->array + src_2->cardinality, src_1->array,
                     src_1->cardinality * sizeof(uint16_t));
@@ -379,19 +381,20 @@ void array_array_container_lazy_inplace_union(array_container_t *src_1,
                 src_1->array + src_2->cardinality, src_1->cardinality,
                 src_2->array, src_2->cardinality, src_1->array);
             *result_is_bitset = false;
-            return;
+            return src_1;
         }
     }
     tolerate_none (
-        *dst = bitset_container_create()
+        dst = bitset_container_create()
     );
     *result_is_bitset = true;
-    if (*dst != NULL) {
-        bitset_container_t *ourbitset = downcast *dst;
+    if (dst != NULL) {
+        bitset_container_t *ourbitset = downcast dst;
         bitset_set_list(ourbitset->words, src_1->array, src_1->cardinality);
         bitset_set_list(ourbitset->words, src_2->array, src_2->cardinality);
         ourbitset->cardinality = BITSET_UNKNOWN_CARDINALITY;
     }
+    return dst;
 }
 
 #ifdef __cplusplus

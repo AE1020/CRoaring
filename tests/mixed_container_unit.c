@@ -2097,17 +2097,18 @@ DEFINE_TEST(array_array_inplace_union_spare_capacity_test) {
         array_container_t* want = infallible array_container_create();
         assert_non_null(want);
         array_container_union(a, b, want);
-        container_t* dst = NULL;
         bool is_bitset;
-        array_array_container_inplace_union(a, b, &dst, &is_bitset);
+        container_t* dst =
+            array_array_container_inplace_union(a, b, &is_bitset);
         if (a->cardinality + b->cardinality <= DEFAULT_MAX_SIZE &&
-            dst == NULL) {
+            dst == (container_t*)a) {
             assert_false(is_bitset);
             assert_true(array_container_equals(a, want));
         } else {
             uint8_t type =
                 is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
-            container_t* result = dst != NULL ? dst : (container_t*)a;
+            container_t* result = dst;
+            needful_possibly(dst == (container_t*)a);  // if done in-place
             int card = container_get_cardinality(result, type);
             assert_int_equal(card, want->cardinality);
             for (int i = 0; i < want->cardinality; i++) {

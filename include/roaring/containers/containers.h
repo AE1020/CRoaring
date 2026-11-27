@@ -1524,62 +1524,66 @@ static inline container_t *container_xor(const container_t *c1, uint8_t type1,
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
+    bool result_is_bitset;
+    typecode_t typecode;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
+            bitset_bitset_container_xor(downcast c1, downcast c2, &result,
+                                        &result_is_bitset);
             *result_type =
-                bitset_bitset_container_xor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
+            array_array_container_xor(downcast c1, downcast c2, &result,
+                                      &result_is_bitset);
             *result_type =
-                array_array_container_xor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
-            *result_type = (uint8_t)run_run_container_xor(downcast c1,
-                                                          downcast c2, &result);
+            run_run_container_xor(downcast c1, downcast c2, &result, &typecode);
+            *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
+            array_bitset_container_xor(downcast c2, downcast c1, &result,
+                                       &result_is_bitset);
             *result_type =
-                array_bitset_container_xor(downcast c2, downcast c1, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
+            array_bitset_container_xor(downcast c1, downcast c2, &result,
+                                       &result_is_bitset);
             *result_type =
-                array_bitset_container_xor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(BITSET, RUN):
+            run_bitset_container_xor(downcast c2, downcast c1, &result,
+                                     &result_is_bitset);
             *result_type =
-                run_bitset_container_xor(downcast c2, downcast c1, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
+            run_bitset_container_xor(downcast c1, downcast c2, &result,
+                                     &result_is_bitset);
             *result_type =
-                run_bitset_container_xor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            *result_type = (uint8_t)array_run_container_xor(
-                downcast c1, downcast c2, &result);
+            array_run_container_xor(downcast c1, downcast c2, &result,
+                                    &typecode);
+            *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            *result_type = (uint8_t)array_run_container_xor(
-                downcast c2, downcast c1, &result);
+            array_run_container_xor(downcast c2, downcast c1, &result,
+                                    &typecode);
+            *result_type = typecode;
             return result;
 
         default:
@@ -1636,6 +1640,8 @@ static inline Fallible(container_t *)
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
+    bool result_is_bitset;
+    typecode_t typecode;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
             return_if_none (
@@ -1647,16 +1653,16 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            *result_type = array_array_container_lazy_xor(downcast c1,
-                                                          downcast c2, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            array_array_container_lazy_xor(downcast c1, downcast c2, &result,
+                                           &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
             // nothing special done yet.
-            *result_type = (uint8_t)run_run_container_xor(downcast c1,
-                                                          downcast c2, &result);
+            run_run_container_xor(downcast c1, downcast c2, &result, &typecode);
+            *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
@@ -1739,63 +1745,68 @@ static inline Fallible(container_t *)
     );
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
+    bool result_is_bitset;
+    typecode_t typecode;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
+            bitset_bitset_container_ixor(downcast c1, downcast c2, &result,
+                                         &result_is_bitset);
             *result_type =
-                bitset_bitset_container_ixor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
+            array_array_container_ixor(downcast c1, downcast c2, &result,
+                                       &result_is_bitset);
             *result_type =
-                array_array_container_ixor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
-            *result_type = (uint8_t)run_run_container_ixor(
-                downcast c1, downcast c2, &result);
+            run_run_container_ixor(downcast c1, downcast c2, &result,
+                                   &typecode);
+            *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
+            bitset_array_container_ixor(downcast c1, downcast c2, &result,
+                                        &result_is_bitset);
             *result_type =
-                bitset_array_container_ixor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
+            array_bitset_container_ixor(downcast c1, downcast c2, &result,
+                                        &result_is_bitset);
             *result_type =
-                array_bitset_container_ixor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(BITSET, RUN):
+            bitset_run_container_ixor(downcast c1, downcast c2, &result,
+                                      &result_is_bitset);
             *result_type =
-                bitset_run_container_ixor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
 
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
+            run_bitset_container_ixor(downcast c1, downcast c2, &result,
+                                      &result_is_bitset);
             *result_type =
-                run_bitset_container_ixor(downcast c1, downcast c2, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            *result_type = (uint8_t)array_run_container_ixor(
-                downcast c1, downcast c2, &result);
+            array_run_container_ixor(downcast c1, downcast c2, &result,
+                                     &typecode);
+            *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            *result_type = (uint8_t)run_array_container_ixor(
-                downcast c1, downcast c2, &result);
+            run_array_container_ixor(downcast c1, downcast c2, &result,
+                                     &typecode);
+            *result_type = typecode;
             return result;
 
         default:

@@ -39,10 +39,10 @@ namespace internal {
 
 /* Compute the xor of src_1 and src_2 and write the result to
  * dst (which has no container initially).
- * Result is true iff dst is a bitset  */
-bool array_bitset_container_xor(const array_container_t *src_1,
+ * *result_is_bitset is set true iff dst is a bitset  */
+void array_bitset_container_xor(const array_container_t *src_1,
                                 const bitset_container_t *src_2,
-                                container_t **dst);
+                                container_t **dst, bool *result_is_bitset);
 
 /* Compute the xor of src_1 and src_2 and write the result to
  * dst. It is allowed for src_2 to be dst.  This version does not
@@ -53,24 +53,24 @@ void array_bitset_container_lazy_xor(const array_container_t *src_1,
                                      const bitset_container_t *src_2,
                                      bitset_container_t *dst);
 /* Compute the xor of src_1 and src_2 and write the result to
- * dst (which has no container initially). Return value is
- * "dst is a bitset"
+ * dst (which has no container initially). *result_is_bitset is
+ * set to "dst is a bitset"
  */
 
-bool bitset_bitset_container_xor(const bitset_container_t *src_1,
+void bitset_bitset_container_xor(const bitset_container_t *src_1,
                                  const bitset_container_t *src_2,
-                                 container_t **dst);
+                                 container_t **dst, bool *result_is_bitset);
 
 /* Compute the xor of src_1 and src_2 and write the result to
  * dst. Result may be either a bitset or an array container
- * (returns "result is bitset"). dst does not initially have
- * any container, but becomes either a bitset container (return
- * result true) or an array container.
+ * (*result_is_bitset says which). dst does not initially have
+ * any container, but becomes either a bitset container
+ * (*result_is_bitset true) or an array container.
  */
 
-bool run_bitset_container_xor(const run_container_t *src_1,
+void run_bitset_container_xor(const run_container_t *src_1,
                               const bitset_container_t *src_2,
-                              container_t **dst);
+                              container_t **dst, bool *result_is_bitset);
 
 /* lazy xor.  Dst is initialized and may be equal to src_2.
  *  Result is left as a bitset container, even if actual
@@ -82,29 +82,30 @@ void run_bitset_container_lazy_xor(const run_container_t *src_1,
                                    bitset_container_t *dst);
 
 /* dst does not indicate a valid container initially.  Eventually it
- * can become any kind of container.
+ * can become any kind of container (*result_type says which).
  */
 
-int array_run_container_xor(const array_container_t *src_1,
-                            const run_container_t *src_2, container_t **dst);
+void array_run_container_xor(const array_container_t *src_1,
+                             const run_container_t *src_2, container_t **dst,
+                             typecode_t *result_type);
 
 /* dst does not initially have a valid container.  Creates either
- * an array or a bitset container, indicated by return code
+ * an array or a bitset container, indicated by *result_is_bitset
  */
 
-bool array_array_container_xor(const array_container_t *src_1,
+void array_array_container_xor(const array_container_t *src_1,
                                const array_container_t *src_2,
-                               container_t **dst);
+                               container_t **dst, bool *result_is_bitset);
 
 /* dst does not initially have a valid container.  Creates either
- * an array or a bitset container, indicated by return code.
+ * an array or a bitset container, indicated by *result_is_bitset.
  * A bitset container will not have a valid cardinality and the
  * container type might not be correct for the actual cardinality
  */
 
-bool array_array_container_lazy_xor(const array_container_t *src_1,
+void array_array_container_lazy_xor(const array_container_t *src_1,
                                     const array_container_t *src_2,
-                                    container_t **dst);
+                                    container_t **dst, bool *result_is_bitset);
 
 /* Dst is a valid run container. (Can it be src_2? Let's say not.)
  * Leaves result as run container, even if other options are
@@ -116,11 +117,12 @@ void array_run_container_lazy_xor(const array_container_t *src_1,
                                   run_container_t *dst);
 
 /* dst does not indicate a valid container initially.  Eventually it
- * can become any kind of container.
+ * can become any kind of container (*result_type says which).
  */
 
-int run_run_container_xor(const run_container_t *src_1,
-                          const run_container_t *src_2, container_t **dst);
+void run_run_container_xor(const run_container_t *src_1,
+                           const run_container_t *src_2, container_t **dst,
+                           typecode_t *result_type);
 
 /* INPLACE versions (initial implementation may not exploit all inplace
  * opportunities (if any...)
@@ -131,50 +133,54 @@ int run_run_container_xor(const run_container_t *src_1,
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * Sets *result_is_bitset true iff dst is a bitset  */
 
-bool bitset_array_container_ixor(bitset_container_t *src_1,
+void bitset_array_container_ixor(bitset_container_t *src_1,
                                  const array_container_t *src_2,
-                                 container_t **dst);
+                                 container_t **dst, bool *result_is_bitset);
 
-bool bitset_bitset_container_ixor(bitset_container_t *src_1,
+void bitset_bitset_container_ixor(bitset_container_t *src_1,
                                   const bitset_container_t *src_2,
-                                  container_t **dst);
+                                  container_t **dst, bool *result_is_bitset);
 
-bool array_bitset_container_ixor(array_container_t *src_1,
+void array_bitset_container_ixor(array_container_t *src_1,
                                  const bitset_container_t *src_2,
-                                 container_t **dst);
+                                 container_t **dst, bool *result_is_bitset);
 
 /* Compute the xor of src_1 and src_2 and write the result to
  * dst. Result may be either a bitset or an array container
- * (returns "result is bitset"). dst does not initially have
- * any container, but becomes either a bitset container (return
- * result true) or an array container.
+ * (*result_is_bitset says which). dst does not initially have
+ * any container, but becomes either a bitset container
+ * (*result_is_bitset true) or an array container.
  */
 
-bool run_bitset_container_ixor(run_container_t *src_1,
+void run_bitset_container_ixor(run_container_t *src_1,
                                const bitset_container_t *src_2,
-                               container_t **dst);
+                               container_t **dst, bool *result_is_bitset);
 
-bool bitset_run_container_ixor(bitset_container_t *src_1,
-                               const run_container_t *src_2, container_t **dst);
+void bitset_run_container_ixor(bitset_container_t *src_1,
+                               const run_container_t *src_2, container_t **dst,
+                               bool *result_is_bitset);
 
 /* dst does not indicate a valid container initially.  Eventually it
- * can become any kind of container.
+ * can become any kind of container (*result_type says which).
  */
 
-int array_run_container_ixor(array_container_t *src_1,
-                             const run_container_t *src_2, container_t **dst);
+void array_run_container_ixor(array_container_t *src_1,
+                              const run_container_t *src_2, container_t **dst,
+                              typecode_t *result_type);
 
-int run_array_container_ixor(run_container_t *src_1,
-                             const array_container_t *src_2, container_t **dst);
+void run_array_container_ixor(run_container_t *src_1,
+                              const array_container_t *src_2, container_t **dst,
+                              typecode_t *result_type);
 
-bool array_array_container_ixor(array_container_t *src_1,
+void array_array_container_ixor(array_container_t *src_1,
                                 const array_container_t *src_2,
-                                container_t **dst);
+                                container_t **dst, bool *result_is_bitset);
 
-int run_run_container_ixor(run_container_t *src_1, const run_container_t *src_2,
-                           container_t **dst);
+void run_run_container_ixor(run_container_t *src_1,
+                            const run_container_t *src_2, container_t **dst,
+                            typecode_t *result_type);
 
 #ifdef __cplusplus
 }  // namespace internal {

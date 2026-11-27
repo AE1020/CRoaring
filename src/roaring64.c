@@ -1971,10 +1971,13 @@ roaring64_bitmap_t *roaring64_bitmap_xor(const roaring64_bitmap_t *r1,
                 leaf_t leaf1 = (leaf_t)*it1.value;
                 leaf_t leaf2 = (leaf_t)*it2.value;
                 uint8_t result_typecode;
-                container_t *result_container =
-                    container_xor(get_container(r1, leaf1), get_typecode(leaf1),
-                                  get_container(r2, leaf2), get_typecode(leaf2),
-                                  &result_typecode);
+                container_t *result_container;
+                abort_if_none (
+                    result_container = container_xor(
+                        get_container(r1, leaf1), get_typecode(leaf1),
+                        get_container(r2, leaf2), get_typecode(leaf2),
+                        &result_typecode)
+                );
                 if (container_nonzero_cardinality(result_container,
                                                   result_typecode)) {
                     leaf_t result_leaf = add_container(result, result_container,

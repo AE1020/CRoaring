@@ -49,9 +49,10 @@ bool array_bitset_container_intersect(const array_container_t *src_1,
  * *result_is_bitset is set true, the result is a bitset_container_t otherwise
  * is a array_container_t. In case of failure, the result will be NULL.
  */
-container_t *bitset_bitset_container_intersection(
-    const bitset_container_t *src_1, const bitset_container_t *src_2,
-    bool *result_is_bitset);
+Fallible(container_t *)
+    bitset_bitset_container_intersection(const bitset_container_t *src_1,
+                                         const bitset_container_t *src_2,
+                                         bool *result_is_bitset);
 
 /* Compute the intersection between src_1 and src_2 and write the result to
  * dst. It is allowed for dst to be equal to src_1. We assume that dst is a
@@ -63,16 +64,18 @@ void array_run_container_intersection(const array_container_t *src_1,
 /* Compute the intersection between src_1 and src_2 and return the result. If
  * *result_is_bitset is set true then the result is a bitset_container_t
  * otherwise is a array_container_t.  */
-container_t *run_bitset_container_intersection(const run_container_t *src_1,
-                                               const bitset_container_t *src_2,
-                                               bool *result_is_bitset);
+Fallible(container_t *)
+    run_bitset_container_intersection(const run_container_t *src_1,
+                                      const bitset_container_t *src_2,
+                                      bool *result_is_bitset);
 
 /* Same as run_bitset_container_intersection, except that it modifies src_2: if
  * the result is a bitset, it is computed in src_2, which is returned.
  * Otherwise a new array container is returned (src_2 is not freed).  */
-container_t *run_bitset_container_intersection_inplace(
-    const run_container_t *src_1, bitset_container_t *src_2,
-    bool *result_is_bitset);
+Fallible(container_t *)
+    run_bitset_container_intersection_inplace(const run_container_t *src_1,
+                                              bitset_container_t *src_2,
+                                              bool *result_is_bitset);
 
 /* Compute the size of the intersection between src_1 and src_2 . */
 int array_run_container_intersection_cardinality(const array_container_t *src_1,
@@ -100,7 +103,7 @@ bool run_bitset_container_intersect(const run_container_t *src_1,
  * to free the container.
  *
  */
-container_t *bitset_bitset_container_intersection_inplace(
+Fallible(container_t *) bitset_bitset_container_intersection_inplace(
     bitset_container_t *src_1, const bitset_container_t *src_2,
     bool *result_is_bitset);
 

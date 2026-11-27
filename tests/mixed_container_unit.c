@@ -126,46 +126,46 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
 
     container_t* C = NULL;
 
-    C = array_bitset_container_xor(A1, B2, &result_is_bitset);
+    C = infallible array_bitset_container_xor(A1, B2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cx, bitset_container_cardinality(downcast C));
 
     bitset_container_free(downcast C);
     C = NULL;
-    C = array_bitset_container_xor(A2, B1, &result_is_bitset);
+    C = infallible array_bitset_container_xor(A2, B1, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cx, bitset_container_cardinality(downcast C));
 
     bitset_container_free(downcast C);
     C = NULL;
-    C = array_array_container_xor(A2, A1, &result_is_bitset);
+    C = infallible array_array_container_xor(A2, A1, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cx, bitset_container_cardinality(downcast C));
 
     bitset_container_free(downcast C);
     C = NULL;
-    C = bitset_bitset_container_xor(B2, B1, &result_is_bitset);
+    C = infallible bitset_bitset_container_xor(B2, B1, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cx, bitset_container_cardinality(downcast C));
 
     bitset_container_free(downcast C);
     C = NULL;
     // xoring something with itself, getting array
-    C = array_bitset_container_xor(A2, B2, &result_is_bitset);
+    C = infallible array_bitset_container_xor(A2, B2, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast C));
 
     array_container_free(downcast C);
     C = NULL;
     // xoring array with itself, getting array
-    C = array_array_container_xor(A2, A2, &result_is_bitset);
+    C = infallible array_array_container_xor(A2, A2, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast C));
 
     array_container_free(downcast C);
     C = NULL;
     // xoring bitset with itself, getting array
-    C = bitset_bitset_container_xor(B2, B2, &result_is_bitset);
+    C = infallible bitset_bitset_container_xor(B2, B2, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast C));
 
@@ -186,27 +186,27 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
 
     // C will be sometimes bitmap, sometimes array
 
-    C = bitset_bitset_container_andnot(B1, B2, &result_is_bitset);
+    C = infallible bitset_bitset_container_andnot(B1, B2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cm, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
-    C = bitset_array_container_andnot(B1, A2, &result_is_bitset);
+    C = infallible bitset_array_container_andnot(B1, A2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cm, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
     // Hopefully density means it will be an array
-    C = bitset_bitset_container_andnot(B2, B1, &result_is_bitset);
+    C = infallible bitset_bitset_container_andnot(B2, B1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(cm1, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
     // Hopefully density means it will be an array
-    C = bitset_array_container_andnot(B2, A1, &result_is_bitset);
+    C = infallible bitset_array_container_andnot(B2, A1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(cm1, array_container_cardinality(downcast C));
     array_container_free(downcast C);
@@ -217,7 +217,7 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
     assert_int_equal(0, array_container_cardinality(AM1));
 
     // subtracting something with itself, getting array
-    C = bitset_array_container_andnot(B2, A2, &result_is_bitset);
+    C = infallible bitset_array_container_andnot(B2, A2, &result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
@@ -227,7 +227,7 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
     assert_int_equal(0, array_container_cardinality(AM1));
 
     // subtracting bitset with itself, getting array
-    C = bitset_bitset_container_andnot(B2, B2, &result_is_bitset);
+    C = infallible bitset_bitset_container_andnot(B2, B2, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast C));
     array_container_free(downcast C);
@@ -316,7 +316,7 @@ DEFINE_TEST(array_bitset_run_lazy_xor_test) {
     bitset_container_copy(B2copy, B2);
 
     container_t* ans = 0;
-    ans = array_array_container_lazy_xor(A1, A2, &result_is_bitset);
+    ans = infallible array_array_container_lazy_xor(A1, A2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(BITSET_UNKNOWN_CARDINALITY,
                      bitset_container_cardinality(downcast ans));
@@ -383,14 +383,14 @@ DEFINE_TEST(array_bitset_ixor_test) {
 
     container_t* C = NULL;
 
-    C = bitset_array_container_ixor(B2, A1, &result_is_bitset);
+    C = infallible bitset_array_container_ixor(B2, A1, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cx, bitset_container_cardinality(downcast C));
     // this case, result is inplace
     assert_ptr_equal(C, B2);
 
     C = NULL;
-    C = array_bitset_container_ixor(A2, B1, &result_is_bitset);
+    C = infallible array_bitset_container_ixor(A2, B1, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cx, bitset_container_cardinality(downcast C));
     assert_ptr_not_equal(C, A2);  // nb A2 is destroyed
@@ -400,7 +400,7 @@ DEFINE_TEST(array_bitset_ixor_test) {
     bitset_container_free(downcast C);
     C = NULL;
     // xoring something with itself, getting array
-    C = array_bitset_container_ixor(A1, B1, &result_is_bitset);
+    C = infallible array_bitset_container_ixor(A1, B1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast C));
 
@@ -408,13 +408,14 @@ DEFINE_TEST(array_bitset_ixor_test) {
     C = NULL;
 
     // B1mod and B1copy differ in position 2 only
-    C = bitset_bitset_container_ixor(B1mod, B1copy, &result_is_bitset);
+    C = infallible bitset_bitset_container_ixor(B1mod, B1copy,
+                                                &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(1, array_container_cardinality(downcast C));
 
     array_container_free(downcast C);
     C = NULL;
-    C = array_array_container_ixor(A1mod, A1copy, &result_is_bitset);
+    C = infallible array_array_container_ixor(A1mod, A1copy, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(1, array_container_cardinality(downcast C));
 
@@ -485,7 +486,7 @@ DEFINE_TEST(array_bitset_iandnot_test) {
 
     container_t* C = NULL;
 
-    C = bitset_array_container_iandnot(B2, A1, &result_is_bitset);
+    C = infallible bitset_array_container_iandnot(B2, A1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(cm1, array_container_cardinality(downcast C));
     // this case, result is not inplace
@@ -494,7 +495,7 @@ DEFINE_TEST(array_bitset_iandnot_test) {
     array_container_free(downcast C);
     bitset_container_copy(B2copy, B2);
 
-    C = bitset_array_container_iandnot(B1, A2, &result_is_bitset);
+    C = infallible bitset_array_container_iandnot(B1, A2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cm, bitset_container_cardinality(downcast C));
     // this case, result is inplace
@@ -511,7 +512,8 @@ DEFINE_TEST(array_bitset_iandnot_test) {
     array_container_copy(A1copy, A1);
 
     // B1mod and B1copy differ in position 2 only (B1mod has it)
-    C = bitset_bitset_container_iandnot(B1mod, B1copy, &result_is_bitset);
+    C = infallible bitset_bitset_container_iandnot(B1mod, B1copy,
+                                                   &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(1, array_container_cardinality(downcast C));
     array_container_free(downcast C);
@@ -605,13 +607,13 @@ DEFINE_TEST(run_xor_test) {
 
     container_t* C = NULL;
 
-    C = run_bitset_container_xor(R1, B1, &result_is_bitset);
+    C = infallible run_bitset_container_xor(R1, B1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
-    C = array_run_container_xor(A1, R1, &result_type);
+    C = infallible array_run_container_xor(A1, R1, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(0, array_container_cardinality(downcast C));
     array_container_free(downcast C);
@@ -619,37 +621,37 @@ DEFINE_TEST(run_xor_test) {
 
     // even though it should never exist, an array container would take less
     // space than a run container when empty
-    C = run_run_container_xor(R1, R1, &result_type);
+    C = infallible run_run_container_xor(R1, R1, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(0, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
-    C = run_bitset_container_xor(R1, B3, &result_is_bitset);
+    C = infallible run_bitset_container_xor(R1, B3, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(2000, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
-    C = array_run_container_xor(A3, R1, &result_type);
+    C = infallible array_run_container_xor(A3, R1, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
-    C = run_run_container_xor(R1, R3, &result_type);
+    C = infallible run_run_container_xor(R1, R3, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
-    C = run_bitset_container_xor(R1, B2, &result_is_bitset);
+    C = infallible run_bitset_container_xor(R1, B2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cx12, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
-    C = array_run_container_xor(A2, R1, &result_type);
+    C = infallible array_run_container_xor(A2, R1, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(cx12, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
@@ -658,33 +660,33 @@ DEFINE_TEST(run_xor_test) {
     array_container_t* A_small = infallible array_container_create();
     for (int i = 1000; i < 1010; ++i) array_container_add(A_small, i);
 
-    C = array_run_container_xor(A_small, R2, &result_type);
+    C = infallible array_run_container_xor(A_small, R2, &result_type);
     assert_int_equal(RUN_CONTAINER_TYPE, result_type);
     assert_int_equal(0x98bd, run_container_cardinality(downcast C));
     run_container_free(downcast C);
     C = NULL;
 
-    C = run_run_container_xor(R1, R2, &result_type);
+    C = infallible run_run_container_xor(R1, R2, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(cx12, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
-    C = run_bitset_container_xor(R4, B3, &result_is_bitset);
+    C = infallible run_bitset_container_xor(R4, B3, &result_is_bitset);
     assert_true(result_is_bitset);
     int card_3_4 = bitset_container_cardinality(downcast C);
     // assert_int_equal(card_3_4, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
-    C = array_run_container_xor(A3, R4, &result_type);
+    C = infallible array_run_container_xor(A3, R4, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     // if this fails, either this bitset is wrong or the previous one...
     assert_int_equal(card_3_4, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
-    C = run_run_container_xor(R4, R3, &result_type);
+    C = infallible run_run_container_xor(R4, R3, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(card_3_4, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
@@ -779,7 +781,7 @@ DEFINE_TEST(run_andnot_test) {
 
     container_t* BM_1 = NULL;
 
-    BM_1 = run_bitset_container_andnot(R1, B1, &result_is_bitset);
+    BM_1 = infallible run_bitset_container_andnot(R1, B1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
@@ -790,19 +792,19 @@ DEFINE_TEST(run_andnot_test) {
 
     // even though it should never exist, an array container would take less
     // space than a run container when empty
-    BM_1 = run_run_container_andnot(R1, R1, &result_type);
+    BM_1 = infallible run_run_container_andnot(R1, R1, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(0, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    BM_1 = run_bitset_container_andnot(R1, B3, &result_is_bitset);
+    BM_1 = infallible run_bitset_container_andnot(R1, B3, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(2000, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    BM_1 = bitset_run_container_andnot(B1, R3, &result_is_bitset);
+    BM_1 = infallible bitset_run_container_andnot(B1, R3, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(2000, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
@@ -811,19 +813,19 @@ DEFINE_TEST(run_andnot_test) {
     array_run_container_andnot(A1, R3, AM);
     assert_int_equal(2000, array_container_cardinality(AM));
 
-    BM_1 = run_array_container_andnot(R1, A3, &result_type);
+    BM_1 = infallible run_array_container_andnot(R1, A3, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    BM_1 = run_run_container_andnot(R1, R3, &result_type);
+    BM_1 = infallible run_run_container_andnot(R1, R3, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    BM_1 = run_bitset_container_andnot(R1, B2, &result_is_bitset);
+    BM_1 = infallible run_bitset_container_andnot(R1, B2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cm12, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
@@ -842,13 +844,14 @@ DEFINE_TEST(run_andnot_test) {
     assert_int_equal(2,                                 // something like that
                      array_container_cardinality(AM));  // hopefully right...
 
-    BM_1 = run_bitset_container_andnot(R_small, B2, &result_is_bitset);
+    BM_1 =
+        infallible run_bitset_container_andnot(R_small, B2, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(2, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    BM_1 = run_array_container_andnot(R_small, A2, &result_type);
+    BM_1 = infallible run_array_container_andnot(R_small, A2, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
@@ -867,7 +870,8 @@ DEFINE_TEST(run_andnot_test) {
     array_container_add(temp_ac, 994);
     array_container_add(temp_ac, 2000);
 
-    BM_1 = run_array_container_andnot(R_small_complex, temp_ac, &result_type);
+    BM_1 = infallible run_array_container_andnot(R_small_complex, temp_ac,
+                                                 &result_type);
     assert_int_equal(RUN_CONTAINER_TYPE, result_type);
     assert_int_equal(13, run_container_cardinality(downcast BM_1));
     run_container_free(downcast BM_1);
@@ -876,13 +880,13 @@ DEFINE_TEST(run_andnot_test) {
     array_container_free(temp_ac);
     run_container_free(R_small_complex);
 
-    BM_1 = run_array_container_andnot(R1, A3, &result_type);
+    BM_1 = infallible run_array_container_andnot(R1, A3, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    BM_1 = run_run_container_andnot(R1, R2, &result_type);
+    BM_1 = infallible run_run_container_andnot(R1, R2, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(cm12, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
@@ -890,13 +894,13 @@ DEFINE_TEST(run_andnot_test) {
 
     // compute the true card for cont4 - cont3 assuming that
     // bitset-bitset implementation is known correct
-    BM_1 = bitset_bitset_container_andnot(B4, B3, &result_is_bitset);
+    BM_1 = infallible bitset_bitset_container_andnot(B4, B3, &result_is_bitset);
     assert_true(result_is_bitset);
     int card_4_3 = bitset_container_cardinality(downcast BM_1);
     bitset_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    BM_1 = run_bitset_container_andnot(R4, B3, &result_is_bitset);
+    BM_1 = infallible run_bitset_container_andnot(R4, B3, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(card_4_3, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
@@ -906,7 +910,7 @@ DEFINE_TEST(run_andnot_test) {
     // if this fails, either this bitset is wrong or the previous one...
     assert_int_equal(card_4_3, array_container_cardinality(AM));
 
-    BM_1 = run_run_container_andnot(R4, R3, &result_type);
+    BM_1 = infallible run_run_container_andnot(R4, R3, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(card_4_3, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
@@ -1003,7 +1007,7 @@ DEFINE_TEST(run_ixor_test) {
     container_t* C = NULL;
 
     run_container_t* temp_r = infallible run_container_clone(R1);
-    C = run_bitset_container_ixor(temp_r, B1, &result_is_bitset);
+    C = infallible run_bitset_container_ixor(temp_r, B1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast C));
     array_container_free(downcast C);
@@ -1011,21 +1015,21 @@ DEFINE_TEST(run_ixor_test) {
 
     bitset_container_t* temp_b = infallible bitset_container_create();
     bitset_container_copy(B1, temp_b);
-    C = bitset_run_container_ixor(temp_b, R1, &result_is_bitset);
+    C = infallible bitset_run_container_ixor(temp_b, R1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
     array_container_t* temp_a = infallible array_container_clone(A1);
-    C = array_run_container_ixor(temp_a, R1, &result_type);
+    C = infallible array_run_container_ixor(temp_a, R1, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(0, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    C = run_array_container_ixor(temp_r, A1, &result_type);
+    C = infallible run_array_container_ixor(temp_r, A1, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(0, array_container_cardinality(downcast C));
     array_container_free(downcast C);
@@ -1035,7 +1039,7 @@ DEFINE_TEST(run_ixor_test) {
     // empty
     temp_r = infallible run_container_clone(R1);
     typecode_t ret_type;
-    C = run_run_container_ixor(temp_r, R1, &ret_type);
+    C = infallible run_run_container_ixor(temp_r, R1, &ret_type);
     assert_int_not_equal(BITSET_CONTAINER_TYPE, ret_type);
     if (ret_type == RUN_CONTAINER_TYPE) {
         assert_int_equal(0, run_container_cardinality(downcast C));
@@ -1047,14 +1051,14 @@ DEFINE_TEST(run_ixor_test) {
     C = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    C = run_bitset_container_ixor(temp_r, B3, &result_is_bitset);
+    C = infallible run_bitset_container_ixor(temp_r, B3, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(2000, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
     temp_a = infallible array_container_clone(A3);
-    C = array_run_container_ixor(temp_a, R1, &result_type);
+    C = infallible array_run_container_ixor(temp_a, R1, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast C));
     array_container_free(downcast C);
@@ -1062,35 +1066,35 @@ DEFINE_TEST(run_ixor_test) {
 
     temp_b = infallible bitset_container_create();
     bitset_container_copy(B1, temp_b);
-    C = bitset_run_container_ixor(temp_b, R3, &result_is_bitset);
+    C = infallible bitset_run_container_ixor(temp_b, R3, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(2000, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
     temp_r = infallible run_container_clone(R3);
-    C = run_array_container_ixor(temp_r, A1, &result_type);
+    C = infallible run_array_container_ixor(temp_r, A1, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    C = run_run_container_ixor(temp_r, R3, &result_type);
+    C = infallible run_run_container_ixor(temp_r, R3, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast C));
     array_container_free(downcast C);
     C = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    C = run_bitset_container_ixor(temp_r, B2, &result_is_bitset);
+    C = infallible run_bitset_container_ixor(temp_r, B2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cx12, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
     temp_a = infallible array_container_clone(A2);
-    C = array_run_container_ixor(temp_a, R1, &result_type);
+    C = infallible array_run_container_ixor(temp_a, R1, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(cx12, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
@@ -1098,28 +1102,28 @@ DEFINE_TEST(run_ixor_test) {
 
     temp_b = infallible bitset_container_create();
     bitset_container_copy(B1, temp_b);
-    C = bitset_run_container_ixor(temp_b, R2, &result_is_bitset);
+    C = infallible bitset_run_container_ixor(temp_b, R2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cx12, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    C = run_array_container_ixor(temp_r, A2, &result_type);
+    C = infallible run_array_container_ixor(temp_r, A2, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(cx12, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    C = run_run_container_ixor(temp_r, R2, &result_type);
+    C = infallible run_run_container_ixor(temp_r, R2, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(cx12, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
     temp_r = infallible run_container_clone(R4);
-    C = run_bitset_container_ixor(temp_r, B3, &result_is_bitset);
+    C = infallible run_bitset_container_ixor(temp_r, B3, &result_is_bitset);
     assert_true(result_is_bitset);
     int card_3_4 = bitset_container_cardinality(downcast C);
     // assert_int_equal(card_3_4, bitset_container_cardinality(downcast C));
@@ -1127,7 +1131,7 @@ DEFINE_TEST(run_ixor_test) {
     C = NULL;
 
     temp_a = infallible array_container_clone(A3);
-    C = array_run_container_ixor(temp_a, R4, &result_type);
+    C = infallible array_run_container_ixor(temp_a, R4, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     // if this fails, either this bitset is wrong or the previous one...
     assert_int_equal(card_3_4, bitset_container_cardinality(downcast C));
@@ -1136,21 +1140,21 @@ DEFINE_TEST(run_ixor_test) {
 
     temp_b = infallible bitset_container_create();
     bitset_container_copy(B3, temp_b);
-    C = bitset_run_container_ixor(temp_b, R4, &result_is_bitset);
+    C = infallible bitset_run_container_ixor(temp_b, R4, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(card_3_4, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
     temp_r = infallible run_container_clone(R3);
-    C = run_array_container_ixor(temp_r, A4, &result_type);
+    C = infallible run_array_container_ixor(temp_r, A4, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(card_3_4, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
     C = NULL;
 
     temp_r = infallible run_container_clone(R4);
-    C = run_run_container_ixor(temp_r, R3, &result_type);
+    C = infallible run_run_container_ixor(temp_r, R3, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(card_3_4, bitset_container_cardinality(downcast C));
     bitset_container_free(downcast C);
@@ -1240,7 +1244,8 @@ DEFINE_TEST(run_iandnot_test) {
     container_t* BM_1 = NULL;
 
     run_container_t* temp_r = infallible run_container_clone(R1);
-    BM_1 = run_bitset_container_iandnot(temp_r, B1, &result_is_bitset);
+    BM_1 =
+        infallible run_bitset_container_iandnot(temp_r, B1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
@@ -1248,7 +1253,8 @@ DEFINE_TEST(run_iandnot_test) {
 
     bitset_container_t* temp_b = infallible bitset_container_create();
     bitset_container_copy(B1, temp_b);
-    BM_1 = bitset_run_container_iandnot(temp_b, R1, &result_is_bitset);
+    BM_1 =
+        infallible bitset_run_container_iandnot(temp_b, R1, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(0, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
@@ -1260,7 +1266,7 @@ DEFINE_TEST(run_iandnot_test) {
     array_container_free(temp_a);
 
     temp_r = infallible run_container_clone(R1);
-    BM_1 = run_array_container_iandnot(temp_r, A1, &result_type);
+    BM_1 = infallible run_array_container_iandnot(temp_r, A1, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(0, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
@@ -1270,7 +1276,7 @@ DEFINE_TEST(run_iandnot_test) {
     // empty
     temp_r = infallible run_container_clone(R1);
     typecode_t ret_type;
-    BM_1 = run_run_container_iandnot(temp_r, R1, &ret_type);
+    BM_1 = infallible run_run_container_iandnot(temp_r, R1, &ret_type);
     assert_int_not_equal(BITSET_CONTAINER_TYPE, ret_type);
     if (ret_type == RUN_CONTAINER_TYPE) {
         assert_int_equal(0, run_container_cardinality(downcast BM_1));
@@ -1282,7 +1288,8 @@ DEFINE_TEST(run_iandnot_test) {
     BM_1 = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    BM_1 = run_bitset_container_iandnot(temp_r, B3, &result_is_bitset);
+    BM_1 =
+        infallible run_bitset_container_iandnot(temp_r, B3, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(2000, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
@@ -1295,28 +1302,30 @@ DEFINE_TEST(run_iandnot_test) {
 
     temp_b = infallible bitset_container_create();
     bitset_container_copy(B1, temp_b);
-    BM_1 = bitset_run_container_iandnot(temp_b, R3, &result_is_bitset);
+    BM_1 =
+        infallible bitset_run_container_iandnot(temp_b, R3, &result_is_bitset);
     assert_false(result_is_bitset);
     assert_int_equal(2000, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    BM_1 = run_array_container_iandnot(temp_r, A3, &result_type);
+    BM_1 = infallible run_array_container_iandnot(temp_r, A3, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    BM_1 = run_run_container_iandnot(temp_r, R3, &result_type);
+    BM_1 = infallible run_run_container_iandnot(temp_r, R3, &result_type);
     assert_int_equal(ARRAY_CONTAINER_TYPE, result_type);
     assert_int_equal(2000, array_container_cardinality(downcast BM_1));
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    BM_1 = run_bitset_container_iandnot(temp_r, B2, &result_is_bitset);
+    BM_1 =
+        infallible run_bitset_container_iandnot(temp_r, B2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cm12, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
@@ -1329,34 +1338,36 @@ DEFINE_TEST(run_iandnot_test) {
 
     temp_b = infallible bitset_container_create();
     bitset_container_copy(B1, temp_b);
-    BM_1 = bitset_run_container_iandnot(temp_b, R2, &result_is_bitset);
+    BM_1 =
+        infallible bitset_run_container_iandnot(temp_b, R2, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(cm12, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
     BM_1 = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    BM_1 = run_array_container_iandnot(temp_r, A2, &result_type);
+    BM_1 = infallible run_array_container_iandnot(temp_r, A2, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(cm12, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
     BM_1 = NULL;
 
     temp_r = infallible run_container_clone(R1);
-    BM_1 = run_run_container_iandnot(temp_r, R2, &result_type);
+    BM_1 = infallible run_run_container_iandnot(temp_r, R2, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(cm12, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    BM_1 = bitset_bitset_container_andnot(B4, B3, &result_is_bitset);
+    BM_1 = infallible bitset_bitset_container_andnot(B4, B3, &result_is_bitset);
     assert_true(result_is_bitset);
     int card_4_3 = bitset_container_cardinality(downcast BM_1);
     bitset_container_free(downcast BM_1);
     BM_1 = NULL;
 
     temp_r = infallible run_container_clone(R4);
-    BM_1 = run_bitset_container_iandnot(temp_r, B3, &result_is_bitset);
+    BM_1 =
+        infallible run_bitset_container_iandnot(temp_r, B3, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(card_4_3, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
@@ -1370,21 +1381,22 @@ DEFINE_TEST(run_iandnot_test) {
 
     temp_b = infallible bitset_container_create();
     bitset_container_copy(B4, temp_b);
-    BM_1 = bitset_run_container_iandnot(temp_b, R3, &result_is_bitset);
+    BM_1 =
+        infallible bitset_run_container_iandnot(temp_b, R3, &result_is_bitset);
     assert_true(result_is_bitset);
     assert_int_equal(card_4_3, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
     BM_1 = NULL;
 
     temp_r = infallible run_container_clone(R4);
-    BM_1 = run_array_container_iandnot(temp_r, A3, &result_type);
+    BM_1 = infallible run_array_container_iandnot(temp_r, A3, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(card_4_3, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
     BM_1 = NULL;
 
     temp_r = infallible run_container_clone(R4);
-    BM_1 = run_run_container_iandnot(temp_r, R3, &result_type);
+    BM_1 = infallible run_run_container_iandnot(temp_r, R3, &result_type);
     assert_int_equal(BITSET_CONTAINER_TYPE, result_type);
     assert_int_equal(card_4_3, bitset_container_cardinality(downcast BM_1));
     bitset_container_free(downcast BM_1);
@@ -1433,7 +1445,7 @@ DEFINE_TEST(run_array_andnot_bug_test) {
 
     typecode_t kindofresult;
     container_t* result = 0;
-    result = run_array_container_andnot(r, a, &kindofresult);
+    result = infallible run_array_container_andnot(r, a, &kindofresult);
     assert_int_equal(ARRAY_CONTAINER_TYPE, kindofresult);
     assert_false(array_container_contains(downcast result, 196722 % 65536));
 
@@ -1502,7 +1514,8 @@ static int array_negation_range_test(int r_start, int r_end, bool is_bitset) {
             result_size_should_be++;
     }
 
-    BO = array_container_negation_range(AI, r_start, r_end, &result_is_bitset);
+    BO = infallible array_container_negation_range(AI, r_start, r_end,
+                                                   &result_is_bitset);
     uint8_t result_typecode =
         (result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE);
 
@@ -1574,11 +1587,11 @@ static int bitset_negation_range_tests(int sparsity, int r_start, int r_end,
     }
 
     if (inplace)
-        BO = bitset_container_negation_range_inplace(BI, r_start, r_end,
-                                                     &result_is_bitset);
+        BO = infallible bitset_container_negation_range_inplace(
+            BI, r_start, r_end, &result_is_bitset);
     else
-        BO = bitset_container_negation_range(BI, r_start, r_end,
-                                             &result_is_bitset);
+        BO = infallible bitset_container_negation_range(BI, r_start, r_end,
+                                                        &result_is_bitset);
 
     uint8_t result_typecode =
         (result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE);
@@ -1688,10 +1701,11 @@ static int run_negation_range_tests(int k, int h, int start_offset, int r_start,
             result_should_be[i] = false;
     }
     if (inplace)
-        BO = run_container_negation_range_inplace(RI, r_start, r_end,
-                                                  &returned_type);
+        BO = infallible run_container_negation_range_inplace(RI, r_start, r_end,
+                                                             &returned_type);
     else
-        BO = run_container_negation_range(RI, r_start, r_end, &returned_type);
+        BO = infallible run_container_negation_range(RI, r_start, r_end,
+                                                     &returned_type);
 
     uint8_t result_typecode = (uint8_t)returned_type;
 
@@ -1773,10 +1787,11 @@ static int run_negation_range_tests_simpler(int k, int h, int start_offset,
             result_should_be[i] = false;
     }
     if (inplace)
-        BO = run_container_negation_range_inplace(RI, r_start, r_end,
-                                                  &returned_type);
+        BO = infallible run_container_negation_range_inplace(RI, r_start, r_end,
+                                                             &returned_type);
     else
-        BO = run_container_negation_range(RI, r_start, r_end, &returned_type);
+        BO = infallible run_container_negation_range(RI, r_start, r_end,
+                                                     &returned_type);
 
     uint8_t result_typecode = (uint8_t)returned_type;
 
@@ -2099,7 +2114,7 @@ DEFINE_TEST(array_array_inplace_union_spare_capacity_test) {
         array_container_union(a, b, want);
         bool is_bitset;
         container_t* dst =
-            array_array_container_inplace_union(a, b, &is_bitset);
+            infallible array_array_container_inplace_union(a, b, &is_bitset);
         if (a->cardinality + b->cardinality <= DEFAULT_MAX_SIZE &&
             dst == (container_t*)a) {
             assert_false(is_bitset);

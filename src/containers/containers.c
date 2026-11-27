@@ -164,9 +164,9 @@ extern inline Fallible(container_t *)
     container_or(const container_t *c1, uint8_t type1, const container_t *c2,
                  uint8_t type2, uint8_t *result_type);
 
-extern inline container_t *container_xor(const container_t *c1, uint8_t type1,
-                                         const container_t *c2, uint8_t type2,
-                                         uint8_t *result_type);
+extern inline Fallible(container_t *)
+    container_xor(const container_t *c1, uint8_t type1, const container_t *c2,
+                  uint8_t type2, uint8_t *result_type);
 
 Fallible(container_t *) get_copy_of_container(container_t *c, uint8_t *typecode,
                                               bool copy_on_write) {
@@ -257,11 +257,10 @@ void shared_container_free(shared_container_t *container) {
 extern inline Fallible(container_t *)
     container_not(const container_t *c1, uint8_t type1, uint8_t *result_type);
 
-extern inline container_t *container_not_range(const container_t *c1,
-                                               uint8_t type1,
-                                               uint32_t range_start,
-                                               uint32_t range_end,
-                                               uint8_t *result_type);
+extern inline Fallible(container_t *)
+    container_not_range(const container_t *c1, uint8_t type1,
+                        uint32_t range_start, uint32_t range_end,
+                        uint8_t *result_type);
 
 extern inline Fallible(container_t *)
     container_inot(container_t *c1, uint8_t type1, uint8_t *result_type);

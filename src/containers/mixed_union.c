@@ -160,9 +160,10 @@ void array_run_container_inplace_union(const array_container_t *src_1,
     }
 }
 
-container_t *array_array_container_union(const array_container_t *src_1,
-                                         const array_container_t *src_2,
-                                         bool *result_is_bitset) {
+Fallible(container_t *)
+    array_array_container_union(const array_container_t *src_1,
+                                const array_container_t *src_2,
+                                bool *result_is_bitset) {
     container_t *dst;
     int totalCardinality = src_1->cardinality + src_2->cardinality;
     if (totalCardinality <= DEFAULT_MAX_SIZE) {
@@ -199,9 +200,10 @@ container_t *array_array_container_union(const array_container_t *src_1,
     return dst;
 }
 
-container_t *array_array_container_inplace_union(array_container_t *src_1,
-                                                 const array_container_t *src_2,
-                                                 bool *result_is_bitset) {
+Fallible(container_t *)
+    array_array_container_inplace_union(array_container_t *src_1,
+                                        const array_container_t *src_2,
+                                        bool *result_is_bitset) {
     container_t *dst;
     int totalCardinality = src_1->cardinality + src_2->cardinality;
     if (totalCardinality <= DEFAULT_MAX_SIZE) {
@@ -262,9 +264,10 @@ container_t *array_array_container_inplace_union(array_container_t *src_1,
     return dst;
 }
 
-container_t *array_array_container_lazy_union(const array_container_t *src_1,
-                                              const array_container_t *src_2,
-                                              bool *result_is_bitset) {
+Fallible(container_t *)
+    array_array_container_lazy_union(const array_container_t *src_1,
+                                     const array_container_t *src_2,
+                                     bool *result_is_bitset) {
     container_t *dst;
     int totalCardinality = src_1->cardinality + src_2->cardinality;
     //
@@ -305,9 +308,10 @@ container_t *array_array_container_lazy_union(const array_container_t *src_1,
     return dst;
 }
 
-container_t *array_array_container_lazy_inplace_union(
-    array_container_t *src_1, const array_container_t *src_2,
-    bool *result_is_bitset) {
+Fallible(container_t *)
+    array_array_container_lazy_inplace_union(array_container_t *src_1,
+                                             const array_container_t *src_2,
+                                             bool *result_is_bitset) {
     container_t *dst;
     int totalCardinality = src_1->cardinality + src_2->cardinality;
     //

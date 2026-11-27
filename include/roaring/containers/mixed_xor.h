@@ -39,9 +39,10 @@ namespace internal {
 
 /* Compute the xor of src_1 and src_2 and return the result.
  * *result_is_bitset is set true iff the result is a bitset  */
-container_t *array_bitset_container_xor(const array_container_t *src_1,
-                                        const bitset_container_t *src_2,
-                                        bool *result_is_bitset);
+Fallible(container_t *)
+    array_bitset_container_xor(const array_container_t *src_1,
+                               const bitset_container_t *src_2,
+                               bool *result_is_bitset);
 
 /* Compute the xor of src_1 and src_2 and write the result to
  * dst. It is allowed for src_2 to be dst.  This version does not
@@ -55,17 +56,19 @@ void array_bitset_container_lazy_xor(const array_container_t *src_1,
  * is set to "result is a bitset"
  */
 
-container_t *bitset_bitset_container_xor(const bitset_container_t *src_1,
-                                         const bitset_container_t *src_2,
-                                         bool *result_is_bitset);
+Fallible(container_t *)
+    bitset_bitset_container_xor(const bitset_container_t *src_1,
+                                const bitset_container_t *src_2,
+                                bool *result_is_bitset);
 
 /* Compute the xor of src_1 and src_2 and return the result. Result may be
  * either a bitset or an array container (*result_is_bitset says which).
  */
 
-container_t *run_bitset_container_xor(const run_container_t *src_1,
-                                      const bitset_container_t *src_2,
-                                      bool *result_is_bitset);
+Fallible(container_t *)
+    run_bitset_container_xor(const run_container_t *src_1,
+                             const bitset_container_t *src_2,
+                             bool *result_is_bitset);
 
 /* lazy xor.  Dst is initialized and may be equal to src_2.
  *  Result is left as a bitset container, even if actual
@@ -79,25 +82,27 @@ void run_bitset_container_lazy_xor(const run_container_t *src_1,
 /* The result can be any kind of container (*result_type says which).
  */
 
-container_t *array_run_container_xor(const array_container_t *src_1,
-                                     const run_container_t *src_2,
-                                     typecode_t *result_type);
+Fallible(container_t *) array_run_container_xor(const array_container_t *src_1,
+                                                const run_container_t *src_2,
+                                                typecode_t *result_type);
 
 /* Creates either an array or a bitset container, indicated by *result_is_bitset
  */
 
-container_t *array_array_container_xor(const array_container_t *src_1,
-                                       const array_container_t *src_2,
-                                       bool *result_is_bitset);
+Fallible(container_t *)
+    array_array_container_xor(const array_container_t *src_1,
+                              const array_container_t *src_2,
+                              bool *result_is_bitset);
 
 /* Creates either an array or a bitset container, indicated by
  * *result_is_bitset. A bitset container will not have a valid cardinality and
  * the container type might not be correct for the actual cardinality
  */
 
-container_t *array_array_container_lazy_xor(const array_container_t *src_1,
-                                            const array_container_t *src_2,
-                                            bool *result_is_bitset);
+Fallible(container_t *)
+    array_array_container_lazy_xor(const array_container_t *src_1,
+                                   const array_container_t *src_2,
+                                   bool *result_is_bitset);
 
 /* Dst is a valid run container. (Can it be src_2? Let's say not.)
  * Leaves result as run container, even if other options are
@@ -111,9 +116,9 @@ void array_run_container_lazy_xor(const array_container_t *src_1,
 /* The result can be any kind of container (*result_type says which).
  */
 
-container_t *run_run_container_xor(const run_container_t *src_1,
-                                   const run_container_t *src_2,
-                                   typecode_t *result_type);
+Fallible(container_t *) run_run_container_xor(const run_container_t *src_1,
+                                              const run_container_t *src_2,
+                                              typecode_t *result_type);
 
 /* INPLACE versions (initial implementation may not exploit all inplace
  * opportunities (if any...)
@@ -125,48 +130,53 @@ container_t *run_run_container_xor(const run_container_t *src_1,
  * for deallocating the result. Sets *result_is_bitset true iff the result is a
  * bitset  */
 
-container_t *bitset_array_container_ixor(bitset_container_t *src_1,
-                                         const array_container_t *src_2,
-                                         bool *result_is_bitset);
+Fallible(container_t *)
+    bitset_array_container_ixor(bitset_container_t *src_1,
+                                const array_container_t *src_2,
+                                bool *result_is_bitset);
 
-container_t *bitset_bitset_container_ixor(bitset_container_t *src_1,
-                                          const bitset_container_t *src_2,
-                                          bool *result_is_bitset);
+Fallible(container_t *)
+    bitset_bitset_container_ixor(bitset_container_t *src_1,
+                                 const bitset_container_t *src_2,
+                                 bool *result_is_bitset);
 
-container_t *array_bitset_container_ixor(array_container_t *src_1,
-                                         const bitset_container_t *src_2,
-                                         bool *result_is_bitset);
+Fallible(container_t *)
+    array_bitset_container_ixor(array_container_t *src_1,
+                                const bitset_container_t *src_2,
+                                bool *result_is_bitset);
 
 /* Compute the xor of src_1 and src_2 and return the result. Result may be
  * either a bitset or an array container (*result_is_bitset says which).
  */
 
-container_t *run_bitset_container_ixor(run_container_t *src_1,
-                                       const bitset_container_t *src_2,
-                                       bool *result_is_bitset);
+Fallible(container_t *)
+    run_bitset_container_ixor(run_container_t *src_1,
+                              const bitset_container_t *src_2,
+                              bool *result_is_bitset);
 
-container_t *bitset_run_container_ixor(bitset_container_t *src_1,
-                                       const run_container_t *src_2,
-                                       bool *result_is_bitset);
+Fallible(container_t *) bitset_run_container_ixor(bitset_container_t *src_1,
+                                                  const run_container_t *src_2,
+                                                  bool *result_is_bitset);
 
 /* The result can be any kind of container (*result_type says which).
  */
 
-container_t *array_run_container_ixor(array_container_t *src_1,
-                                      const run_container_t *src_2,
-                                      typecode_t *result_type);
+Fallible(container_t *) array_run_container_ixor(array_container_t *src_1,
+                                                 const run_container_t *src_2,
+                                                 typecode_t *result_type);
 
-container_t *run_array_container_ixor(run_container_t *src_1,
-                                      const array_container_t *src_2,
-                                      typecode_t *result_type);
+Fallible(container_t *) run_array_container_ixor(run_container_t *src_1,
+                                                 const array_container_t *src_2,
+                                                 typecode_t *result_type);
 
-container_t *array_array_container_ixor(array_container_t *src_1,
-                                        const array_container_t *src_2,
-                                        bool *result_is_bitset);
+Fallible(container_t *)
+    array_array_container_ixor(array_container_t *src_1,
+                               const array_container_t *src_2,
+                               bool *result_is_bitset);
 
-container_t *run_run_container_ixor(run_container_t *src_1,
-                                    const run_container_t *src_2,
-                                    typecode_t *result_type);
+Fallible(container_t *)
+    run_run_container_ixor(run_container_t *src_1, const run_container_t *src_2,
+                           typecode_t *result_type);
 
 #ifdef __cplusplus
 }  // namespace internal {

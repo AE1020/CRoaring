@@ -778,8 +778,11 @@ static inline Fallible(container_t *)
     bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            result = bitset_bitset_container_intersection(
-                downcast c1, downcast c2, &result_is_bitset);
+            return_if_none (
+                result = bitset_bitset_container_intersection(downcast c1,
+                                                              downcast c2,
+                                                              &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -821,15 +824,21 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(BITSET, RUN):
-            result = run_bitset_container_intersection(downcast c2, downcast c1,
-                                                       &result_is_bitset);
+            return_if_none (
+                result = run_bitset_container_intersection(downcast c2,
+                                                           downcast c1,
+                                                           &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            result = run_bitset_container_intersection(downcast c1, downcast c2,
-                                                       &result_is_bitset);
+            return_if_none (
+                result = run_bitset_container_intersection(downcast c1,
+                                                           downcast c2,
+                                                           &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -967,8 +976,10 @@ static inline Fallible(container_t *)
     bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            result = bitset_bitset_container_intersection_inplace(
-                downcast c1, downcast c2, &result_is_bitset);
+            return_if_none (
+                result = bitset_bitset_container_intersection_inplace(
+                    downcast c1, downcast c2, &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1006,15 +1017,20 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(BITSET, RUN):
-            c1 = run_bitset_container_intersection_inplace(
-                downcast c2, downcast c1, &result_is_bitset);
+            return_if_none (
+                c1 = run_bitset_container_intersection_inplace(
+                    downcast c2, downcast c1, &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return c1;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            result = run_bitset_container_intersection(downcast c1, downcast c2,
-                                                       &result_is_bitset);
+            return_if_none (
+                result = run_bitset_container_intersection(downcast c1,
+                                                           downcast c2,
+                                                           &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1064,8 +1080,10 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            result = array_array_container_union(downcast c1, downcast c2,
-                                                 &result_is_bitset);
+            return_if_none (
+                result = array_array_container_union(downcast c1, downcast c2,
+                                                     &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1191,8 +1209,11 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            result = array_array_container_lazy_union(downcast c1, downcast c2,
-                                                      &result_is_bitset);
+            return_if_none (
+                result = array_array_container_lazy_union(downcast c1,
+                                                          downcast c2,
+                                                          &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1322,8 +1343,11 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            result = array_array_container_inplace_union(
-                downcast c1, downcast c2, &result_is_bitset);
+            return_if_none (
+                result = array_array_container_inplace_union(downcast c1,
+                                                             downcast c2,
+                                                             &result_is_bitset)
+            );
             needful_possibly(result == c1);  // no new container if in-place
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
@@ -1435,8 +1459,10 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            result = array_array_container_lazy_inplace_union(
-                downcast c1, downcast c2, &result_is_bitset);
+            return_if_none (
+                result = array_array_container_lazy_inplace_union(
+                    downcast c1, downcast c2, &result_is_bitset)
+            );
             needful_possibly(result == c1);  // no new container if in-place
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
@@ -1519,9 +1545,9 @@ static inline Fallible(container_t *)
  * container (having type result_type), requires a typecode. This allocates new
  * memory, caller is responsible for deallocation.
  */
-static inline container_t *container_xor(const container_t *c1, uint8_t type1,
-                                         const container_t *c2, uint8_t type2,
-                                         uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_xor(const container_t *c1, uint8_t type1, const container_t *c2,
+                  uint8_t type2, uint8_t *result_type) {
     c1 = container_unwrap_shared(c1, &type1);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
@@ -1529,61 +1555,80 @@ static inline container_t *container_xor(const container_t *c1, uint8_t type1,
     typecode_t typecode;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            result = bitset_bitset_container_xor(downcast c1, downcast c2,
-                                                 &result_is_bitset);
+            return_if_none (
+                result = bitset_bitset_container_xor(downcast c1, downcast c2,
+                                                     &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            result = array_array_container_xor(downcast c1, downcast c2,
-                                               &result_is_bitset);
+            return_if_none (
+                result = array_array_container_xor(downcast c1, downcast c2,
+                                                   &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
-            result = run_run_container_xor(downcast c1, downcast c2, &typecode);
+            return_if_none (
+                result = run_run_container_xor(downcast c1, downcast c2,
+                                               &typecode)
+            );
             *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
-            result = array_bitset_container_xor(downcast c2, downcast c1,
-                                                &result_is_bitset);
+            return_if_none (
+                result = array_bitset_container_xor(downcast c2, downcast c1,
+                                                    &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
-            result = array_bitset_container_xor(downcast c1, downcast c2,
-                                                &result_is_bitset);
+            return_if_none (
+                result = array_bitset_container_xor(downcast c1, downcast c2,
+                                                    &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(BITSET, RUN):
-            result = run_bitset_container_xor(downcast c2, downcast c1,
-                                              &result_is_bitset);
+            return_if_none (
+                result = run_bitset_container_xor(downcast c2, downcast c1,
+                                                  &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            result = run_bitset_container_xor(downcast c1, downcast c2,
-                                              &result_is_bitset);
+            return_if_none (
+                result = run_bitset_container_xor(downcast c1, downcast c2,
+                                                  &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            result =
-                array_run_container_xor(downcast c1, downcast c2, &typecode);
+            return_if_none (
+                result = array_run_container_xor(downcast c1, downcast c2,
+                                                 &typecode)
+            );
             *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            result =
-                array_run_container_xor(downcast c2, downcast c1, &typecode);
+            return_if_none (
+                result = array_run_container_xor(downcast c2, downcast c1,
+                                                 &typecode)
+            );
             *result_type = typecode;
             return result;
 
@@ -1654,15 +1699,21 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            result = array_array_container_lazy_xor(downcast c1, downcast c2,
-                                                    &result_is_bitset);
+            return_if_none (
+                result = array_array_container_lazy_xor(downcast c1,
+                                                        downcast c2,
+                                                        &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
             // nothing special done yet.
-            result = run_run_container_xor(downcast c1, downcast c2, &typecode);
+            return_if_none (
+                result = run_run_container_xor(downcast c1, downcast c2,
+                                               &typecode)
+            );
             *result_type = typecode;
             return result;
 
@@ -1750,63 +1801,81 @@ static inline Fallible(container_t *)
     typecode_t typecode;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            result = bitset_bitset_container_ixor(downcast c1, downcast c2,
-                                                  &result_is_bitset);
+            return_if_none (
+                result = bitset_bitset_container_ixor(downcast c1, downcast c2,
+                                                      &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, ARRAY):
-            result = array_array_container_ixor(downcast c1, downcast c2,
-                                                &result_is_bitset);
+            return_if_none (
+                result = array_array_container_ixor(downcast c1, downcast c2,
+                                                    &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
-            result =
-                run_run_container_ixor(downcast c1, downcast c2, &typecode);
+            return_if_none (
+                result = run_run_container_ixor(downcast c1, downcast c2,
+                                                &typecode)
+            );
             *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
-            result = bitset_array_container_ixor(downcast c1, downcast c2,
-                                                 &result_is_bitset);
+            return_if_none (
+                result = bitset_array_container_ixor(downcast c1, downcast c2,
+                                                     &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
-            result = array_bitset_container_ixor(downcast c1, downcast c2,
-                                                 &result_is_bitset);
+            return_if_none (
+                result = array_bitset_container_ixor(downcast c1, downcast c2,
+                                                     &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(BITSET, RUN):
-            result = bitset_run_container_ixor(downcast c1, downcast c2,
-                                               &result_is_bitset);
+            return_if_none (
+                result = bitset_run_container_ixor(downcast c1, downcast c2,
+                                                   &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
 
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            result = run_bitset_container_ixor(downcast c1, downcast c2,
-                                               &result_is_bitset);
+            return_if_none (
+                result = run_bitset_container_ixor(downcast c1, downcast c2,
+                                                   &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(ARRAY, RUN):
-            result =
-                array_run_container_ixor(downcast c1, downcast c2, &typecode);
+            return_if_none (
+                result = array_run_container_ixor(downcast c1, downcast c2,
+                                                  &typecode)
+            );
             *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            result =
-                run_array_container_ixor(downcast c1, downcast c2, &typecode);
+            return_if_none (
+                result = run_array_container_ixor(downcast c1, downcast c2,
+                                                  &typecode)
+            );
             *result_type = typecode;
             return result;
 
@@ -1871,8 +1940,11 @@ static inline Fallible(container_t *)
     typecode_t typecode;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            result = bitset_bitset_container_andnot(downcast c1, downcast c2,
-                                                    &result_is_bitset);
+            return_if_none (
+                result = bitset_bitset_container_andnot(downcast c1,
+                                                        downcast c2,
+                                                        &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1894,14 +1966,18 @@ static inline Fallible(container_t *)
                 *result_type = ARRAY_CONTAINER_TYPE;
                 return result;
             }
-            result =
-                run_run_container_andnot(downcast c1, downcast c2, &typecode);
+            return_if_none (
+                result = run_run_container_andnot(downcast c1, downcast c2,
+                                                  &typecode)
+            );
             *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
-            result = bitset_array_container_andnot(downcast c1, downcast c2,
-                                                   &result_is_bitset);
+            return_if_none (
+                result = bitset_array_container_andnot(downcast c1, downcast c2,
+                                                       &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1923,15 +1999,19 @@ static inline Fallible(container_t *)
                 *result_type = ARRAY_CONTAINER_TYPE;
                 return result;
             }
-            result = bitset_run_container_andnot(downcast c1, downcast c2,
-                                                 &result_is_bitset);
+            return_if_none (
+                result = bitset_run_container_andnot(downcast c1, downcast c2,
+                                                     &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            result = run_bitset_container_andnot(downcast c1, downcast c2,
-                                                 &result_is_bitset);
+            return_if_none (
+                result = run_bitset_container_andnot(downcast c1, downcast c2,
+                                                     &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1953,8 +2033,10 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            result =
-                run_array_container_andnot(downcast c1, downcast c2, &typecode);
+            return_if_none (
+                result = run_array_container_andnot(downcast c1, downcast c2,
+                                                    &typecode)
+            );
             *result_type = typecode;
             return result;
 
@@ -1985,8 +2067,11 @@ static inline Fallible(container_t *)
     typecode_t typecode;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            result = bitset_bitset_container_iandnot(downcast c1, downcast c2,
-                                                     &result_is_bitset);
+            return_if_none (
+                result = bitset_bitset_container_iandnot(downcast c1,
+                                                         downcast c2,
+                                                         &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1997,14 +2082,19 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(RUN, RUN):
-            result =
-                run_run_container_iandnot(downcast c1, downcast c2, &typecode);
+            return_if_none (
+                result = run_run_container_iandnot(downcast c1, downcast c2,
+                                                   &typecode)
+            );
             *result_type = typecode;
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
-            result = bitset_array_container_iandnot(downcast c1, downcast c2,
-                                                    &result_is_bitset);
+            return_if_none (
+                result = bitset_array_container_iandnot(downcast c1,
+                                                        downcast c2,
+                                                        &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -2015,15 +2105,19 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(BITSET, RUN):
-            result = bitset_run_container_iandnot(downcast c1, downcast c2,
-                                                  &result_is_bitset);
+            return_if_none (
+                result = bitset_run_container_iandnot(downcast c1, downcast c2,
+                                                      &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            result = run_bitset_container_iandnot(downcast c1, downcast c2,
-                                                  &result_is_bitset);
+            return_if_none (
+                result = run_bitset_container_iandnot(downcast c1, downcast c2,
+                                                      &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -2034,8 +2128,10 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(RUN, ARRAY):
-            result = run_array_container_iandnot(downcast c1, downcast c2,
-                                                 &typecode);
+            return_if_none (
+                result = run_array_container_iandnot(downcast c1, downcast c2,
+                                                     &typecode)
+            );
             *result_type = typecode;
             return result;
 
@@ -2093,17 +2189,25 @@ static inline Fallible(container_t *)
     typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            result = bitset_container_negation(downcast c, &result_is_bitset);
+            return_if_none (
+                result = bitset_container_negation(downcast c,
+                                                   &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
-            result = array_container_negation_range_to_any(downcast c, 0,
-                                                           1 << 16, &typecode);
+            return_if_none (
+                result = array_container_negation_range_to_any(downcast c, 0,
+                                                               1 << 16,
+                                                               &typecode)
+            );
             *result_type = typecode;
             return result;
         case RUN_CONTAINER_TYPE:
-            result = run_container_negation(downcast c, &typecode);
+            return_if_none (
+                result = run_container_negation(downcast c, &typecode)
+            );
             *result_type = typecode;
             return result;
 
@@ -2112,30 +2216,38 @@ static inline Fallible(container_t *)
     }
 }
 
-static inline container_t *container_not_range(const container_t *c,
-                                               uint8_t type,
-                                               uint32_t range_start,
-                                               uint32_t range_end,
-                                               uint8_t *result_type) {
+static inline Fallible(container_t *)
+    container_not_range(const container_t *c, uint8_t type,
+                        uint32_t range_start, uint32_t range_end,
+                        uint8_t *result_type) {
     c = container_unwrap_shared(c, &type);
     container_t *result = NULL;
     bool result_is_bitset;
     typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            result = bitset_container_negation_range(
-                downcast c, range_start, range_end, &result_is_bitset);
+            return_if_none (
+                result = bitset_container_negation_range(downcast c,
+                                                         range_start, range_end,
+                                                         &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
-            result = array_container_negation_range_to_any(
-                downcast c, range_start, range_end, &typecode);
+            return_if_none (
+                result = array_container_negation_range_to_any(downcast c,
+                                                               range_start,
+                                                               range_end,
+                                                               &typecode)
+            );
             *result_type = typecode;
             return result;
         case RUN_CONTAINER_TYPE:
-            result = run_container_negation_range(downcast c, range_start,
-                                                  range_end, &typecode);
+            return_if_none (
+                result = run_container_negation_range(downcast c, range_start,
+                                                      range_end, &typecode)
+            );
             *result_type = typecode;
             return result;
         default:
@@ -2153,20 +2265,27 @@ static inline Fallible(container_t *)
     typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            result = bitset_container_negation_inplace(downcast c,
-                                                       &result_is_bitset);
+            return_if_none (
+                result = bitset_container_negation_inplace(downcast c,
+                                                           &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
             // will never be inplace
-            result = array_container_negation_range_to_any(downcast c, 0,
-                                                           1 << 16, &typecode);
+            return_if_none (
+                result = array_container_negation_range_to_any(downcast c, 0,
+                                                               1 << 16,
+                                                               &typecode)
+            );
             *result_type = typecode;
             array_container_free(downcast c);
             return result;
         case RUN_CONTAINER_TYPE:
-            result = run_container_negation_inplace(downcast c, &typecode);
+            return_if_none (
+                result = run_container_negation_inplace(downcast c, &typecode)
+            );
             *result_type = typecode;
             return result;
         default:
@@ -2185,20 +2304,30 @@ static inline Fallible(container_t *)
     typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            result = bitset_container_negation_range_inplace(
-                downcast c, range_start, range_end, &result_is_bitset);
+            return_if_none (
+                result = bitset_container_negation_range_inplace(
+                    downcast c, range_start, range_end, &result_is_bitset)
+            );
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
-            result = array_container_negation_range_to_any(
-                downcast c, range_start, range_end, &typecode);
+            return_if_none (
+                result = array_container_negation_range_to_any(downcast c,
+                                                               range_start,
+                                                               range_end,
+                                                               &typecode)
+            );
             *result_type = typecode;
             array_container_free(downcast c);
             return result;
         case RUN_CONTAINER_TYPE:
-            result = run_container_negation_range_inplace(
-                downcast c, range_start, range_end, &typecode);
+            return_if_none (
+                result = run_container_negation_range_inplace(downcast c,
+                                                              range_start,
+                                                              range_end,
+                                                              &typecode)
+            );
             *result_type = typecode;
             return result;
 

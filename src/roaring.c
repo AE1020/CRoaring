@@ -1167,7 +1167,9 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
                     c = roaring_lazy_ixor_pair(c1, type1, c2, type2,
                                                &result_type);
                 } else if (type1 == SHARED_CONTAINER_TYPE) {
-                    c = container_xor(c1, type1, c2, type2, &result_type);
+                    abort_if_none (
+                        c = container_xor(c1, type1, c2, type2, &result_type)
+                    );
                     shared_container_free(downcast c1);
                 } else {
                     abort_if_none (
@@ -1394,7 +1396,10 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-            container_t *c = container_xor(c1, type1, c2, type2, &result_type);
+            container_t *c;
+            abort_if_none (
+                c = container_xor(c1, type1, c2, type2, &result_type)
+            );
 
             if (container_nonzero_cardinality(c, result_type)) {
                 ra_append(ra, s1, c, result_type);
@@ -2578,8 +2583,10 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
                     flipped = container_not(c, ctype_in, &ctype_out)
                 );
             } else {
-                flipped = container_not_range(c, ctype_in, lb_start, lb_end + 1,
-                                              &ctype_out);
+                abort_if_none (
+                    flipped = container_not_range(c, ctype_in, lb_start,
+                                                  lb_end + 1, &ctype_out)
+                );
             }
             if (!container_nonzero_cardinality(flipped, ctype_out)) {
                 container_free(flipped, ctype_out);

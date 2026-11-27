@@ -54,13 +54,14 @@ void array_bitset_container_iandnot(array_container_t *src_1,
  * *result_is_bitset is set true for a bitset result, false for array
  */
 
-container_t *bitset_array_container_andnot(const bitset_container_t *src_1,
-                                           const array_container_t *src_2,
-                                           bool *result_is_bitset) {
+Fallible(container_t *)
+    bitset_array_container_andnot(const bitset_container_t *src_1,
+                                  const array_container_t *src_2,
+                                  bool *result_is_bitset) {
     container_t *dst;
     // Java did this directly, but we have option of asm or avx
     bitset_container_t *result;
-    abort_if_none (
+    return_if_none (
         result = bitset_container_create()
     );
     bitset_container_copy(src_1, result);
@@ -70,9 +71,10 @@ container_t *bitset_array_container_andnot(const bitset_container_t *src_1,
 
     // do required type conversions.
     if (result->cardinality <= DEFAULT_MAX_SIZE) {
-        abort_if_none (
-            dst = array_container_from_bitset(result)
-        );
+        if (is_none(dst = array_container_from_bitset(result))) {
+            bitset_container_free(result);
+            return nullptr;
+        }
         bitset_container_free(result);
         *result_is_bitset = false;
         return dst;
@@ -88,16 +90,17 @@ container_t *bitset_array_container_andnot(const bitset_container_t *src_1,
  * for deallocating the result. Sets *result_is_bitset true iff the result is a
  * bitset  */
 
-container_t *bitset_array_container_iandnot(bitset_container_t *src_1,
-                                            const array_container_t *src_2,
-                                            bool *result_is_bitset) {
+Fallible(container_t *)
+    bitset_array_container_iandnot(bitset_container_t *src_1,
+                                   const array_container_t *src_2,
+                                   bool *result_is_bitset) {
     container_t *dst = src_1;
     src_1->cardinality =
         (int32_t)bitset_clear_list(src_1->words, (uint64_t)src_1->cardinality,
                                    src_2->array, (uint64_t)src_2->cardinality);
 
     if (src_1->cardinality <= DEFAULT_MAX_SIZE) {
-        abort_if_none (
+        return_if_none (
             dst = array_container_from_bitset(src_1)
         );
         bitset_container_free(src_1);
@@ -112,15 +115,16 @@ container_t *bitset_array_container_iandnot(bitset_container_t *src_1,
  * either a bitset or an array container (*result_is_bitset says which).
  */
 
-container_t *run_bitset_container_andnot(const run_container_t *src_1,
-                                         const bitset_container_t *src_2,
-                                         bool *result_is_bitset) {
+Fallible(container_t *)
+    run_bitset_container_andnot(const run_container_t *src_1,
+                                const bitset_container_t *src_2,
+                                bool *result_is_bitset) {
     container_t *dst;
     // follows the Java implementation as of June 2016
     int card = run_container_cardinality(src_1);
     if (card <= DEFAULT_MAX_SIZE) {  // must be an array
         array_container_t *answer;
-        abort_if_none (
+        return_if_none (
             answer = array_container_create_given_capacity(card)
         );
         answer->cardinality = 0;
@@ -138,7 +142,7 @@ container_t *run_bitset_container_andnot(const run_container_t *src_1,
     } else {  // we guess it will be a bitset, though have to check guess when
               // done
         bitset_container_t *answer;
-        abort_if_none (
+        return_if_none (
             answer = bitset_container_clone(src_2)
         );
 
@@ -157,9 +161,10 @@ container_t *run_bitset_container_andnot(const run_container_t *src_1,
         answer->cardinality = bitset_container_compute_cardinality(answer);
 
         if (answer->cardinality <= DEFAULT_MAX_SIZE) {
-            abort_if_none (
-                dst = array_container_from_bitset(answer)
-            );
+            if (is_none(dst = array_container_from_bitset(answer))) {
+                bitset_container_free(answer);
+                return nullptr;
+            }
             bitset_container_free(answer);
             *result_is_bitset = false;
             return dst;
@@ -174,12 +179,15 @@ container_t *run_bitset_container_andnot(const run_container_t *src_1,
  * either a bitset or an array container (*result_is_bitset says which).
  */
 
-container_t *run_bitset_container_iandnot(run_container_t *src_1,
-                                          const bitset_container_t *src_2,
-                                          bool *result_is_bitset) {
+Fallible(container_t *)
+    run_bitset_container_iandnot(run_container_t *src_1,
+                                 const bitset_container_t *src_2,
+                                 bool *result_is_bitset) {
     // dummy implementation
-    container_t *dst =
-        run_bitset_container_andnot(src_1, src_2, result_is_bitset);
+    container_t *dst;
+    return_if_none (
+        dst = run_bitset_container_andnot(src_1, src_2, result_is_bitset)
+    );
     run_container_free(src_1);
     return dst;
 }
@@ -188,13 +196,14 @@ container_t *run_bitset_container_iandnot(run_container_t *src_1,
  * either a bitset or an array container (*result_is_bitset says which).
  */
 
-container_t *bitset_run_container_andnot(const bitset_container_t *src_1,
-                                         const run_container_t *src_2,
-                                         bool *result_is_bitset) {
+Fallible(container_t *)
+    bitset_run_container_andnot(const bitset_container_t *src_1,
+                                const run_container_t *src_2,
+                                bool *result_is_bitset) {
     container_t *dst;
     // follows Java implementation
     bitset_container_t *result;
-    abort_if_none (
+    return_if_none (
         result = bitset_container_create()
     );
     bitset_container_copy(src_1, result);
@@ -206,9 +215,10 @@ container_t *bitset_run_container_andnot(const bitset_container_t *src_1,
     result->cardinality = bitset_container_compute_cardinality(result);
 
     if (result->cardinality <= DEFAULT_MAX_SIZE) {
-        abort_if_none (
-            dst = array_container_from_bitset(result)
-        );
+        if (is_none(dst = array_container_from_bitset(result))) {
+            bitset_container_free(result);
+            return nullptr;
+        }
         bitset_container_free(result);
         *result_is_bitset = false;
         return dst;
@@ -224,9 +234,10 @@ container_t *bitset_run_container_andnot(const bitset_container_t *src_1,
  * for deallocating the result. Sets *result_is_bitset true iff the result is a
  * bitset  */
 
-container_t *bitset_run_container_iandnot(bitset_container_t *src_1,
-                                          const run_container_t *src_2,
-                                          bool *result_is_bitset) {
+Fallible(container_t *)
+    bitset_run_container_iandnot(bitset_container_t *src_1,
+                                 const run_container_t *src_2,
+                                 bool *result_is_bitset) {
     container_t *dst = src_1;
 
     for (int32_t rlepos = 0; rlepos < src_2->n_runs; ++rlepos) {
@@ -237,7 +248,7 @@ container_t *bitset_run_container_iandnot(bitset_container_t *src_1,
     src_1->cardinality = bitset_container_compute_cardinality(src_1);
 
     if (src_1->cardinality <= DEFAULT_MAX_SIZE) {
-        abort_if_none (
+        return_if_none (
             dst = array_container_from_bitset(src_1)
         );
         bitset_container_free(src_1);
@@ -299,9 +310,10 @@ static int run_array_array_subtract(const run_container_t *rc,
 /* The result can be any type of container (*result_type says which).
  */
 
-container_t *run_array_container_andnot(const run_container_t *src_1,
-                                        const array_container_t *src_2,
-                                        typecode_t *result_type) {
+Fallible(container_t *)
+    run_array_container_andnot(const run_container_t *src_1,
+                               const array_container_t *src_2,
+                               typecode_t *result_type) {
     container_t *dst;
     // follows the Java impl as of June 2016
 
@@ -310,7 +322,7 @@ container_t *run_array_container_andnot(const run_container_t *src_1,
 
     if (card <= arbitrary_threshold) {
         if (src_2->cardinality == 0) {
-            abort_if_none (
+            return_if_none (
                 dst = run_container_clone(src_1)
             );
             *result_type = RUN_CONTAINER_TYPE;
@@ -318,7 +330,7 @@ container_t *run_array_container_andnot(const run_container_t *src_1,
         }
         // Java's "lazyandNot.toEfficientContainer" thing
         run_container_t *answer;
-        abort_if_none (
+        return_if_none (
             answer = run_container_create_given_capacity(
                 card + array_container_cardinality(src_2))
         );
@@ -382,7 +394,7 @@ container_t *run_array_container_andnot(const run_container_t *src_1,
 
     if (card <= DEFAULT_MAX_SIZE) {
         array_container_t *ac;
-        abort_if_none (
+        return_if_none (
             ac = array_container_create_given_capacity(card)
         );
         // nb Java code used a generic iterator-based merge to compute
@@ -393,11 +405,15 @@ container_t *run_array_container_andnot(const run_container_t *src_1,
         return dst;
     }
     bitset_container_t *ans;
-    abort_if_none (
+    return_if_none (
         ans = bitset_container_from_run(src_1)
     );
     bool result_is_bitset;
-    dst = bitset_array_container_iandnot(ans, src_2, &result_is_bitset);
+    if (is_none(dst = bitset_array_container_iandnot(ans, src_2,
+                                                     &result_is_bitset))) {
+        bitset_container_free(ans);
+        return nullptr;
+    }
     *result_type =
         result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
     return dst;
@@ -409,11 +425,15 @@ container_t *run_array_container_andnot(const run_container_t *src_1,
  * for deallocating the result. *result_type says what kind of container the
  * result is  */
 
-container_t *run_array_container_iandnot(run_container_t *src_1,
-                                         const array_container_t *src_2,
-                                         typecode_t *result_type) {
+Fallible(container_t *)
+    run_array_container_iandnot(run_container_t *src_1,
+                                const array_container_t *src_2,
+                                typecode_t *result_type) {
     // dummy implementation same as June 2016 Java
-    container_t *dst = run_array_container_andnot(src_1, src_2, result_type);
+    container_t *dst;
+    return_if_none (
+        dst = run_array_container_andnot(src_1, src_2, result_type)
+    );
     run_container_free(src_1);
     return dst;
 }
@@ -474,12 +494,12 @@ void array_run_container_iandnot(array_container_t *src_1,
 /* The result can be any kind of container (*result_type says which).
  */
 
-container_t *run_run_container_andnot(const run_container_t *src_1,
-                                      const run_container_t *src_2,
-                                      typecode_t *result_type) {
+Fallible(container_t *) run_run_container_andnot(const run_container_t *src_1,
+                                                 const run_container_t *src_2,
+                                                 typecode_t *result_type) {
     container_t *dst;
     run_container_t *ans;
-    abort_if_none (
+    return_if_none (
         ans = run_container_create()
     );
     run_container_andnot(src_1, src_2, ans);
@@ -495,11 +515,14 @@ container_t *run_run_container_andnot(const run_container_t *src_1,
  * for deallocating the result. *result_type says what kind of container the
  * result is  */
 
-container_t *run_run_container_iandnot(run_container_t *src_1,
-                                       const run_container_t *src_2,
-                                       typecode_t *result_type) {
+Fallible(container_t *) run_run_container_iandnot(run_container_t *src_1,
+                                                  const run_container_t *src_2,
+                                                  typecode_t *result_type) {
     // following Java impl as of June 2016 (dummy)
-    container_t *dst = run_run_container_andnot(src_1, src_2, result_type);
+    container_t *dst;
+    return_if_none (
+        dst = run_run_container_andnot(src_1, src_2, result_type)
+    );
     run_container_free(src_1);
     return dst;
 }
@@ -525,19 +548,21 @@ void array_array_container_iandnot(array_container_t *src_1,
  * *result_is_bitset is set to "result is a bitset"
  */
 
-container_t *bitset_bitset_container_andnot(const bitset_container_t *src_1,
-                                            const bitset_container_t *src_2,
-                                            bool *result_is_bitset) {
+Fallible(container_t *)
+    bitset_bitset_container_andnot(const bitset_container_t *src_1,
+                                   const bitset_container_t *src_2,
+                                   bool *result_is_bitset) {
     container_t *dst;
     bitset_container_t *ans;
-    abort_if_none (
+    return_if_none (
         ans = bitset_container_create()
     );
     int card = bitset_container_andnot(src_1, src_2, ans);
     if (card <= DEFAULT_MAX_SIZE) {
-        abort_if_none (
-            dst = array_container_from_bitset(ans)
-        );
+        if (is_none(dst = array_container_from_bitset(ans))) {
+            bitset_container_free(ans);
+            return nullptr;
+        }
         bitset_container_free(ans);
         *result_is_bitset = false;
     } else {
@@ -553,13 +578,14 @@ container_t *bitset_bitset_container_andnot(const bitset_container_t *src_1,
  * for deallocating the result. Sets *result_is_bitset true iff the result is a
  * bitset  */
 
-container_t *bitset_bitset_container_iandnot(bitset_container_t *src_1,
-                                             const bitset_container_t *src_2,
-                                             bool *result_is_bitset) {
+Fallible(container_t *)
+    bitset_bitset_container_iandnot(bitset_container_t *src_1,
+                                    const bitset_container_t *src_2,
+                                    bool *result_is_bitset) {
     container_t *dst;
     int card = bitset_container_andnot(src_1, src_2, src_1);
     if (card <= DEFAULT_MAX_SIZE) {
-        abort_if_none (
+        return_if_none (
             dst = array_container_from_bitset(src_1)
         );
         bitset_container_free(src_1);

@@ -118,12 +118,14 @@ void array_run_container_intersection(const array_container_t *src_1,
  * *result_is_bitset is set true then the result is a bitset_container_t
  * otherwise is a array_container_t. If dst is src_2, an in-place processing is
  * attempted (otherwise dst is NULL).  */
-static container_t *run_bitset_container_intersection_impl(
-    const run_container_t *src_1, const bitset_container_t *src_2,
-    container_t *dst, bool *result_is_bitset) {
+static Fallible(container_t *)
+    run_bitset_container_intersection_impl(const run_container_t *src_1,
+                                           const bitset_container_t *src_2,
+                                           container_t *dst,
+                                           bool *result_is_bitset) {
     if (run_container_is_full(src_1)) {
         if (dst != src_2) {
-            abort_if_none (
+            return_if_none (
                 dst = bitset_container_clone(src_2)
             );
         }
@@ -234,16 +236,18 @@ static container_t *run_bitset_container_intersection_impl(
     return dst;
 }
 
-container_t *run_bitset_container_intersection(const run_container_t *src_1,
-                                               const bitset_container_t *src_2,
-                                               bool *result_is_bitset) {
+Fallible(container_t *)
+    run_bitset_container_intersection(const run_container_t *src_1,
+                                      const bitset_container_t *src_2,
+                                      bool *result_is_bitset) {
     return run_bitset_container_intersection_impl(src_1, src_2, NULL,
                                                   result_is_bitset);
 }
 
-container_t *run_bitset_container_intersection_inplace(
-    const run_container_t *src_1, bitset_container_t *src_2,
-    bool *result_is_bitset) {
+Fallible(container_t *)
+    run_bitset_container_intersection_inplace(const run_container_t *src_1,
+                                              bitset_container_t *src_2,
+                                              bool *result_is_bitset) {
     return run_bitset_container_intersection_impl(src_1, src_2, src_2,
                                                   result_is_bitset);
 }
@@ -370,9 +374,10 @@ static inline void extract_intersection_to_array(
  * *result_is_bitset is set true, the result is a bitset_container_t otherwise
  * is a array_container_t.
  */
-container_t *bitset_bitset_container_intersection(
-    const bitset_container_t *src_1, const bitset_container_t *src_2,
-    bool *result_is_bitset) {
+Fallible(container_t *)
+    bitset_bitset_container_intersection(const bitset_container_t *src_1,
+                                         const bitset_container_t *src_2,
+                                         bool *result_is_bitset) {
     container_t *dst;
     const int newCardinality = bitset_container_and_justcard(src_1, src_2);
     if (newCardinality > DEFAULT_MAX_SIZE) {
@@ -399,7 +404,7 @@ container_t *bitset_bitset_container_intersection(
     return dst;
 }
 
-container_t *bitset_bitset_container_intersection_inplace(
+Fallible(container_t *) bitset_bitset_container_intersection_inplace(
     bitset_container_t *src_1, const bitset_container_t *src_2,
     bool *result_is_bitset) {
     container_t *dst;

@@ -52,12 +52,12 @@ void array_bitset_container_iandnot(array_container_t *src_1,
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst, which does not initially have a valid container.
- * Return true for a bitset result; false for array
+ * *result_is_bitset is set true for a bitset result, false for array
  */
 
-bool bitset_array_container_andnot(const bitset_container_t *src_1,
+void bitset_array_container_andnot(const bitset_container_t *src_1,
                                    const array_container_t *src_2,
-                                   container_t **dst) {
+                                   container_t **dst, bool *result_is_bitset) {
     // Java did this directly, but we have option of asm or avx
     bitset_container_t *result;
     abort_if_none (
@@ -74,10 +74,11 @@ bool bitset_array_container_andnot(const bitset_container_t *src_1,
             *dst = array_container_from_bitset(result)
         );
         bitset_container_free(result);
-        return false;
+        *result_is_bitset = false;
+        return;
     }
     *dst = result;
-    return true;
+    *result_is_bitset = true;
 }
 
 /* Compute the andnot of src_1 and src_2 and write the result to
@@ -85,11 +86,11 @@ bool bitset_array_container_andnot(const bitset_container_t *src_1,
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * Sets *result_is_bitset true iff dst is a bitset  */
 
-bool bitset_array_container_iandnot(bitset_container_t *src_1,
+void bitset_array_container_iandnot(bitset_container_t *src_1,
                                     const array_container_t *src_2,
-                                    container_t **dst) {
+                                    container_t **dst, bool *result_is_bitset) {
     *dst = src_1;
     src_1->cardinality =
         (int32_t)bitset_clear_list(src_1->words, (uint64_t)src_1->cardinality,
@@ -100,21 +101,22 @@ bool bitset_array_container_iandnot(bitset_container_t *src_1,
             *dst = array_container_from_bitset(src_1)
         );
         bitset_container_free(src_1);
-        return false;  // not bitset
-    } else
-        return true;
+        *result_is_bitset = false;
+    } else {
+        *result_is_bitset = true;
+    }
 }
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst. Result may be either a bitset or an array container
- * (returns "result is bitset"). dst does not initially have
- * any container, but becomes either a bitset container (return
- * result true) or an array container.
+ * (*result_is_bitset says which). dst does not initially have
+ * any container, but becomes either a bitset container
+ * (*result_is_bitset true) or an array container.
  */
 
-bool run_bitset_container_andnot(const run_container_t *src_1,
+void run_bitset_container_andnot(const run_container_t *src_1,
                                  const bitset_container_t *src_2,
-                                 container_t **dst) {
+                                 container_t **dst, bool *result_is_bitset) {
     // follows the Java implementation as of June 2016
     int card = run_container_cardinality(src_1);
     if (card <= DEFAULT_MAX_SIZE) {  // must be an array
@@ -133,7 +135,7 @@ bool run_bitset_container_andnot(const run_container_t *src_1,
             }
         }
         *dst = answer;
-        return false;
+        *result_is_bitset = false;
     } else {  // we guess it will be a bitset, though have to check guess when
               // done
         bitset_container_t *answer;
@@ -160,39 +162,39 @@ bool run_bitset_container_andnot(const run_container_t *src_1,
                 *dst = array_container_from_bitset(answer)
             );
             bitset_container_free(answer);
-            return false;  // not bitset
+            *result_is_bitset = false;
+            return;
         }
         *dst = answer;
-        return true;  // bitset
+        *result_is_bitset = true;
     }
 }
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst. Result may be either a bitset or an array container
- * (returns "result is bitset"). dst does not initially have
- * any container, but becomes either a bitset container (return
- * result true) or an array container.
+ * (*result_is_bitset says which). dst does not initially have
+ * any container, but becomes either a bitset container
+ * (*result_is_bitset true) or an array container.
  */
 
-bool run_bitset_container_iandnot(run_container_t *src_1,
+void run_bitset_container_iandnot(run_container_t *src_1,
                                   const bitset_container_t *src_2,
-                                  container_t **dst) {
+                                  container_t **dst, bool *result_is_bitset) {
     // dummy implementation
-    bool ans = run_bitset_container_andnot(src_1, src_2, dst);
+    run_bitset_container_andnot(src_1, src_2, dst, result_is_bitset);
     run_container_free(src_1);
-    return ans;
 }
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst. Result may be either a bitset or an array container
- * (returns "result is bitset").  dst does not initially have
- * any container, but becomes either a bitset container (return
- * result true) or an array container.
+ * (*result_is_bitset says which).  dst does not initially have
+ * any container, but becomes either a bitset container
+ * (*result_is_bitset true) or an array container.
  */
 
-bool bitset_run_container_andnot(const bitset_container_t *src_1,
+void bitset_run_container_andnot(const bitset_container_t *src_1,
                                  const run_container_t *src_2,
-                                 container_t **dst) {
+                                 container_t **dst, bool *result_is_bitset) {
     // follows Java implementation
     bitset_container_t *result;
     abort_if_none (
@@ -211,10 +213,11 @@ bool bitset_run_container_andnot(const bitset_container_t *src_1,
             *dst = array_container_from_bitset(result)
         );
         bitset_container_free(result);
-        return false;  // not bitset
+        *result_is_bitset = false;
+        return;
     }
     *dst = result;
-    return true;  // bitset
+    *result_is_bitset = true;
 }
 
 /* Compute the andnot of src_1 and src_2 and write the result to
@@ -222,11 +225,11 @@ bool bitset_run_container_andnot(const bitset_container_t *src_1,
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * Sets *result_is_bitset true iff dst is a bitset  */
 
-bool bitset_run_container_iandnot(bitset_container_t *src_1,
+void bitset_run_container_iandnot(bitset_container_t *src_1,
                                   const run_container_t *src_2,
-                                  container_t **dst) {
+                                  container_t **dst, bool *result_is_bitset) {
     *dst = src_1;
 
     for (int32_t rlepos = 0; rlepos < src_2->n_runs; ++rlepos) {
@@ -241,9 +244,10 @@ bool bitset_run_container_iandnot(bitset_container_t *src_1,
             *dst = array_container_from_bitset(src_1)
         );
         bitset_container_free(src_1);
-        return false;  // not bitset
-    } else
-        return true;
+        *result_is_bitset = false;
+    } else {
+        *result_is_bitset = true;
+    }
 }
 
 /* helper. a_out must be a valid array container with adequate capacity.
@@ -295,12 +299,12 @@ static int run_array_array_subtract(const run_container_t *rc,
 }
 
 /* dst does not indicate a valid container initially.  Eventually it
- * can become any type of container.
+ * can become any type of container (*result_type says which).
  */
 
-int run_array_container_andnot(const run_container_t *src_1,
-                               const array_container_t *src_2,
-                               container_t **dst) {
+void run_array_container_andnot(const run_container_t *src_1,
+                                const array_container_t *src_2,
+                                container_t **dst, typecode_t *result_type) {
     // follows the Java impl as of June 2016
 
     int card = run_container_cardinality(src_1);
@@ -311,7 +315,8 @@ int run_array_container_andnot(const run_container_t *src_1,
             abort_if_none (
                 *dst = run_container_clone(src_1)
             );
-            return RUN_CONTAINER_TYPE;
+            *result_type = RUN_CONTAINER_TYPE;
+            return;
         }
         // Java's "lazyandNot.toEfficientContainer" thing
         run_container_t *answer;
@@ -372,7 +377,8 @@ int run_array_container_andnot(const run_container_t *src_1,
         uint8_t return_type;
         *dst = convert_run_to_efficient_container(answer, &return_type);
         if (answer != *dst) run_container_free(answer);
-        return return_type;
+        *result_type = cast(typecode_t, return_type);
+        return;
     }
     // else it's a bitmap or array
 
@@ -385,14 +391,17 @@ int run_array_container_andnot(const run_container_t *src_1,
         // difference
         ac->cardinality = run_array_array_subtract(src_1, src_2, ac);
         *dst = ac;
-        return ARRAY_CONTAINER_TYPE;
+        *result_type = ARRAY_CONTAINER_TYPE;
+        return;
     }
     bitset_container_t *ans;
     abort_if_none (
         ans = bitset_container_from_run(src_1)
     );
-    bool result_is_bitset = bitset_array_container_iandnot(ans, src_2, dst);
-    return (result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE);
+    bool result_is_bitset;
+    bitset_array_container_iandnot(ans, src_2, dst, &result_is_bitset);
+    *result_type =
+        result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
 }
 
 /* Compute the andnot of src_1 and src_2 and write the result to
@@ -400,15 +409,14 @@ int run_array_container_andnot(const run_container_t *src_1,
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * *result_type says what kind of container dst is  */
 
-int run_array_container_iandnot(run_container_t *src_1,
-                                const array_container_t *src_2,
-                                container_t **dst) {
+void run_array_container_iandnot(run_container_t *src_1,
+                                 const array_container_t *src_2,
+                                 container_t **dst, typecode_t *result_type) {
     // dummy implementation same as June 2016 Java
-    int ans = run_array_container_andnot(src_1, src_2, dst);
+    run_array_container_andnot(src_1, src_2, dst, result_type);
     run_container_free(src_1);
-    return ans;
 }
 
 /* dst must be a valid array container, allowed to be src_1 */
@@ -465,11 +473,12 @@ void array_run_container_iandnot(array_container_t *src_1,
 }
 
 /* dst does not indicate a valid container initially.  Eventually it
- * can become any kind of container.
+ * can become any kind of container (*result_type says which).
  */
 
-int run_run_container_andnot(const run_container_t *src_1,
-                             const run_container_t *src_2, container_t **dst) {
+void run_run_container_andnot(const run_container_t *src_1,
+                              const run_container_t *src_2, container_t **dst,
+                              typecode_t *result_type) {
     run_container_t *ans;
     abort_if_none (
         ans = run_container_create()
@@ -477,7 +486,7 @@ int run_run_container_andnot(const run_container_t *src_1,
     run_container_andnot(src_1, src_2, ans);
     uint8_t typecode_after;
     *dst = convert_run_to_efficient_container_and_free(ans, &typecode_after);
-    return typecode_after;
+    *result_type = cast(typecode_t, typecode_after);
 }
 
 /* Compute the andnot of src_1 and src_2 and write the result to
@@ -485,14 +494,14 @@ int run_run_container_andnot(const run_container_t *src_1,
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * *result_type says what kind of container dst is  */
 
-int run_run_container_iandnot(run_container_t *src_1,
-                              const run_container_t *src_2, container_t **dst) {
+void run_run_container_iandnot(run_container_t *src_1,
+                               const run_container_t *src_2, container_t **dst,
+                               typecode_t *result_type) {
     // following Java impl as of June 2016 (dummy)
-    int ans = run_run_container_andnot(src_1, src_2, dst);
+    run_run_container_andnot(src_1, src_2, dst, result_type);
     run_container_free(src_1);
-    return ans;
 }
 
 /*
@@ -513,13 +522,13 @@ void array_array_container_iandnot(array_container_t *src_1,
 }
 
 /* Compute the andnot of src_1 and src_2 and write the result to
- * dst (which has no container initially). Return value is
- * "dst is a bitset"
+ * dst (which has no container initially). *result_is_bitset is
+ * set to "dst is a bitset"
  */
 
-bool bitset_bitset_container_andnot(const bitset_container_t *src_1,
+void bitset_bitset_container_andnot(const bitset_container_t *src_1,
                                     const bitset_container_t *src_2,
-                                    container_t **dst) {
+                                    container_t **dst, bool *result_is_bitset) {
     bitset_container_t *ans;
     abort_if_none (
         ans = bitset_container_create()
@@ -530,10 +539,10 @@ bool bitset_bitset_container_andnot(const bitset_container_t *src_1,
             *dst = array_container_from_bitset(ans)
         );
         bitset_container_free(ans);
-        return false;  // not bitset
+        *result_is_bitset = false;
     } else {
         *dst = ans;
-        return true;
+        *result_is_bitset = true;
     }
 }
 
@@ -542,21 +551,22 @@ bool bitset_bitset_container_andnot(const bitset_container_t *src_1,
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * Sets *result_is_bitset true iff dst is a bitset  */
 
-bool bitset_bitset_container_iandnot(bitset_container_t *src_1,
+void bitset_bitset_container_iandnot(bitset_container_t *src_1,
                                      const bitset_container_t *src_2,
-                                     container_t **dst) {
+                                     container_t **dst,
+                                     bool *result_is_bitset) {
     int card = bitset_container_andnot(src_1, src_2, src_1);
     if (card <= DEFAULT_MAX_SIZE) {
         abort_if_none (
             *dst = array_container_from_bitset(src_1)
         );
         bitset_container_free(src_1);
-        return false;  // not bitset
+        *result_is_bitset = false;
     } else {
         *dst = src_1;
-        return true;
+        *result_is_bitset = true;
     }
 }
 

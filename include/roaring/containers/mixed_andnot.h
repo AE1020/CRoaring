@@ -38,86 +38,86 @@ void array_bitset_container_iandnot(array_container_t *src_1,
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst, which does not initially have a valid container.
- * Return true for a bitset result; false for array
+ * *result_is_bitset is set true for a bitset result, false for array
  */
 
-bool bitset_array_container_andnot(const bitset_container_t *src_1,
+void bitset_array_container_andnot(const bitset_container_t *src_1,
                                    const array_container_t *src_2,
-                                   container_t **dst);
+                                   container_t **dst, bool *result_is_bitset);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst (which has no container initially).  It will modify src_1
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * Sets *result_is_bitset true iff dst is a bitset  */
 
-bool bitset_array_container_iandnot(bitset_container_t *src_1,
+void bitset_array_container_iandnot(bitset_container_t *src_1,
                                     const array_container_t *src_2,
-                                    container_t **dst);
+                                    container_t **dst, bool *result_is_bitset);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst. Result may be either a bitset or an array container
- * (returns "result is bitset"). dst does not initially have
- * any container, but becomes either a bitset container (return
- * result true) or an array container.
+ * (*result_is_bitset says which). dst does not initially have
+ * any container, but becomes either a bitset container
+ * (*result_is_bitset true) or an array container.
  */
 
-bool run_bitset_container_andnot(const run_container_t *src_1,
+void run_bitset_container_andnot(const run_container_t *src_1,
                                  const bitset_container_t *src_2,
-                                 container_t **dst);
+                                 container_t **dst, bool *result_is_bitset);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst. Result may be either a bitset or an array container
- * (returns "result is bitset"). dst does not initially have
- * any container, but becomes either a bitset container (return
- * result true) or an array container.
+ * (*result_is_bitset says which). dst does not initially have
+ * any container, but becomes either a bitset container
+ * (*result_is_bitset true) or an array container.
  */
 
-bool run_bitset_container_iandnot(run_container_t *src_1,
+void run_bitset_container_iandnot(run_container_t *src_1,
                                   const bitset_container_t *src_2,
-                                  container_t **dst);
+                                  container_t **dst, bool *result_is_bitset);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst. Result may be either a bitset or an array container
- * (returns "result is bitset").  dst does not initially have
- * any container, but becomes either a bitset container (return
- * result true) or an array container.
+ * (*result_is_bitset says which).  dst does not initially have
+ * any container, but becomes either a bitset container
+ * (*result_is_bitset true) or an array container.
  */
 
-bool bitset_run_container_andnot(const bitset_container_t *src_1,
+void bitset_run_container_andnot(const bitset_container_t *src_1,
                                  const run_container_t *src_2,
-                                 container_t **dst);
+                                 container_t **dst, bool *result_is_bitset);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst (which has no container initially).  It will modify src_1
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * Sets *result_is_bitset true iff dst is a bitset  */
 
-bool bitset_run_container_iandnot(bitset_container_t *src_1,
+void bitset_run_container_iandnot(bitset_container_t *src_1,
                                   const run_container_t *src_2,
-                                  container_t **dst);
+                                  container_t **dst, bool *result_is_bitset);
 
 /* dst does not indicate a valid container initially.  Eventually it
- * can become any type of container.
+ * can become any type of container (*result_type says which).
  */
 
-int run_array_container_andnot(const run_container_t *src_1,
-                               const array_container_t *src_2,
-                               container_t **dst);
+void run_array_container_andnot(const run_container_t *src_1,
+                                const array_container_t *src_2,
+                                container_t **dst, typecode_t *result_type);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst (which has no container initially).  It will modify src_1
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * *result_type says what kind of container dst is  */
 
-int run_array_container_iandnot(run_container_t *src_1,
-                                const array_container_t *src_2,
-                                container_t **dst);
+void run_array_container_iandnot(run_container_t *src_1,
+                                 const array_container_t *src_2,
+                                 container_t **dst, typecode_t *result_type);
 
 /* dst must be a valid array container, allowed to be src_1 */
 
@@ -133,21 +133,23 @@ void array_run_container_iandnot(array_container_t *src_1,
                                  const run_container_t *src_2);
 
 /* dst does not indicate a valid container initially.  Eventually it
- * can become any kind of container.
+ * can become any kind of container (*result_type says which).
  */
 
-int run_run_container_andnot(const run_container_t *src_1,
-                             const run_container_t *src_2, container_t **dst);
+void run_run_container_andnot(const run_container_t *src_1,
+                              const run_container_t *src_2, container_t **dst,
+                              typecode_t *result_type);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst (which has no container initially).  It will modify src_1
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * *result_type says what kind of container dst is  */
 
-int run_run_container_iandnot(run_container_t *src_1,
-                              const run_container_t *src_2, container_t **dst);
+void run_run_container_iandnot(run_container_t *src_1,
+                               const run_container_t *src_2, container_t **dst,
+                               typecode_t *result_type);
 
 /*
  * dst is a valid array container and may be the same as src_1
@@ -163,24 +165,24 @@ void array_array_container_iandnot(array_container_t *src_1,
                                    const array_container_t *src_2);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
- * dst (which has no container initially). Return value is
- * "dst is a bitset"
+ * dst (which has no container initially). *result_is_bitset is
+ * set to "dst is a bitset"
  */
 
-bool bitset_bitset_container_andnot(const bitset_container_t *src_1,
+void bitset_bitset_container_andnot(const bitset_container_t *src_1,
                                     const bitset_container_t *src_2,
-                                    container_t **dst);
+                                    container_t **dst, bool *result_is_bitset);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst (which has no container initially).  It will modify src_1
  * to be dst if the result is a bitset.  Otherwise, it will
  * free src_1 and dst will be a new array container.  In both
  * cases, the caller is responsible for deallocating dst.
- * Returns true iff dst is a bitset  */
+ * Sets *result_is_bitset true iff dst is a bitset  */
 
-bool bitset_bitset_container_iandnot(bitset_container_t *src_1,
+void bitset_bitset_container_iandnot(bitset_container_t *src_1,
                                      const bitset_container_t *src_2,
-                                     container_t **dst);
+                                     container_t **dst, bool *result_is_bitset);
 
 #ifdef __cplusplus
 }  // namespace internal {

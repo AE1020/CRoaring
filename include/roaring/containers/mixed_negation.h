@@ -37,13 +37,13 @@ void array_container_negation(const array_container_t *src,
 
 /* Negation across the entire range of the container
  * Compute the  negation of src  and write the result
- * to *dst.  A true return value indicates a bitset result,
+ * to *dst.  *result_is_bitset is set true for a bitset result,
  * otherwise the result is an array container.
  *  We assume that dst is not pre-allocated. In
  * case of failure, *dst will be NULL.
  */
-bool bitset_container_negation(const bitset_container_t *src,
-                               container_t **dst);
+void bitset_container_negation(const bitset_container_t *src, container_t **dst,
+                               bool *result_is_bitset);
 
 /* inplace version */
 /*
@@ -54,8 +54,9 @@ bool bitset_container_negation(const bitset_container_t *src,
  * to free the container.
  * In all cases, the result is in *dst.
  */
-bool bitset_container_negation_inplace(bitset_container_t *src,
-                                       container_t **dst);
+void bitset_container_negation_inplace(bitset_container_t *src,
+                                       container_t **dst,
+                                       bool *result_is_bitset);
 
 /* Negation across the entire range of container
  * Compute the  negation of src  and write the result
@@ -64,7 +65,8 @@ bool bitset_container_negation_inplace(bitset_container_t *src,
  *  We assume that dst is not pre-allocated. In
  * case of failure, *dst will be NULL.
  */
-int run_container_negation(const run_container_t *src, container_t **dst);
+void run_container_negation(const run_container_t *src, container_t **dst,
+                            typecode_t *result_type);
 
 /*
  * Same as run_container_negation except that if the output is to
@@ -73,25 +75,27 @@ int run_container_negation(const run_container_t *src, container_t **dst);
  * then src is modified and no allocation is made.
  * In all cases, the result is in *dst.
  */
-int run_container_negation_inplace(run_container_t *src, container_t **dst);
+void run_container_negation_inplace(run_container_t *src, container_t **dst,
+                                    typecode_t *result_type);
 
 /* Negation across a range of the container.
  * Compute the  negation of src  and write the result
- * to *dst. Returns true if the result is a bitset container
+ * to *dst. Sets *result_is_bitset true if the result is a bitset container
  * and false for an array container.  *dst is not preallocated.
  */
-bool array_container_negation_range(const array_container_t *src,
+void array_container_negation_range(const array_container_t *src,
                                     const int range_start, const int range_end,
-                                    container_t **dst);
+                                    container_t **dst, bool *result_is_bitset);
 
 /* Even when the result would fit, it is unclear how to make an
  * inplace version without inefficient copying.  Thus this routine
  * may be a wrapper for the non-in-place version
  */
-bool array_container_negation_range_inplace(array_container_t *src,
+void array_container_negation_range_inplace(array_container_t *src,
                                             const int range_start,
                                             const int range_end,
-                                            container_t **dst);
+                                            container_t **dst,
+                                            bool *result_is_bitset);
 
 /* Negation across a range of the container.
  * Compute the negation of src and write the result to *dst, which is not
@@ -99,21 +103,22 @@ bool array_container_negation_range_inplace(array_container_t *src,
  * run container: the negation of a sparse array over a large range has few
  * runs. Returns the typecode of the result.
  */
-int array_container_negation_range_to_any(const array_container_t *src,
-                                          const int range_start,
-                                          const int range_end,
-                                          container_t **dst);
+void array_container_negation_range_to_any(const array_container_t *src,
+                                           const int range_start,
+                                           const int range_end,
+                                           container_t **dst,
+                                           typecode_t *result_type);
 
 /* Negation across a range of the container
  * Compute the  negation of src  and write the result
- * to *dst.  A true return value indicates a bitset result,
+ * to *dst.  *result_is_bitset is set true for a bitset result,
  * otherwise the result is an array container.
  *  We assume that dst is not pre-allocated. In
  * case of failure, *dst will be NULL.
  */
-bool bitset_container_negation_range(const bitset_container_t *src,
+void bitset_container_negation_range(const bitset_container_t *src,
                                      const int range_start, const int range_end,
-                                     container_t **dst);
+                                     container_t **dst, bool *result_is_bitset);
 
 /* inplace version */
 /*
@@ -124,10 +129,11 @@ bool bitset_container_negation_range(const bitset_container_t *src,
  * to free the container.
  * In all cases, the result is in *dst.
  */
-bool bitset_container_negation_range_inplace(bitset_container_t *src,
+void bitset_container_negation_range_inplace(bitset_container_t *src,
                                              const int range_start,
                                              const int range_end,
-                                             container_t **dst);
+                                             container_t **dst,
+                                             bool *result_is_bitset);
 
 /* Negation across a range of container
  * Compute the  negation of src  and write the result
@@ -135,9 +141,9 @@ bool bitset_container_negation_range_inplace(bitset_container_t *src,
  *  We assume that dst is not pre-allocated. In
  * case of failure, *dst will be NULL.
  */
-int run_container_negation_range(const run_container_t *src,
-                                 const int range_start, const int range_end,
-                                 container_t **dst);
+void run_container_negation_range(const run_container_t *src,
+                                  const int range_start, const int range_end,
+                                  container_t **dst, typecode_t *result_type);
 
 /*
  * Same as run_container_negation except that if the output is to
@@ -146,10 +152,11 @@ int run_container_negation_range(const run_container_t *src,
  * then src is modified and no allocation is made.
  * In all cases, the result is in *dst.
  */
-int run_container_negation_range_inplace(run_container_t *src,
-                                         const int range_start,
-                                         const int range_end,
-                                         container_t **dst);
+void run_container_negation_range_inplace(run_container_t *src,
+                                          const int range_start,
+                                          const int range_end,
+                                          container_t **dst,
+                                          typecode_t *result_type);
 
 #ifdef __cplusplus
 }  // namespace internal {

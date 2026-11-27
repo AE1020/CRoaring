@@ -2088,18 +2088,22 @@ static inline Fallible(container_t *)
     container_not(const container_t *c, uint8_t type, uint8_t *result_type) {
     c = container_unwrap_shared(c, &type);
     container_t *result = NULL;
+    bool result_is_bitset;
+    typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            *result_type = bitset_container_negation(downcast c, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            bitset_container_negation(downcast c, &result, &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
-            *result_type = (uint8_t)array_container_negation_range_to_any(
-                downcast c, 0, 1 << 16, &result);
+            array_container_negation_range_to_any(downcast c, 0, 1 << 16,
+                                                  &result, &typecode);
+            *result_type = typecode;
             return result;
         case RUN_CONTAINER_TYPE:
-            *result_type = (uint8_t)run_container_negation(downcast c, &result);
+            run_container_negation(downcast c, &result, &typecode);
+            *result_type = typecode;
             return result;
 
         default:
@@ -2114,20 +2118,24 @@ static inline container_t *container_not_range(const container_t *c,
                                                uint8_t *result_type) {
     c = container_unwrap_shared(c, &type);
     container_t *result = NULL;
+    bool result_is_bitset;
+    typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            *result_type = bitset_container_negation_range(
-                               downcast c, range_start, range_end, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            bitset_container_negation_range(downcast c, range_start, range_end,
+                                            &result, &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
-            *result_type = (uint8_t)array_container_negation_range_to_any(
-                downcast c, range_start, range_end, &result);
+            array_container_negation_range_to_any(
+                downcast c, range_start, range_end, &result, &typecode);
+            *result_type = typecode;
             return result;
         case RUN_CONTAINER_TYPE:
-            *result_type = (uint8_t)run_container_negation_range(
-                downcast c, range_start, range_end, &result);
+            run_container_negation_range(downcast c, range_start, range_end,
+                                         &result, &typecode);
+            *result_type = typecode;
             return result;
         default:
             needful_unreachable;
@@ -2140,22 +2148,25 @@ static inline Fallible(container_t *)
         c = get_writable_copy_if_shared(c, &type)
     );
     container_t *result = NULL;
+    bool result_is_bitset;
+    typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
+            bitset_container_negation_inplace(downcast c, &result,
+                                              &result_is_bitset);
             *result_type =
-                bitset_container_negation_inplace(downcast c, &result)
-                    ? BITSET_CONTAINER_TYPE
-                    : ARRAY_CONTAINER_TYPE;
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
             // will never be inplace
-            *result_type = (uint8_t)array_container_negation_range_to_any(
-                downcast c, 0, 1 << 16, &result);
+            array_container_negation_range_to_any(downcast c, 0, 1 << 16,
+                                                  &result, &typecode);
+            *result_type = typecode;
             array_container_free(downcast c);
             return result;
         case RUN_CONTAINER_TYPE:
-            *result_type =
-                (uint8_t)run_container_negation_inplace(downcast c, &result);
+            run_container_negation_inplace(downcast c, &result, &typecode);
+            *result_type = typecode;
             return result;
         default:
             needful_unreachable;
@@ -2169,21 +2180,25 @@ static inline Fallible(container_t *)
         c = get_writable_copy_if_shared(c, &type)
     );
     container_t *result = NULL;
+    bool result_is_bitset;
+    typecode_t typecode;
     switch (type) {
         case BITSET_CONTAINER_TYPE:
-            *result_type = bitset_container_negation_range_inplace(
-                               downcast c, range_start, range_end, &result)
-                               ? BITSET_CONTAINER_TYPE
-                               : ARRAY_CONTAINER_TYPE;
+            bitset_container_negation_range_inplace(
+                downcast c, range_start, range_end, &result, &result_is_bitset);
+            *result_type =
+                result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
         case ARRAY_CONTAINER_TYPE:
-            *result_type = (uint8_t)array_container_negation_range_to_any(
-                downcast c, range_start, range_end, &result);
+            array_container_negation_range_to_any(
+                downcast c, range_start, range_end, &result, &typecode);
+            *result_type = typecode;
             array_container_free(downcast c);
             return result;
         case RUN_CONTAINER_TYPE:
-            *result_type = (uint8_t)run_container_negation_range_inplace(
-                downcast c, range_start, range_end, &result);
+            run_container_negation_range_inplace(downcast c, range_start,
+                                                 range_end, &result, &typecode);
+            *result_type = typecode;
             return result;
 
         default:

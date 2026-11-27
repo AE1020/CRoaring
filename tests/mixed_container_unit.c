@@ -1502,7 +1502,7 @@ static int array_negation_range_test(int r_start, int r_end, bool is_bitset) {
             result_size_should_be++;
     }
 
-    result_is_bitset = array_container_negation_range(AI, r_start, r_end, &BO);
+    array_container_negation_range(AI, r_start, r_end, &BO, &result_is_bitset);
     uint8_t result_typecode =
         (result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE);
 
@@ -1574,11 +1574,11 @@ static int bitset_negation_range_tests(int sparsity, int r_start, int r_end,
     }
 
     if (inplace)
-        result_is_bitset =
-            bitset_container_negation_range_inplace(BI, r_start, r_end, &BO);
+        bitset_container_negation_range_inplace(BI, r_start, r_end, &BO,
+                                                &result_is_bitset);
     else
-        result_is_bitset =
-            bitset_container_negation_range(BI, r_start, r_end, &BO);
+        bitset_container_negation_range(BI, r_start, r_end, &BO,
+                                        &result_is_bitset);
 
     uint8_t result_typecode =
         (result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE);
@@ -1654,7 +1654,7 @@ static int run_negation_range_tests(int k, int h, int start_offset, int r_start,
     run_container_t* RI =
         infallible run_container_create_given_capacity((1 << 16) / k + 1);
     container_t* BO;
-    int returned_type;
+    typecode_t returned_type;
     int result_size_should_be;
     bool result_should_be[1 << 16];
 
@@ -1688,10 +1688,10 @@ static int run_negation_range_tests(int k, int h, int start_offset, int r_start,
             result_should_be[i] = false;
     }
     if (inplace)
-        returned_type =
-            run_container_negation_range_inplace(RI, r_start, r_end, &BO);
+        run_container_negation_range_inplace(RI, r_start, r_end, &BO,
+                                             &returned_type);
     else
-        returned_type = run_container_negation_range(RI, r_start, r_end, &BO);
+        run_container_negation_range(RI, r_start, r_end, &BO, &returned_type);
 
     uint8_t result_typecode = (uint8_t)returned_type;
 
@@ -1742,7 +1742,7 @@ static int run_negation_range_tests_simpler(int k, int h, int start_offset,
     run_container_t* RI =
         infallible run_container_create_given_capacity((1 << 16) / k + 1);
     container_t* BO;
-    int returned_type;
+    typecode_t returned_type;
     int result_size_should_be;
     bool result_should_be[1 << 16];
 
@@ -1773,10 +1773,10 @@ static int run_negation_range_tests_simpler(int k, int h, int start_offset,
             result_should_be[i] = false;
     }
     if (inplace)
-        returned_type =
-            run_container_negation_range_inplace(RI, r_start, r_end, &BO);
+        run_container_negation_range_inplace(RI, r_start, r_end, &BO,
+                                             &returned_type);
     else
-        returned_type = run_container_negation_range(RI, r_start, r_end, &BO);
+        run_container_negation_range(RI, r_start, r_end, &BO, &returned_type);
 
     uint8_t result_typecode = (uint8_t)returned_type;
 

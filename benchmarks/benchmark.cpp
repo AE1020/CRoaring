@@ -1572,10 +1572,9 @@ void register_store_loops(std::vector<Entry> &out) {
         "run_bitset_container_intersection() of 2048 runs of 2 values and a "
         "bitset holding every third value: an array result.",
         [](S *s) -> int64_t {
-            container_t *dst = NULL;
             bool result_is_bitset;
-            run_bitset_container_intersection(s->short_runs, s->bitset, &dst,
-                                              &result_is_bitset);
+            container_t *dst = run_bitset_container_intersection(
+                s->short_runs, s->bitset, &result_is_bitset);
             int64_t card = cast(array_container_t *, dst)->cardinality;
             array_container_free(downcast dst);
             return card;

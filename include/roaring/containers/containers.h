@@ -778,8 +778,8 @@ static inline Fallible(container_t *)
     bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            bitset_bitset_container_intersection(downcast c1, downcast c2,
-                                                 &result, &result_is_bitset);
+            result = bitset_bitset_container_intersection(
+                downcast c1, downcast c2, &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -821,15 +821,15 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(BITSET, RUN):
-            run_bitset_container_intersection(downcast c2, downcast c1, &result,
-                                              &result_is_bitset);
+            result = run_bitset_container_intersection(downcast c2, downcast c1,
+                                                       &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            run_bitset_container_intersection(downcast c1, downcast c2, &result,
-                                              &result_is_bitset);
+            result = run_bitset_container_intersection(downcast c1, downcast c2,
+                                                       &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -967,8 +967,8 @@ static inline Fallible(container_t *)
     bool result_is_bitset;
     switch (PAIR_CONTAINER_TYPES(type1, type2)) {
         case CONTAINER_PAIR(BITSET, BITSET):
-            bitset_bitset_container_intersection_inplace(
-                downcast c1, downcast c2, &result, &result_is_bitset);
+            result = bitset_bitset_container_intersection_inplace(
+                downcast c1, downcast c2, &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;
@@ -1006,16 +1006,15 @@ static inline Fallible(container_t *)
             return c1;
 
         case CONTAINER_PAIR(BITSET, RUN):
-            // will attempt in-place computation
-            run_bitset_container_intersection(downcast c2, downcast c1, &c1,
-                                              &result_is_bitset);
+            c1 = run_bitset_container_intersection_inplace(
+                downcast c2, downcast c1, &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return c1;
 
         case CONTAINER_PAIR(RUN, BITSET):
-            run_bitset_container_intersection(downcast c1, downcast c2, &result,
-                                              &result_is_bitset);
+            result = run_bitset_container_intersection(downcast c1, downcast c2,
+                                                       &result_is_bitset);
             *result_type =
                 result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
             return result;

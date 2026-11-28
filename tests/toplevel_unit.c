@@ -8722,6 +8722,92 @@ DEFINE_TEST(test_fallible_inherited) {
     roaring_bitmap_free(empty);
 }
 
+// A bitmap with an array container one value from becoming a bitset, a
+// run, a bitset and a small array, whose containers are all shared with
+// `*base` (copy-on-write), so changing one first has to unshare it.
+static roaring_bitmap_t *make_shared_test_bitmap(roaring_bitmap_t **base) {
+    *base = roaring_bitmap_create();
+    roaring_bitmap_set_copy_on_write(*base, true);
+    for (uint32_t i = 0; i < DEFAULT_MAX_SIZE; i++) {
+        roaring_bitmap_add(*base, i * 2);  // key 0: a full array
+    }
+    roaring_bitmap_add_range(*base, (1u << 16) + 10, (1u << 16) + 9000);
+    roaring_bitmap_run_optimize(*base);  // key 1: a run
+    for (uint32_t i = 0; i < 20000; i++) {
+        roaring_bitmap_add(*base, (2u << 16) + i * 3);  // key 2: a bitset
+    }
+    for (uint32_t i = 0; i < 10; i++) {
+        roaring_bitmap_add(*base, (3u << 16) + i * 100);  // key 3: an array
+    }
+    roaring_bitmap_t *r = roaring_bitmap_copy(*base);
+    roaring_bitmap_set_fallible(r, true);
+    return r;
+}
+
+typedef bool (*value_op_t)(roaring_bitmap_t *r, uint32_t x);
+
+// Fails each allocation `op(r, x)` makes, in turn, on a fallible bitmap: it
+// must return false and leave the bitmap's values as they were (a container
+// it unshared may stay unshared), and nothing may leak.  When it succeeds,
+// the result must be what it is without failures.
+static void check_value_op_fails_cleanly(value_op_t op, uint32_t x) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring_bitmap_t *base;
+        roaring_bitmap_t *r = make_shared_test_bitmap(&base);
+        roaring_bitmap_t *before = roaring_bitmap_copy(r);
+        roaring_bitmap_t *expected = roaring_bitmap_copy(r);
+        roaring_bitmap_set_copy_on_write(expected, false);
+        assert_true(op(expected, x));
+
+        test_fail_allocations(n, n);
+        bool ok = op(r, x);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_true(roaring_bitmap_internal_validate(r, NULL));
+        if (ok) {
+            assert_true(roaring_bitmap_equals(r, expected));
+        } else {
+            assert_true(roaring_bitmap_equals(r, before));
+        }
+        roaring_bitmap_free(r);
+        roaring_bitmap_free(before);
+        roaring_bitmap_free(expected);
+        roaring_bitmap_free(base);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_true(ok);
+            break;  // every allocation it makes has been failed once
+        }
+    }
+    test_reset_memory_hook();
+}
+
+// Values to add or remove: in each container, present and absent, and in a
+// new container.
+static const uint32_t test_values[] = {
+    1,                 // key 0, absent: the full array becomes a bitset
+    2,                 // key 0, present
+    (1u << 16) + 5,    // key 1, absent, next to the run
+    (1u << 16) + 100,  // key 1, present: removing it splits the run
+    (2u << 16) + 1,    // key 2, absent
+    (2u << 16) + 3,    // key 2, present
+    (3u << 16) + 100,  // key 3, present
+    (3u << 16) + 101,  // key 3, absent
+    (9u << 16) + 7,    // a new key
+};
+
+static bool op_add(roaring_bitmap_t *r, uint32_t x) {
+    return roaring_bitmap_add(r, x);
+}
+
+DEFINE_TEST(test_add_fails_cleanly) {
+    for (size_t i = 0; i < sizeof(test_values) / sizeof(test_values[0]); i++) {
+        check_value_op_fails_cleanly(op_add, test_values[i]);
+    }
+}
+
 DEFINE_TEST(test_stats_per_container_type) {
     roaring_statistics_t stats;
     roaring_bitmap_t *r = roaring_bitmap_create();
@@ -9107,6 +9193,8 @@ int main() {
         cmocka_unit_test(test_copy_on_write_clear_and_overwrite),
         cmocka_unit_test(test_fallible_flag),
         cmocka_unit_test(test_fallible_inherited),
+        cmocka_unit_test_teardown(test_add_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),
         cmocka_unit_test(test_run_container_too_many_runs_remove),

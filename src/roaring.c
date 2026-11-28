@@ -649,41 +649,57 @@ void roaring_bitmap_clear(roaring_bitmap_t *r) {
     ra_reset(&r->high_low_container);
 }
 
-void roaring_bitmap_add(roaring_bitmap_t *r, uint32_t val) {
+// What a public function does when an allocation it needs fails: a fallible
+// bitmap reports it (see roaring_bitmap_set_fallible()), any other aborts.
+// Returns false, for the caller to return.
+static bool report_or_abort(const roaring_bitmap_t *r) {
+    if (!roaring_bitmap_get_fallible(r)) {
+        NEEDFUL_ABORT_HOOK();
+    }
+    return false;
+}
+
+bool roaring_bitmap_add(roaring_bitmap_t *r, uint32_t val) {
     roaring_array_t *ra = &r->high_low_container;
 
     const uint16_t hb = val >> 16;
     const int i = ra_get_index(ra, hb);
     uint8_t typecode;
     if (i >= 0) {
-        abort_if_none (
-            ra_unshare_container_at_index(ra, (uint16_t)i)
-        );
+        if (is_none(ra_unshare_container_at_index(ra, (uint16_t)i))) {
+            return report_or_abort(r);
+        }
         container_t *container =
             ra_get_container_at_index(ra, (uint16_t)i, &typecode);
         uint8_t newtypecode = typecode;
         container_t *container2;
-        abort_if_none (
-            container2 = container_add(container, val & 0xFFFF, typecode, &newtypecode)
-        );
+        if (is_none(container2 = container_add(container, val & 0xFFFF,
+                                               typecode, &newtypecode))) {
+            return report_or_abort(r);
+        }
         if (container2 != container) {
             container_free(container, typecode);
             ra_set_container_at_index(ra, i, container2, newtypecode);
         }
-    } else {
-        array_container_t *newac;
-        abort_if_none (
-            newac = array_container_create()
-        );
-        container_t *container;
-        abort_if_none (
-            container = container_add(newac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, &typecode)
-        );
-        // we could just assume that it stays an array container
-        abort_if_none (
-            ra_insert_new_key_value_at(ra, -i - 1, hb, container, typecode)
-        );
+        return true;
     }
+    array_container_t *newac;
+    if (is_none(newac = array_container_create())) {
+        return report_or_abort(r);
+    }
+    container_t *container;
+    if (is_none(container = container_add(newac, val & 0xFFFF,
+                                          ARRAY_CONTAINER_TYPE, &typecode))) {
+        array_container_free(newac);
+        return report_or_abort(r);
+    }
+    // we could just assume that it stays an array container
+    if (is_none(
+            ra_insert_new_key_value_at(ra, -i - 1, hb, container, typecode))) {
+        container_free(container, typecode);
+        return report_or_abort(r);
+    }
+    return true;
 }
 
 bool roaring_bitmap_add_checked(roaring_bitmap_t *r, uint32_t val) {

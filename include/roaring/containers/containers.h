@@ -156,6 +156,9 @@ void shared_container_free(shared_container_t *container);
 /* extract a copy from the shared container, freeing the shared container if
 there is just one instance left,
 clone instances when the counter is higher than one
+
+If the clone fails, the result is none, and the caller still holds its
+reference to the shared container (*typecode is unchanged).
 */
 Fallible(container_t *)
     shared_container_extract_copy(shared_container_t *container,

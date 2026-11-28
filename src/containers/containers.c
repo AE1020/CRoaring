@@ -231,14 +231,17 @@ Fallible(container_t *)
 Fallible(container_t *)
     shared_container_extract_copy(shared_container_t *sc, uint8_t *typecode) {
     assert(sc->typecode != SHARED_CONTAINER_TYPE);
-    *typecode = sc->typecode;
-    FallibleVar(container_t *) answer;
+    container_t *answer;
     if (croaring_refcount_is_unique(&sc->counter)) {
         answer = sc->container;
+        *typecode = sc->typecode;
         sc->container = NULL;  // paranoid
         roaring_free(sc);
     } else {
-        answer = container_clone(sc->container, *typecode);
+        return_if_none (
+            answer = container_clone(sc->container, sc->typecode)
+        );
+        *typecode = sc->typecode;
         shared_container_free(sc);
     }
     assert(*typecode != SHARED_CONTAINER_TYPE);

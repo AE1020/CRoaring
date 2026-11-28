@@ -262,8 +262,8 @@ static Fallible(art_node256_t *)
     art_node256_create(art_t *art, const art_key_chunk_t prefix[],
                        uint8_t prefix_size);
 
-static art_ref_t art_node4_insert(art_t *art, art_node4_t *node,
-                                  art_ref_t child, uint8_t key);
+static Fallible(art_ref_t) art_node4_insert(art_t *art, art_node4_t *node,
+                                            art_ref_t child, uint8_t key);
 static Fallible(art_ref_t) art_node16_insert(art_t *art, art_node16_t *node,
                                              art_ref_t child, uint8_t key);
 static Fallible(art_ref_t) art_node48_insert(art_t *art, art_node48_t *node,
@@ -296,8 +296,10 @@ static inline art_ref_t art_node4_find_child(const art_node4_t *node,
     return CROARING_ART_NULL_REF;
 }
 
-static art_ref_t art_node4_insert(art_t *art, art_node4_t *node,
-                                  art_ref_t child, uint8_t key) {
+// Returns none if the node is full and can't be expanded, in which case the
+// ART is unchanged.
+static Fallible(art_ref_t) art_node4_insert(art_t *art, art_node4_t *node,
+                                            art_ref_t child, uint8_t key) {
     if (node->count < 4) {
         size_t idx = 0;
         for (; idx < node->count; ++idx) {
@@ -318,7 +320,7 @@ static art_ref_t art_node4_insert(art_t *art, art_node4_t *node,
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE4_TYPE);
     }
     art_node16_t *new_node;
-    abort_if_none (
+    return_if_none (
         new_node =
             art_node16_create(art, node->base.prefix, node->base.prefix_size)
     );
@@ -575,10 +577,12 @@ static inline art_ref_t art_node16_erase(art_t *art, art_node16_t *node,
         new_node =
             art_node4_create(art, node->base.prefix, node->base.prefix_size)
     );
-    // Instead of calling insert, this could be specialized to 2x memcpy and
-    // setting the count.
+    // The new node has room for the 4 remaining children. Instead of calling
+    // insert, this could be specialized to 2x memcpy and setting the count.
     for (size_t i = 0; i < 4; ++i) {
-        art_node4_insert(art, new_node, node->children[i], node->keys[i]);
+        assert_not_none (
+            art_node4_insert(art, new_node, node->children[i], node->keys[i])
+        );
     }
     art_node_free(art, (art_node_t *)node, CROARING_ART_NODE16_TYPE);
     return art_get_ref(art, (art_node_t *)new_node, CROARING_ART_NODE4_TYPE);
@@ -1462,7 +1466,9 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
         inner_node = (art_inner_node_t *)art_deref(art, ref);
 
         // Make the existing internal node a child of the new internal node.
-        art_node4_insert(art, node4, ref, inner_node->prefix[common_prefix]);
+        assert_not_none (  // the new node has room
+            art_node4_insert(art, node4, ref, inner_node->prefix[common_prefix])
+        );
 
         // Deref again as a new node was created.
         inner_node = (art_inner_node_t *)art_deref(art, ref);

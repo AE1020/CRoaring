@@ -119,17 +119,20 @@ bool roaring_bitmap_init_with_capacity(roaring_bitmap_t *r, uint32_t cap) {
     return ra_init_with_capacity(&r->high_low_container, cap);
 }
 
-static inline void add_bulk_impl(roaring_bitmap_t *r,
-                                 roaring_bulk_context_t *context,
-                                 uint32_t val) {
+// Returns none if an allocation fails, in which case r and context are
+// unchanged.
+static inline Fallible(bool)
+    add_bulk_impl(roaring_bitmap_t *r, roaring_bulk_context_t *context,
+                  uint32_t val) {
     uint16_t key = val >> 16;
     if (context->container == NULL || context->key != key) {
         uint8_t typecode;
         int idx;
-        abort_if_none (
-            context->container =
-                containerptr_roaring_bitmap_add(r, val, &typecode, &idx)
+        container_t *container;
+        return_if_none (
+            container = containerptr_roaring_bitmap_add(r, val, &typecode, &idx)
         );
+        context->container = container;
         context->typecode = typecode;
         context->idx = idx;
         context->key = key;
@@ -139,7 +142,7 @@ static inline void add_bulk_impl(roaring_bitmap_t *r,
         // insertion directly, bypassing the roaring_bitmap_add call
         uint8_t new_typecode;
         container_t *container2;
-        abort_if_none (
+        return_if_none (
             container2 = container_add(
                 context->container, val & 0xFFFF, context->typecode,
                 &new_typecode)
@@ -153,6 +156,7 @@ static inline void add_bulk_impl(roaring_bitmap_t *r,
             context->container = container2;
         }
     }
+    return true;
 }
 
 void roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
@@ -178,13 +182,17 @@ void roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
 
     for (; current_val != end; current_val++) {
         memcpy(&val, current_val, sizeof(val));
-        add_bulk_impl(r, &context, val);
+        abort_if_none (
+            add_bulk_impl(r, &context, val)
+        );
     }
 }
 
 void roaring_bitmap_add_bulk(roaring_bitmap_t *r,
                              roaring_bulk_context_t *context, uint32_t val) {
-    add_bulk_impl(r, context, val);
+    abort_if_none (
+        add_bulk_impl(r, context, val)
+    );
 }
 
 bool roaring_bitmap_contains_bulk(const roaring_bitmap_t *r,

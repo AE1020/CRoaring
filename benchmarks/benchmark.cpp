@@ -1251,7 +1251,9 @@ void register_run_container(std::vector<Entry> &out) {
         e.run = [](void *sv) -> int64_t {
             auto *s = static_cast<RunState *>(sv);
             for (int x = 0; x < (1 << 16); x += 3) {
-                run_container_remove(s->B, static_cast<uint16_t>(x));
+                abort_if_none (
+                    run_container_remove(s->B, static_cast<uint16_t>(x), NULL)
+                );
             }
             return run_container_cardinality(s->B);
         };

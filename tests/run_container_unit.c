@@ -37,6 +37,7 @@ DEFINE_TEST(printf_test) {
 DEFINE_TEST(add_contains_test) {
     run_container_t* B = infallible run_container_create();
     bool was_added;
+    bool was_present;
 
     int expected_card = 0;
     for (size_t x = 0; x < 1 << 16; x += 3) {
@@ -55,7 +56,8 @@ DEFINE_TEST(add_contains_test) {
 
     for (size_t x = 0; x < 1 << 16; x += 3) {
         assert_true(run_container_contains(B, x));
-        assert_true(run_container_remove(B, x));
+        assert_true(run_container_remove(B, x, &was_present));
+        assert_true(was_present);
         assert_int_equal(run_container_cardinality(B), --expected_card);
         assert_false(run_container_contains(B, x));
     }
@@ -78,7 +80,8 @@ DEFINE_TEST(add_contains_test) {
 
     for (size_t x = 0; x < 1 << 16; x += 3) {
         assert_true(run_container_contains(B, x));
-        assert_true(run_container_remove(B, x));
+        assert_true(run_container_remove(B, x, &was_present));
+        assert_true(was_present);
         assert_int_equal(run_container_cardinality(B), --expected_card);
         assert_false(run_container_contains(B, x));
     }
@@ -260,7 +263,7 @@ DEFINE_TEST(shrink_to_fit_emptied_holds_no_more_than_new_test) {
     run_container_free(fresh);
     run_container_t* run = infallible run_container_create_given_capacity(8);
     assert_true(run_container_add(run, 7, NULL));
-    run_container_remove(run, 7);
+    assert_true(run_container_remove(run, 7, NULL));
     size_t held = test_memory()->bytes;
 
     int saved = run_container_shrink_to_fit(run);

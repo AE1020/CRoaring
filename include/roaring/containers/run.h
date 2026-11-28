@@ -229,8 +229,17 @@ static inline Fallible(bool)
 Fallible(bool)
     run_container_add(run_container_t *run, uint16_t pos, bool *was_added);
 
-/* Remove `pos' from `run'. Returns true if `pos' was present. */
-static inline bool run_container_remove(run_container_t *run, uint16_t pos) {
+/* Remove `pos' from `run'.  Sets *was_present (if not NULL) to whether `pos'
+ * was present.
+ *
+ * Returns none (false) if growing the array fails (only possible when `pos'
+ * splits a run in two), in which case the container is unchanged and
+ * *was_present is not set. */
+static inline Fallible(bool)
+    run_container_remove(run_container_t *run, uint16_t pos,
+                         bool *was_present) {
+    bool ignored;
+    if (was_present == NULL) was_present = &ignored;
     int32_t index = interleavedBinarySearch(run->runs, run->n_runs, pos);
     if (index >= 0) {
         int32_t le = run->runs[index].length;
@@ -240,6 +249,7 @@ static inline bool run_container_remove(run_container_t *run, uint16_t pos) {
             run->runs[index].value++;
             run->runs[index].length--;
         }
+        *was_present = true;
         return true;
     }
     index = -index - 2;  // points to preceding value, possibly -1
@@ -247,25 +257,25 @@ static inline bool run_container_remove(run_container_t *run, uint16_t pos) {
         int32_t offset = pos - run->runs[index].value;
         int32_t le = run->runs[index].length;
         if (offset < le) {
-            // need to break in two
-            run->runs[index].length = (uint16_t)(offset - 1);
-            // need to insert
-            uint16_t newvalue = pos + 1;
-            int32_t newlength = le - offset - 1;
-            abort_if_none (
+            // need to break in two (make room first: failure changes nothing)
+            return_if_none (
                 makeRoomAtIndex(run, (uint16_t)(index + 1))
             );
-            run->runs[index + 1].value = newvalue;
-            run->runs[index + 1].length = (uint16_t)newlength;
+            run->runs[index].length = (uint16_t)(offset - 1);
+            run->runs[index + 1].value = pos + 1;
+            run->runs[index + 1].length = (uint16_t)(le - offset - 1);
+            *was_present = true;
             return true;
 
         } else if (offset == le) {
             run->runs[index].length--;
+            *was_present = true;
             return true;
         }
     }
     // no match
-    return false;
+    *was_present = false;
+    return true;
 }
 
 /* Check whether `pos' is present in `run'.  */

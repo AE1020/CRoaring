@@ -1272,7 +1272,9 @@ static void roaring_inplace_union_few(roaring_bitmap_t *x1,
 
     // Insertion of the other containers, from the back: the containers of x1
     // from index 'end' on are already in place.
-    extend_array(ra1, added);
+    abort_if_none (
+        extend_array(ra1, added)
+    );
     int32_t end = length1;
     int32_t dst = length1 + added;
     for (int32_t pos2 = length2 - 1; pos2 >= 0 && dst > end; pos2--) {

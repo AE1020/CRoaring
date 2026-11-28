@@ -192,11 +192,11 @@ container_t *ra_get_container(roaring_array_t *ra, uint16_t x,
                               uint8_t *typecode);
 
 /**
- * If needed, increase the capacity of the array so that it can fit k values
- * (at
- * least);
+ * If needed, increase the capacity of the array so that it can fit k more
+ * values (at least).  Returns none (false) if the allocation fails, in which
+ * case ra is unchanged.
  */
-bool extend_array(roaring_array_t *ra, int32_t k);
+Fallible(bool) extend_array(roaring_array_t *ra, int32_t k);
 
 inline int32_t ra_get_size(const roaring_array_t *ra) { return ra->size; }
 

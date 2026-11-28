@@ -206,7 +206,7 @@ void ra_clear(roaring_array_t *ra) {
     ra_clear_without_containers(ra);
 }
 
-bool extend_array(roaring_array_t *ra, int32_t k) {
+Fallible(bool) extend_array(roaring_array_t *ra, int32_t k) {
     int32_t desired_size = ra->size + k;
     const int32_t max_containers = 65536;
     assert(desired_size <= max_containers);
@@ -217,14 +217,16 @@ bool extend_array(roaring_array_t *ra, int32_t k) {
             new_capacity = max_containers;
         }
 
-        return !is_none(realloc_array(ra, new_capacity));
+        return realloc_array(ra, new_capacity);
     }
     return true;
 }
 
 void ra_append(roaring_array_t *ra, uint16_t key, container_t *c,
                uint8_t typecode) {
-    extend_array(ra, 1);
+    abort_if_none (
+        extend_array(ra, 1)
+    );
     const int32_t pos = ra->size;
 
     ra->keys[pos] = key;
@@ -235,7 +237,9 @@ void ra_append(roaring_array_t *ra, uint16_t key, container_t *c,
 
 Fallible(bool) ra_append_copy(roaring_array_t *ra, const roaring_array_t *sa,
                               uint16_t index, bool copy_on_write) {
-    extend_array(ra, 1);
+    return_if_none (
+        extend_array(ra, 1)
+    );
     const int32_t pos = ra->size;
 
     // old contents is junk that does not need freeing
@@ -277,7 +281,9 @@ Fallible(bool)
     ra_append_copy_range(roaring_array_t *ra, const roaring_array_t *sa,
                          int32_t start_index, int32_t end_index,
                          bool copy_on_write) {
-    extend_array(ra, end_index - start_index);
+    return_if_none (
+        extend_array(ra, end_index - start_index)
+    );
     for (int32_t i = start_index; i < end_index; ++i) {
         const int32_t pos = ra->size;
         ra->keys[pos] = sa->keys[i];
@@ -316,7 +322,9 @@ Fallible(bool)
 
 void ra_append_move_range(roaring_array_t *ra, roaring_array_t *sa,
                           int32_t start_index, int32_t end_index) {
-    extend_array(ra, end_index - start_index);
+    abort_if_none (
+        extend_array(ra, end_index - start_index)
+    );
 
     for (int32_t i = start_index; i < end_index; ++i) {
         const int32_t pos = ra->size;
@@ -331,7 +339,9 @@ void ra_append_move_range(roaring_array_t *ra, roaring_array_t *sa,
 Fallible(bool) ra_append_range(roaring_array_t *ra, roaring_array_t *sa,
                                int32_t start_index, int32_t end_index,
                                bool copy_on_write) {
-    extend_array(ra, end_index - start_index);
+    return_if_none (
+        extend_array(ra, end_index - start_index)
+    );
 
     for (int32_t i = start_index; i < end_index; ++i) {
         const int32_t pos = ra->size;
@@ -388,7 +398,9 @@ int32_t ra_advance_until_freeing(roaring_array_t *ra, uint16_t x, int32_t pos) {
 
 void ra_insert_new_key_value_at(roaring_array_t *ra, int32_t i, uint16_t key,
                                 container_t *c, uint8_t typecode) {
-    extend_array(ra, 1);
+    abort_if_none (
+        extend_array(ra, 1)
+    );
     // May be an optimization opportunity with DIY memmove
     memmove(&(ra->keys[i + 1]), &(ra->keys[i]),
             sizeof(uint16_t) * (ra->size - i));
@@ -452,7 +464,9 @@ void ra_copy_range(roaring_array_t *ra, uint32_t begin, uint32_t end,
 
 void ra_shift_tail(roaring_array_t *ra, int32_t count, int32_t distance) {
     if (distance > 0) {
-        extend_array(ra, distance);
+        abort_if_none (
+            extend_array(ra, distance)
+        );
     }
     int32_t srcpos = ra->size - count;
     int32_t dstpos = srcpos + distance;

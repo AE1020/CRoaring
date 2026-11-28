@@ -735,15 +735,18 @@ void roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
  *
  * After calling this function, the original bitmap will be empty, and the
  * returned bitmap will contain all the values from the original bitmap.
+ *
+ * Returns none if an allocation fails, in which case no value is lost: the
+ * containers moved so far are in `r`, and the rest stay in `r32`.
  */
-static void move_from_roaring32_offset(roaring64_bitmap_t *r,
-                                       roaring_bitmap_t *r32,
-                                       uint32_t high_bits) {
+static Fallible(bool)
+    move_from_roaring32_offset(roaring64_bitmap_t *r, roaring_bitmap_t *r32,
+                               uint32_t high_bits) {
     roaring_array_t *ra32 = &r32->high_low_container;
 
     uint64_t key_base = ((uint64_t)high_bits) << 32;
     uint32_t r32_size = ra_get_size(ra32);
-    abort_if_none (
+    return_if_none (
         ensure_container_capacity(r, r32_size)
     );
     for (uint32_t i = 0; i < r32_size; ++i) {
@@ -751,29 +754,42 @@ static void move_from_roaring32_offset(roaring64_bitmap_t *r,
         uint8_t typecode;
         container_t *container =
             ra_get_container_at_index(ra32, (uint16_t)i, &typecode);
-        abort_if_none (
-            container = get_writable_copy_if_shared(container, &typecode)
-        );
-
-        uint8_t high48[ART_KEY_BYTES];
-        uint64_t high48_bits = key_base | ((uint64_t)key << 16);
-        split_key(high48_bits, high48);
+        bool moved = false;
         leaf_t leaf;
-        abort_if_none (
-            leaf = add_container(r, container, typecode)
-        );
-        abort_if_none (
-            art_insert(&r->art, high48, (art_val_t)leaf)
-        );
+        if (!is_none(container =
+                         get_writable_copy_if_shared(container, &typecode))) {
+            // An unshared copy replaces the shared container in r32.
+            ra_set_container_at_index(ra32, (int32_t)i, container, typecode);
+            uint8_t high48[ART_KEY_BYTES];
+            uint64_t high48_bits = key_base | ((uint64_t)key << 16);
+            split_key(high48_bits, high48);
+            if (!is_none(leaf = add_container(r, container, typecode))) {
+                if (!is_none(art_insert(&r->art, high48, (art_val_t)leaf))) {
+                    moved = true;
+                } else {
+                    remove_container(r, leaf);
+                }
+            }
+        }
+        if (!moved) {
+            // Keep the containers not moved in r32, which stays valid.
+            assert_not_none (  // shifting left doesn't allocate
+                ra_shift_tail(ra32, (int32_t)(r32_size - i), -(int32_t)i)
+            );
+            return false;
+        }
     }
     ra32->size = 0;  // all containers were stolen, 32-bit bitmap now empty
+    return true;
 }
 
 roaring64_bitmap_t *roaring64_bitmap_move_from_roaring32(
     roaring_bitmap_t *bitmap32) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
 
-    move_from_roaring32_offset(result, bitmap32, 0);
+    abort_if_none (
+        move_from_roaring32_offset(result, bitmap32, 0)
+    );
 
     return result;
 }
@@ -3080,7 +3096,9 @@ roaring64_bitmap_t *roaring64_bitmap_portable_deserialize_safe(
         }
 
         // Insert all containers of the 32-bit bitmap into the 64-bit bitmap.
-        move_from_roaring32_offset(r, bitmap32, high32);
+        abort_if_none (
+            move_from_roaring32_offset(r, bitmap32, high32)
+        );
         roaring_bitmap_free(bitmap32);
     }
     return r;

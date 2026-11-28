@@ -188,18 +188,31 @@ static inline leaf_t replace_container(roaring64_bitmap_t *r, leaf_t *leaf,
  * Grows the array of container pointers (and the parallel typecode array) to
  * `new_capacity` entries. Does nothing if `new_capacity` is not larger than
  * the current capacity.
+ *
+ * Returns none if an allocation fails, in which case the capacity is unchanged
+ * (an array that was already reallocated is only larger than it needs to be).
  */
-static void grow_containers_to(roaring64_bitmap_t *r, uint64_t new_capacity) {
+static Fallible(bool)
+    grow_containers_to(roaring64_bitmap_t *r, uint64_t new_capacity) {
     if (new_capacity <= r->capacity) {
-        return;
+        return true;
     }
-    uint64_t increase = new_capacity - r->capacity;
-    r->containers = (container_t **)roaring_realloc(
+    container_t **containers = (container_t **)roaring_realloc(
         r->containers, new_capacity * sizeof(container_t *));
+    if (containers == NULL) {
+        return false;
+    }
+    r->containers = containers;
+    uint8_t *typecodes = (uint8_t *)roaring_realloc(
+        r->typecodes, new_capacity * sizeof(uint8_t));
+    if (typecodes == NULL) {
+        return false;
+    }
+    r->typecodes = typecodes;
+    uint64_t increase = new_capacity - r->capacity;
     memset(r->containers + r->capacity, 0, increase * sizeof(container_t *));
-    r->typecodes = (uint8_t *)roaring_realloc(r->typecodes,
-                                              new_capacity * sizeof(uint8_t));
     r->capacity = new_capacity;
+    return true;
 }
 
 /**
@@ -218,7 +231,9 @@ static void extend_containers(roaring64_bitmap_t *r) {
     } else {
         new_capacity = 5 * r->capacity / 4;
     }
-    grow_containers_to(r, new_capacity);
+    abort_if_none (
+        grow_containers_to(r, new_capacity)
+    );
 }
 
 /**
@@ -230,7 +245,9 @@ static void reserve_containers(roaring64_bitmap_t *r, uint64_t num_containers) {
     abort_if_none (
         art_reserve(&r->art, num_containers)
     );
-    grow_containers_to(r, num_containers);
+    abort_if_none (
+        grow_containers_to(r, num_containers)
+    );
 }
 
 // The heap of holes: holes[0] is the smallest index, and every index is
@@ -326,7 +343,9 @@ static void ensure_container_capacity(roaring64_bitmap_t *r, uint64_t extra) {
         }
         new_capacity = grown;
     }
-    grow_containers_to(r, new_capacity);
+    abort_if_none (
+        grow_containers_to(r, new_capacity)
+    );
 }
 
 // Frees a slot (it does not free the container in it).
@@ -527,7 +546,9 @@ static void copy_into_empty(roaring64_bitmap_t *dst,
     // derived from the slots rather than copied.
     uint64_t end = 0;
     uint64_t num_containers = 0;
-    grow_containers_to(dst, src->end);
+    abort_if_none (
+        grow_containers_to(dst, src->end)
+    );
     for (uint64_t i = 0; i < src->end; ++i) {
         container_t *container = src->containers[i];
         if (container != NULL) {

@@ -1102,10 +1102,13 @@ static art_ref_t art_node_erase(art_t *art, art_inner_node_t *node,
 
 // Inserts the leaf with the given key chunk in the inner node, returns a
 // pointer to the (possibly expanded) node.
-static art_ref_t art_node_insert_leaf(art_t *art, art_inner_node_t *node,
-                                      art_typecode_t typecode,
-                                      art_key_chunk_t key_chunk,
-                                      art_ref_t leaf) {
+//
+// Returns none if expanding the node fails, in which case the ART is
+// unchanged.  A node with room for another child never fails.
+static Fallible(art_ref_t)
+    art_node_insert_leaf(art_t *art, art_inner_node_t *node,
+                         art_typecode_t typecode, art_key_chunk_t key_chunk,
+                         art_ref_t leaf) {
     switch (typecode) {
         case CROARING_ART_NODE4_TYPE:
             return art_node4_insert(art, (art_node4_t *)node, leaf, key_chunk);
@@ -1398,12 +1401,18 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
             new_node = art_node4_create(art, key + depth, common_prefix)
         );
 
-        art_ref_t new_ref = art_node_insert_leaf(
-            art, (art_inner_node_t *)new_node, CROARING_ART_NODE4_TYPE,
-            leaf->key[depth + common_prefix], ref);
-        new_ref = art_node_insert_leaf(art, (art_inner_node_t *)new_node,
-                                       CROARING_ART_NODE4_TYPE,
-                                       key[depth + common_prefix], new_leaf);
+        // The new node has room for both.
+        art_ref_t new_ref;
+        assert_not_none (
+            new_ref = art_node_insert_leaf(
+                art, (art_inner_node_t *)new_node, CROARING_ART_NODE4_TYPE,
+                leaf->key[depth + common_prefix], ref)
+        );
+        assert_not_none (
+            new_ref = art_node_insert_leaf(
+                art, (art_inner_node_t *)new_node, CROARING_ART_NODE4_TYPE,
+                key[depth + common_prefix], new_leaf)
+        );
 
         // The new inner node is now the rootmost node.
         return new_ref;
@@ -1444,10 +1453,14 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
                     inner_node->prefix_size);
         }
 
-        // Insert the value in the new internal node.
-        return art_node_insert_leaf(art, (art_inner_node_t *)node4,
-                                    CROARING_ART_NODE4_TYPE,
-                                    key[common_prefix + depth], new_leaf);
+        // Insert the value in the new internal node, which has room.
+        art_ref_t new_ref;
+        assert_not_none (
+            new_ref = art_node_insert_leaf(
+                art, (art_inner_node_t *)node4, CROARING_ART_NODE4_TYPE,
+                key[common_prefix + depth], new_leaf)
+        );
+        return new_ref;
     }
     // Prefix matches entirely or node has no prefix. Look for an existing
     // child.
@@ -1466,8 +1479,12 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
         }
         return ref;
     }
-    return art_node_insert_leaf(art, inner_node, art_ref_typecode(ref),
-                                key_chunk, new_leaf);
+    art_ref_t new_ref;
+    abort_if_none (
+        new_ref = art_node_insert_leaf(art, inner_node, art_ref_typecode(ref),
+                                       key_chunk, new_leaf)
+    );
+    return new_ref;
 }
 
 // Erase helper struct.

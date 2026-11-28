@@ -3631,6 +3631,9 @@ roaring64_bitmap_t *roaring64_bitmap_frozen_view(const char *buf,
 #if !CROARING_IS_BIG_ENDIAN
 // Only used by roaring64_bitmap_portable_deserialize_frozen, which refuses to
 // run on big-endian systems.
+//
+// Returns false if the input is invalid or an allocation fails; the caller
+// then frees r (whose containers are views into the buffer).
 static bool view_one_portable32(roaring64_bitmap_t *r,
                                 frozen_container_header_t *headers,
                                 uint32_t high32, const char *buf,
@@ -3799,9 +3802,10 @@ static bool view_one_portable32(roaring64_bitmap_t *r,
         uint8_t high48[ART_KEY_BYTES];
         uint64_t high48_bits = key_base | ((uint64_t)key << 16);
         split_key(high48_bits, high48);
-        abort_if_none (
-            art_insert(&r->art, high48, (art_val_t)create_leaf(index, typecode))
-        );
+        if (is_none(art_insert(&r->art, high48,
+                               (art_val_t)create_leaf(index, typecode)))) {
+            return false;
+        }
 
         if (offset_bytes == NULL) {
             buf += payload_size;

@@ -1392,12 +1392,10 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
         // prefix.
         // We create a copy of the node's prefix as the creation of a new
         // node may invalidate the prefix pointer.
-        art_key_chunk_t *prefix_copy =
-            roaring_typed_malloc_n(art_key_chunk_t, common_prefix);
+        art_key_chunk_t prefix_copy[ART_KEY_BYTES - 1];
         memcpy(prefix_copy, inner_node->prefix,
                common_prefix * sizeof(art_key_chunk_t));
         art_node4_t *node4 = art_node4_create(art, prefix_copy, common_prefix);
-        roaring_free(prefix_copy);
 
         // Deref as a new node was created.
         inner_node = (art_inner_node_t *)art_deref(art, ref);

@@ -284,13 +284,13 @@ Fallible(bool) array_container_andnot(const array_container_t *array_1,
  * to arrayout.
  * It is assumed that arrayout is distinct from both array1 and array2.
  */
-void array_container_xor(const array_container_t *array_1,
-                         const array_container_t *array_2,
-                         array_container_t *out) {
+Fallible(bool) array_container_xor(const array_container_t *array_1,
+                                   const array_container_t *array_2,
+                                   array_container_t *out) {
     const int32_t card_1 = array_1->cardinality, card_2 = array_2->cardinality;
     const int32_t max_cardinality = card_1 + card_2;
     if (out->capacity < max_cardinality) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(out, max_cardinality, false)
         );
     }
@@ -312,6 +312,7 @@ void array_container_xor(const array_container_t *array_1,
         xor_uint16(array_1->array, array_1->cardinality, array_2->array,
                    array_2->cardinality, out->array);
 #endif
+    return true;
 }
 
 static inline int32_t minimum_int32(int32_t a, int32_t b) {

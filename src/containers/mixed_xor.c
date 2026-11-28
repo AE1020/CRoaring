@@ -250,7 +250,9 @@ Fallible(container_t *)
         return_if_none (
             dst = array_container_create_given_capacity(totalCardinality)
         );
-        array_container_xor(src_1, src_2, downcast dst);
+        assert_not_none (  // dst was created with room for both
+            array_container_xor(src_1, src_2, downcast dst)
+        );
         *result_is_bitset = false;
         return dst;
     }
@@ -297,7 +299,9 @@ Fallible(container_t *)
         return_if_none (
             dst = array_container_create_given_capacity(totalCardinality)
         );
-        if (dst != NULL) array_container_xor(src_1, src_2, downcast dst);
+        assert_not_none (  // dst was created with room for both
+            array_container_xor(src_1, src_2, downcast dst)
+        );
         *result_is_bitset = false;
         return dst;
     }

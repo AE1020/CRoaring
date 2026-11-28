@@ -295,8 +295,10 @@ void roaring_bitmap_add_range_closed(roaring_bitmap_t *r, uint32_t min,
     int32_t common_length = ra->size - prefix_length - suffix_length;
 
     if (num_required_containers > common_length) {
-        ra_shift_tail(ra, suffix_length,
-                      num_required_containers - common_length);
+        abort_if_none (
+            ra_shift_tail(ra, suffix_length,
+                          num_required_containers - common_length)
+        );
     }
 
     int32_t src = prefix_length + common_length - 1;
@@ -367,7 +369,9 @@ void roaring_bitmap_remove_range_closed(roaring_bitmap_t *r, uint32_t min,
         src++;
     }
     if (src > dst) {
-        ra_shift_tail(ra, ra->size - src, dst - src);
+        assert_not_none (  // shifting left (dst <= src) doesn't allocate
+            ra_shift_tail(ra, ra->size - src, dst - src)
+        );
     }
 }
 

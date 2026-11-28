@@ -332,8 +332,11 @@ void ra_copy_range(roaring_array_t *ra, uint32_t begin, uint32_t end,
  * Allocates memory if necessary.
  * This function doesn't free or create new containers.
  * Caller is responsible for that.
+ *
+ * Returns none (false) if an allocation fails, in which case ra is unchanged.
  */
-void ra_shift_tail(roaring_array_t *ra, int32_t count, int32_t distance);
+Fallible(bool)
+    ra_shift_tail(roaring_array_t *ra, int32_t count, int32_t distance);
 
 #ifdef __cplusplus
 }  // namespace internal {

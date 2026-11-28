@@ -466,9 +466,10 @@ void ra_copy_range(roaring_array_t *ra, uint32_t begin, uint32_t end,
             sizeof(uint8_t) * range);
 }
 
-void ra_shift_tail(roaring_array_t *ra, int32_t count, int32_t distance) {
+Fallible(bool)
+    ra_shift_tail(roaring_array_t *ra, int32_t count, int32_t distance) {
     if (distance > 0) {
-        abort_if_none (
+        return_if_none (
             extend_array(ra, distance)
         );
     }
@@ -480,6 +481,7 @@ void ra_shift_tail(roaring_array_t *ra, int32_t count, int32_t distance) {
     memmove(&(ra->typecodes[dstpos]), &(ra->typecodes[srcpos]),
             sizeof(uint8_t) * count);
     ra->size += distance;
+    return true;
 }
 
 void ra_to_uint32_array(const roaring_array_t *ra, uint32_t *ans) {

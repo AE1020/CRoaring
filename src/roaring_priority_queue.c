@@ -291,6 +291,9 @@ roaring_bitmap_t *roaring_bitmap_or_many_heap(uint32_t number,
     }
     roaring_pq_element_t X = pq_poll(pq);
     roaring_bitmap_t *answer = X.bitmap;
+    // The heap merges in size order, so take the setting of the first input
+    // explicitly (see roaring_bitmap_set_fallible()).
+    roaring_bitmap_set_fallible(answer, roaring_bitmap_get_fallible(x[0]));
     roaring_bitmap_repair_after_lazy(answer);
     pq_free(pq);
     return answer;

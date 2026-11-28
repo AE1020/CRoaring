@@ -51,6 +51,16 @@ static inline bool is_frozen(const roaring_bitmap_t *r) {
     return r->high_low_container.flags & ROARING_FLAG_FROZEN;
 }
 
+// A bitmap computed from others gets the fallible setting of the first one
+// (see roaring_bitmap_set_fallible()).  Returns r, which may be NULL.
+static inline roaring_bitmap_t *inherit_fallible(roaring_bitmap_t *r,
+                                                 const roaring_bitmap_t *from) {
+    if (r != NULL) {
+        roaring_bitmap_set_fallible(r, roaring_bitmap_get_fallible(from));
+    }
+    return r;
+}
+
 // this is like roaring_bitmap_add, but it populates pointer arguments in such a
 // way
 // that we can recover the container touched, which, in turn can be used to
@@ -607,6 +617,7 @@ roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r1) {
         return NULL;
     }
     roaring_bitmap_set_copy_on_write(r, is_cow(r1));
+    inherit_fallible(r, r1);
     return r;
 }
 
@@ -850,6 +861,7 @@ roaring_bitmap_t *roaring_bitmap_and(const roaring_bitmap_t *r1,
 
     roaring_bitmap_t *r = roaring_bitmap_create_with_capacity(neededcap);
     roaring_bitmap_set_copy_on_write(r, is_cow(r1) || is_cow(r2));
+    inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
 
     int pos1 = 0, pos2 = 0;
@@ -1003,7 +1015,7 @@ roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,
     const int length1 = ra1->size;
     const int length2 = ra2->size;
     if (0 == length1) {
-        return roaring_bitmap_copy(r2);
+        return inherit_fallible(roaring_bitmap_copy(r2), r1);
     }
     if (0 == length2) {
         return roaring_bitmap_copy(r1);
@@ -1011,6 +1023,7 @@ roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,
     roaring_bitmap_t *r =
         roaring_bitmap_create_with_capacity(length1 + length2);
     roaring_bitmap_set_copy_on_write(r, is_cow(r1) || is_cow(r2));
+    inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
 
     int pos1 = 0, pos2 = 0;
@@ -1523,7 +1536,7 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
     const int length1 = ra1->size;
     const int length2 = ra2->size;
     if (0 == length1) {
-        return roaring_bitmap_copy(r2);
+        return inherit_fallible(roaring_bitmap_copy(r2), r1);
     }
     if (0 == length2) {
         return roaring_bitmap_copy(r1);
@@ -1531,6 +1544,7 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
     roaring_bitmap_t *r =
         roaring_bitmap_create_with_capacity(length1 + length2);
     roaring_bitmap_set_copy_on_write(r, is_cow(r1) || is_cow(r2));
+    inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
 
     int pos1 = 0, pos2 = 0;
@@ -1711,6 +1725,7 @@ roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,
         roaring_bitmap_t *empty_bitmap = roaring_bitmap_create();
         roaring_bitmap_set_copy_on_write(empty_bitmap,
                                          is_cow(r1) || is_cow(r2));
+        inherit_fallible(empty_bitmap, r1);
         return empty_bitmap;
     }
     if (0 == length2) {
@@ -1718,6 +1733,7 @@ roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,
     }
     roaring_bitmap_t *r = roaring_bitmap_create_with_capacity(length1);
     roaring_bitmap_set_copy_on_write(r, is_cow(r1) || is_cow(r2));
+    inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
 
     int pos1 = 0, pos2 = 0;
@@ -2745,6 +2761,7 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
 
     roaring_bitmap_t *r = roaring_bitmap_create();
     roaring_bitmap_set_copy_on_write(r, is_cow(r1));
+    inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
 
     const uint32_t hb_start = range_start >> 16;
@@ -2912,6 +2929,7 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
 
     roaring_bitmap_t *r = roaring_bitmap_create();
     roaring_bitmap_set_copy_on_write(r, is_cow(r1));
+    inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
 
     if (in_offset == 0) {
@@ -2985,7 +3003,7 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
     const int length1 = ra1->size;
     const int length2 = ra2->size;
     if (0 == length1) {
-        return roaring_bitmap_copy(r2);
+        return inherit_fallible(roaring_bitmap_copy(r2), r1);
     }
     if (0 == length2) {
         return roaring_bitmap_copy(r1);
@@ -2993,6 +3011,7 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
     roaring_bitmap_t *r =
         roaring_bitmap_create_with_capacity(length1 + length2);
     roaring_bitmap_set_copy_on_write(r, is_cow(r1) || is_cow(r2));
+    inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
 
     int pos1 = 0, pos2 = 0;
@@ -3158,7 +3177,7 @@ roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,
     const int length1 = ra1->size;
     const int length2 = ra2->size;
     if (0 == length1) {
-        return roaring_bitmap_copy(r2);
+        return inherit_fallible(roaring_bitmap_copy(r2), r1);
     }
     if (0 == length2) {
         return roaring_bitmap_copy(r1);
@@ -3166,6 +3185,7 @@ roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,
     roaring_bitmap_t *r =
         roaring_bitmap_create_with_capacity(length1 + length2);
     roaring_bitmap_set_copy_on_write(r, is_cow(r1) || is_cow(r2));
+    inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
 
     int pos1 = 0, pos2 = 0;

@@ -8681,6 +8681,47 @@ DEFINE_TEST(test_fallible_flag) {
     roaring_bitmap_free(r);
 }
 
+// Every bitmap computed from others gets the setting of the first one.
+static void check_fallible_inherited(roaring_bitmap_t *r1, roaring_bitmap_t *r2,
+                                     bool expected) {
+    const roaring_bitmap_t *pair[2] = {r1, r2};
+    roaring_bitmap_t *results[] = {
+        roaring_bitmap_copy(r1),
+        roaring_bitmap_and(r1, r2),
+        roaring_bitmap_or(r1, r2),
+        roaring_bitmap_xor(r1, r2),
+        roaring_bitmap_andnot(r1, r2),
+        roaring_bitmap_flip(r1, 0, 100),
+        roaring_bitmap_add_offset(r1, 7),
+        roaring_bitmap_lazy_or(r1, r2, true),
+        roaring_bitmap_lazy_xor(r1, r2),
+        roaring_bitmap_or_many(2, pair),
+        roaring_bitmap_or_many_heap(2, pair),
+        roaring_bitmap_xor_many(2, pair),
+    };
+    for (size_t i = 0; i < sizeof(results) / sizeof(results[0]); i++) {
+        assert_true(roaring_bitmap_get_fallible(results[i]) == expected);
+        roaring_bitmap_free(results[i]);
+    }
+}
+
+DEFINE_TEST(test_fallible_inherited) {
+    roaring_bitmap_t *some = roaring_bitmap_from_range(0, 1000, 3);
+    roaring_bitmap_t *other = roaring_bitmap_from_range(500, 70000, 5);
+    roaring_bitmap_t *empty = roaring_bitmap_create();
+    roaring_bitmap_set_fallible(some, true);
+    check_fallible_inherited(some, other, true);
+    check_fallible_inherited(other, some, false);
+    // An empty first argument takes early returns that copy the second.
+    roaring_bitmap_set_fallible(empty, true);
+    check_fallible_inherited(empty, other, true);
+    roaring_bitmap_set_fallible(empty, false);
+    check_fallible_inherited(empty, some, false);
+    roaring_bitmap_free(some);
+    roaring_bitmap_free(other);
+    roaring_bitmap_free(empty);
+}
+
 DEFINE_TEST(test_stats_per_container_type) {
     roaring_statistics_t stats;
     roaring_bitmap_t *r = roaring_bitmap_create();
@@ -9065,6 +9106,7 @@ int main() {
         cmocka_unit_test(test_copy_on_write_writes_after_index_shift),
         cmocka_unit_test(test_copy_on_write_clear_and_overwrite),
         cmocka_unit_test(test_fallible_flag),
+        cmocka_unit_test(test_fallible_inherited),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),
         cmocka_unit_test(test_run_container_too_many_runs_remove),

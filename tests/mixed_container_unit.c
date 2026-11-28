@@ -93,8 +93,8 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
     array_container_intersection(A1, A2, AI);
     assert_true(array_container_union(A1, A2, AO));
     array_container_xor(A1, A2, AX);
-    array_container_andnot(A1, A2, AM);
-    array_container_andnot(A2, A1, AM1);
+    assert_true(array_container_andnot(A1, A2, AM));
+    assert_true(array_container_andnot(A2, A1, AM1));
     bitset_container_intersection(B1, B2, BI);
     bitset_container_union(B1, B2, BO);
     bitset_container_xor(B1, B2, BX);

@@ -274,10 +274,13 @@ static inline bool array_container_select(const array_container_t *container,
 /* Computes the  difference of array1 and array2 and write the result
  * to array out.
  * Array out does not need to be distinct from array_1
+ *
+ * Returns none (false) if growing out fails, in which case out is unchanged.
+ * (When out is array_1, it never needs to grow.)
  */
-void array_container_andnot(const array_container_t *array_1,
-                            const array_container_t *array_2,
-                            array_container_t *out);
+Fallible(bool) array_container_andnot(const array_container_t *array_1,
+                                      const array_container_t *array_2,
+                                      array_container_t *out);
 
 /* Append x to the set. Assumes that the value is larger than any preceding
  * values.

@@ -538,14 +538,18 @@ Fallible(container_t *) run_run_container_iandnot(run_container_t *src_1,
 void array_array_container_andnot(const array_container_t *src_1,
                                   const array_container_t *src_2,
                                   array_container_t *dst) {
-    array_container_andnot(src_1, src_2, dst);
+    abort_if_none (
+        array_container_andnot(src_1, src_2, dst)
+    );
 }
 
 /* inplace array-array andnot will always be able to reuse the space of
  * src_1 */
 void array_array_container_iandnot(array_container_t *src_1,
                                    const array_container_t *src_2) {
-    array_container_andnot(src_1, src_2, src_1);
+    assert_not_none (  // writing into src_1 never needs to grow it
+        array_container_andnot(src_1, src_2, src_1)
+    );
 }
 
 /* Compute the andnot of src_1 and src_2 and return the result.

@@ -246,11 +246,11 @@ Fallible(bool) array_container_union(const array_container_t *array_1,
  * to array out.
  * Array out does not need to be distinct from array_1
  */
-void array_container_andnot(const array_container_t *array_1,
-                            const array_container_t *array_2,
-                            array_container_t *out) {
+Fallible(bool) array_container_andnot(const array_container_t *array_1,
+                                      const array_container_t *array_2,
+                                      array_container_t *out) {
     if (out->capacity < array_1->cardinality)
-        abort_if_none (
+        return_if_none (
             array_container_grow(out, array_1->cardinality, false)
         );
 #if CROARING_IS_X64
@@ -276,6 +276,7 @@ void array_container_andnot(const array_container_t *array_1,
         difference_uint16(array_1->array, array_1->cardinality, array_2->array,
                           array_2->cardinality, out->array);
 #endif
+    return true;
 }
 
 /* Computes the symmetric difference of array1 and array2 and write the

@@ -538,12 +538,13 @@ Fallible(container_t *) run_run_container_iandnot(run_container_t *src_1,
  * dst is a valid array container and may be the same as src_1
  */
 
-void array_array_container_andnot(const array_container_t *src_1,
-                                  const array_container_t *src_2,
-                                  array_container_t *dst) {
-    abort_if_none (
+Fallible(bool) array_array_container_andnot(const array_container_t *src_1,
+                                            const array_container_t *src_2,
+                                            array_container_t *dst) {
+    return_if_none (
         array_container_andnot(src_1, src_2, dst)
     );
+    return true;
 }
 
 /* inplace array-array andnot will always be able to reuse the space of

@@ -178,10 +178,10 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
     array_bitset_container_andnot(A2, B1, AM1);
     assert_int_equal(cm1, array_container_cardinality(AM1));
 
-    array_array_container_andnot(A2, A1, AM1);
+    assert_true(array_array_container_andnot(A2, A1, AM1));
     assert_int_equal(cm1, array_container_cardinality(AM1));
 
-    array_array_container_andnot(A1, A2, AM);
+    assert_true(array_array_container_andnot(A1, A2, AM));
     assert_int_equal(cm, array_container_cardinality(AM));
 
     // C will be sometimes bitmap, sometimes array
@@ -223,7 +223,7 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
     C = NULL;
 
     // subtracting array with itself, getting array
-    array_array_container_andnot(A2, A2, AM1);
+    assert_true(array_array_container_andnot(A2, A2, AM1));
     assert_int_equal(0, array_container_cardinality(AM1));
 
     // subtracting bitset with itself, getting array

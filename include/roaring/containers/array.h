@@ -112,10 +112,13 @@ static inline bool array_container_full(const array_container_t *array) {
 }
 
 /* Compute the union of `src_1' and `src_2' and write the result to `dst'
- * It is assumed that `dst' is distinct from both `src_1' and `src_2'. */
-void array_container_union(const array_container_t *src_1,
-                           const array_container_t *src_2,
-                           array_container_t *dst);
+ * It is assumed that `dst' is distinct from both `src_1' and `src_2'.
+ *
+ * Returns none (false) if growing out fails, in which case out is unchanged.
+ */
+Fallible(bool) array_container_union(const array_container_t *src_1,
+                                     const array_container_t *src_2,
+                                     array_container_t *dst);
 
 /* symmetric difference, see array_container_union */
 void array_container_xor(const array_container_t *array_1,

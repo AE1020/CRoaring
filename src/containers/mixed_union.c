@@ -175,7 +175,9 @@ Fallible(container_t *)
             dst = array_container_create_given_capacity(totalCardinality)
         );
         if (dst != NULL) {
-            array_container_union(src_1, src_2, downcast dst);
+            assert_not_none (  // dst was created with room for both
+                array_container_union(src_1, src_2, downcast dst)
+            );
         } else {
             *result_is_bitset = true;  // otherwise failure won't be caught
             return dst;
@@ -217,7 +219,9 @@ Fallible(container_t *)
                 dst = array_container_create_given_capacity(new_capacity)
             );
             if (dst != NULL) {
-                array_container_union(src_1, src_2, downcast dst);
+                assert_not_none (  // dst was created with room for both
+                    array_container_union(src_1, src_2, downcast dst)
+                );
             } else {
                 *result_is_bitset = true;  // otherwise failure won't be caught
                 return dst;
@@ -293,7 +297,9 @@ Fallible(container_t *)
             dst = array_container_create_given_capacity(totalCardinality)
         );
         if (dst != NULL) {
-            array_container_union(src_1, src_2, downcast dst);
+            assert_not_none (  // dst was created with room for both
+                array_container_union(src_1, src_2, downcast dst)
+            );
         } else {
             *result_is_bitset = true;  // otherwise failure won't be caught
             return dst;
@@ -339,7 +345,9 @@ Fallible(container_t *)
                 dst = array_container_create_given_capacity(new_capacity)
             );
             if (dst != NULL) {
-                array_container_union(src_1, src_2, downcast dst);
+                assert_not_none (  // dst was created with room for both
+                    array_container_union(src_1, src_2, downcast dst)
+                );
             } else {
                 *result_is_bitset = true;  // otherwise failure won't be caught
                 return dst;

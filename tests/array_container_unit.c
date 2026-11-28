@@ -120,7 +120,7 @@ DEFINE_TEST(and_or_test) {
     assert_int_equal(card_inter, array_container_cardinality(TMP));
     assert_true(array_container_equals(BO, TMP));
 
-    array_container_union(B1, B2, TMP);
+    assert_true(array_container_union(B1, B2, TMP));
     assert_int_equal(card_union, array_container_cardinality(TMP));
     assert_true(array_container_equals(BI, TMP));
 

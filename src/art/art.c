@@ -235,10 +235,11 @@ static Fallible(bool)
 
 // ===================== Start of node-specific functions ======================
 
-static art_ref_t art_leaf_create(art_t *art, const art_key_chunk_t key[],
-                                 art_val_t val) {
+// Returns none if the allocation fails, in which case the ART is unchanged.
+static Fallible(art_ref_t)
+    art_leaf_create(art_t *art, const art_key_chunk_t key[], art_val_t val) {
     uint64_t index;
-    abort_if_none (
+    return_if_none (
         art_allocate_index(art, CROARING_ART_LEAF_TYPE, &index)
     );
     art_leaf_t *leaf =
@@ -1857,7 +1858,10 @@ bool art_is_shrunken(const art_t *art) {
 }
 
 art_val_t *art_insert(art_t *art, const art_key_chunk_t *key, art_val_t val) {
-    art_ref_t leaf = art_leaf_create(art, key, val);
+    art_ref_t leaf;
+    abort_if_none (
+        leaf = art_leaf_create(art, key, val)
+    );
     if (art->root == CROARING_ART_NULL_REF) {
         art->root = leaf;
         return &((art_leaf_t *)art_deref(art, leaf))->val;

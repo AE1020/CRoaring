@@ -1551,12 +1551,18 @@ typedef struct art_erase_result_s {
 } art_erase_result_t;
 
 // Searches for the given key starting at `node`, erases it if found.
-static art_erase_result_t art_erase_at(art_t *art, art_ref_t ref,
-                                       const art_key_chunk_t *key,
-                                       uint8_t depth) {
-    art_erase_result_t result;
-    result.rootmost_node = CROARING_ART_NULL_REF;
-    result.erased = false;
+//
+// The erased leaf is not freed here: whoever removes it from the tree (the
+// parent, or art_erase() for a root leaf) frees it once that has succeeded.
+//
+// Returns none if an allocation fails, in which case the ART is unchanged:
+// the one node an erasure may need (when a node shrinks) is created before
+// anything changes.
+static Fallible(bool)
+    art_erase_at(art_t *art, art_ref_t ref, const art_key_chunk_t *key,
+                 uint8_t depth, art_erase_result_t *result) {
+    result->rootmost_node = CROARING_ART_NULL_REF;
+    result->erased = false;
 
     if (art_is_leaf(ref)) {
         art_leaf_t *leaf = (art_leaf_t *)art_deref(art, ref);
@@ -1564,12 +1570,11 @@ static art_erase_result_t art_erase_at(art_t *art, art_ref_t ref,
                                                   key, 0, ART_KEY_BYTES);
         if (common_prefix != ART_KEY_BYTES) {
             // Leaf key mismatch.
-            return result;
+            return true;
         }
-        result.erased = true;
-        result.value_erased = leaf->val;
-        art_node_free(art, (art_node_t *)leaf, CROARING_ART_LEAF_TYPE);
-        return result;
+        result->erased = true;
+        result->value_erased = leaf->val;
+        return true;
     }
     art_inner_node_t *inner_node = (art_inner_node_t *)art_deref(art, ref);
     uint8_t common_prefix =
@@ -1577,41 +1582,49 @@ static art_erase_result_t art_erase_at(art_t *art, art_ref_t ref,
                           depth, ART_KEY_BYTES);
     if (common_prefix != inner_node->prefix_size) {
         // Prefix mismatch.
-        return result;
+        return true;
     }
     art_key_chunk_t key_chunk = key[depth + common_prefix];
     art_ref_t child =
         art_find_child(inner_node, art_ref_typecode(ref), key_chunk);
     if (child == CROARING_ART_NULL_REF) {
         // No child with key chunk.
-        return result;
+        return true;
     }
     // Try to erase the key further down. Skip the key chunk associated with
     // the child in the node.
-    art_erase_result_t child_result =
-        art_erase_at(art, child, key, depth + common_prefix + 1);
+    art_erase_result_t child_result;
+    return_if_none (
+        art_erase_at(art, child, key, depth + common_prefix + 1,
+                     &child_result)
+    );
     if (!child_result.erased) {
-        return result;
+        return true;
     }
-    result.erased = true;
-    result.value_erased = child_result.value_erased;
-    result.rootmost_node = ref;
 
     // Deref again as nodes may have changed location.
     inner_node = (art_inner_node_t *)art_deref(art, ref);
     if (child_result.rootmost_node == CROARING_ART_NULL_REF) {
         // Child node was fully erased, erase it from this node's children.
-        abort_if_none (
-            result.rootmost_node = art_node_erase(
-                art, inner_node, art_ref_typecode(ref), key_chunk)
+        art_ref_t rootmost_node;
+        return_if_none (
+            rootmost_node = art_node_erase(art, inner_node,
+                                           art_ref_typecode(ref), key_chunk)
         );
-    } else if (child_result.rootmost_node != child) {
-        // Child node was not fully erased, update the pointer to it in this
-        // node.
-        art_replace(inner_node, art_ref_typecode(ref), key_chunk,
-                    child_result.rootmost_node);
+        art_node_free(art, art_deref(art, child), CROARING_ART_LEAF_TYPE);
+        result->rootmost_node = rootmost_node;
+    } else {
+        result->rootmost_node = ref;
+        if (child_result.rootmost_node != child) {
+            // Child node was not fully erased, update the pointer to it in
+            // this node.
+            art_replace(inner_node, art_ref_typecode(ref), key_chunk,
+                        child_result.rootmost_node);
+        }
     }
-    return result;
+    result->erased = true;
+    result->value_erased = child_result.value_erased;
+    return true;
 }
 
 // Searches for the given key starting at `node`, returns NULL if the key
@@ -1975,9 +1988,16 @@ bool art_erase(art_t *art, const art_key_chunk_t *key, art_val_t *erased_val) {
     if (art->root == CROARING_ART_NULL_REF) {
         return false;
     }
-    art_erase_result_t result = art_erase_at(art, art->root, key, 0);
+    art_erase_result_t result;
+    abort_if_none (
+        art_erase_at(art, art->root, key, 0, &result)
+    );
     if (!result.erased) {
         return false;
+    }
+    if (result.rootmost_node == CROARING_ART_NULL_REF) {
+        // The root was the erased leaf.
+        art_node_free(art, art_deref(art, art->root), CROARING_ART_LEAF_TYPE);
     }
     art->root = result.rootmost_node;
     *erased_val = result.value_erased;

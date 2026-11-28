@@ -526,8 +526,21 @@ void roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
 /**
  * Remove value x
  * Returns true if a new value was removed, false if the value was not existing.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever roaring_bitmap_set_fallible() says.  roaring_bitmap_erase() does
+ * the same and can report it.
  */
 bool roaring_bitmap_remove_checked(roaring_bitmap_t *r, uint32_t x);
+
+/**
+ * Remove value x, setting `*erased` to whether it was present.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * roaring_bitmap_set_fallible()) and `*erased` are left as they were, and
+ * false is returned; otherwise the program aborts.
+ */
+bool roaring_bitmap_erase(roaring_bitmap_t *r, uint32_t x, bool *erased);
 
 /**
  * Check if value is present

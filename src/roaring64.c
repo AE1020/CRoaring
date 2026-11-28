@@ -120,6 +120,10 @@ static inline bool is_frozen_art64(const roaring64_bitmap_t *r) {
     return r->flags & ROARING_FLAG_FROZEN_ART;
 }
 
+static inline bool is_fallible64(const roaring64_bitmap_t *r) {
+    return r->flags & ROARING_FLAG_FALLIBLE;
+}
+
 typedef union {
     bitset_container_t bitset;
     array_container_t array;
@@ -917,13 +921,14 @@ static inline Fallible(leaf_t *)
     }
 }
 
-void roaring64_bitmap_add(roaring64_bitmap_t *r, uint64_t val) {
+bool roaring64_bitmap_add(roaring64_bitmap_t *r, uint64_t val) {
     uint8_t high48[ART_KEY_BYTES];
     uint16_t low16 = split_key(val, high48);
     leaf_t *leaf = (leaf_t *)art_find(&r->art, high48);
-    abort_if_none (
+    report_or_abort_if_none (is_fallible64(r),
         containerptr_roaring64_bitmap_add(r, high48, low16, leaf)
     );
+    return true;
 }
 
 bool roaring64_bitmap_add_checked(roaring64_bitmap_t *r, uint64_t val) {

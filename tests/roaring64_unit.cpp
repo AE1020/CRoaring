@@ -4389,6 +4389,87 @@ DEFINE_TEST(test_fallible_inherited) {
     roaring64_bitmap_free(other);
 }
 
+// Five sibling containers under one ART node: an array one value from
+// becoming a bitset, a run, a bitset, a small array and a single value
+// (removing it shrinks the node).  The node and slot arrays are shrunk to
+// fit, so any new node or slot needs an allocation.
+roaring64_bitmap_t* make_fallible_test_bitmap() {
+    roaring64_bitmap_t* r = roaring64_bitmap_create();
+    for (uint64_t i = 0; i < DEFAULT_MAX_SIZE; i++) {
+        roaring64_bitmap_add(r, i * 2);
+    }
+    roaring64_bitmap_add_range(r, (1ULL << 16) + 10, (1ULL << 16) + 9000);
+    roaring64_bitmap_run_optimize(r);
+    for (uint64_t i = 0; i < 20000; i++) {
+        roaring64_bitmap_add(r, (2ULL << 16) + i * 3);
+    }
+    for (uint64_t i = 0; i < 10; i++) {
+        roaring64_bitmap_add(r, (3ULL << 16) + i * 100);
+    }
+    roaring64_bitmap_add(r, (4ULL << 16) + 42);
+    roaring64_bitmap_shrink_to_fit(r);
+    roaring64_bitmap_set_fallible(r, true);
+    return r;
+}
+
+using value_op64_t = bool (*)(roaring64_bitmap_t* r, uint64_t x);
+
+// Fails each allocation `op(r, x)` makes, in turn, on a fallible bitmap: it
+// must return false and leave the bitmap as it was, and nothing may leak.
+// When it succeeds, the result must be what it is without failures.
+void check_value_op_fails_cleanly(value_op64_t op, uint64_t x) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring64_bitmap_t* r = make_fallible_test_bitmap();
+        roaring64_bitmap_t* before = roaring64_bitmap_copy(r);
+        roaring64_bitmap_t* expected = roaring64_bitmap_copy(r);
+        assert_true(op(expected, x));
+
+        test_fail_allocations(n, n);
+        bool ok = op(r, x);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_r64_valid(r);
+        assert_true(roaring64_bitmap_equals(r, ok ? expected : before));
+        roaring64_bitmap_free(r);
+        roaring64_bitmap_free(before);
+        roaring64_bitmap_free(expected);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_true(ok);
+            break;  // every allocation it makes has been failed once
+        }
+    }
+    test_reset_memory_hook();
+}
+
+// Values to add or remove: in each container, present and absent, the only
+// value of a container, in a new container under the same node, and under a
+// new node.
+const uint64_t test_values64[] = {
+    1,                   // absent: the full array becomes a bitset
+    2,                   // present
+    (1ULL << 16) + 5,    // absent, next to the run
+    (1ULL << 16) + 100,  // present: removing it splits the run
+    (2ULL << 16) + 1,    // absent from the bitset
+    (2ULL << 16) + 3,    // present in the bitset
+    (3ULL << 16) + 100,  // present in the small array
+    (4ULL << 16) + 42,   // the only value of its container
+    (5ULL << 16) + 7,    // a new container under the same node
+    (7ULL << 40) + 7,    // a new container under a new node
+};
+
+bool op_add(roaring64_bitmap_t* r, uint64_t x) {
+    return roaring64_bitmap_add(r, x);
+}
+
+DEFINE_TEST(test_add_fails_cleanly) {
+    for (uint64_t x : test_values64) {
+        check_value_op_fails_cleanly(op_add, x);
+    }
+}
+
 // Adding isolated values to a run container must not fragment it into more
 // runs than a bitset is worth: it converts on its own, so the bitmap stays
 // compact. run_optimize then returns false and preserves equality.
@@ -4522,6 +4603,8 @@ int main() {
         cmocka_unit_test(test_iteration_order_unsigned),
         cmocka_unit_test(test_fallible_flag),
         cmocka_unit_test(test_fallible_inherited),
+        cmocka_unit_test_teardown(test_add_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
         cmocka_unit_test(test_run_optimize_recovers_space),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);

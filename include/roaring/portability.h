@@ -47,6 +47,38 @@
 #define Fallible NeedfulFallible
 #define infallible needful_infallible
 
+// For an API function that reports a failed allocation only on a fallible
+// bitmap (see roaring_bitmap_set_fallible()): needful_abort_if_none, unless
+// `report`, then return false, NULL or 0.  That is needful_nocast_0, not the
+// needful_none that needful_return_if_none returns, which only a Fallible(T)
+// takes: so this serves the API functions, which return a plain bool,
+// pointer or size.
+#define croaring_report_or_abort_if_none(report, _expr_) \
+    do {                                                 \
+        if (needful_is_none(_expr_)) {                   \
+            if (!(report)) {                             \
+                NEEDFUL_ABORT_HOOK();                    \
+            }                                            \
+            return needful_nocast_0;                     \
+        }                                                \
+    } while (0)
+#if ROARING_USE_SHORTHANDS
+#define report_or_abort_if_none croaring_report_or_abort_if_none
+#endif
+
+// The same, for a failure the caller has already found and cleaned up after:
+// abort unless `report`, then return false, NULL or 0.
+#define croaring_report_or_abort(report) \
+    do {                                 \
+        if (!(report)) {                 \
+            NEEDFUL_ABORT_HOOK();        \
+        }                                \
+        return needful_nocast_0;         \
+    } while (0)
+#if ROARING_USE_SHORTHANDS
+#define report_or_abort croaring_report_or_abort
+#endif
+
 // BEGIN_ROARING_EXPORTS / END_ROARING_EXPORTS surround API declaration blocks.
 // In a non-enhanced C++ build (.c compiled as .cpp) they make `extern "C" {`
 // and `}` to preserve C linkage.  In ROARING_CPP_ENHANCED builds the wrapper

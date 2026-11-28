@@ -596,6 +596,8 @@ static inline Fallible(container_t *)
  * return (possibly different) container.
  * This function may allocate a new container, and caller is responsible for
  * memory deallocation
+ *
+ * Returns none if an allocation fails, in which case c is unchanged.
  */
 static inline Fallible(container_t *)
     container_remove(container_t *c, uint16_t val,
@@ -607,8 +609,14 @@ static inline Fallible(container_t *)
             if (bitset_container_remove(downcast c, val)) {
                 int card = bitset_container_cardinality(downcast c);
                 if (card <= DEFAULT_MAX_SIZE) {
+                    container_t *result;
+                    if (is_none(result =
+                                    array_container_from_bitset(downcast c))) {
+                        bitset_container_add(downcast c, val);  // undo
+                        return nullptr;
+                    }
                     *new_typecode = ARRAY_CONTAINER_TYPE;
-                    return array_container_from_bitset(downcast c);
+                    return result;
                 }
             }
             *new_typecode = typecode;

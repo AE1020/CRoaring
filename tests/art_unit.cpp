@@ -85,6 +85,13 @@ class Key {
     std::array<uint8_t, 6> key_;
 };
 
+// Returns whether the key was erased; an allocation failure fails the test.
+bool erase_key(art_t* art, const art_key_chunk_t* key, art_val_t* erased_val) {
+    bool erased;
+    assert_true(art_erase(art, key, erased_val, &erased));
+    return erased;
+}
+
 class ShadowedART {
    public:
     ShadowedART() { art_init_cleared(&art_); }
@@ -96,7 +103,7 @@ class ShadowedART {
     }
 
     void erase(Key key) {
-        bool erased = art_erase(&art_, key.data(), nullptr);
+        bool erased = erase_key(&art_, key.data(), nullptr);
         bool shadow_erased = shadow_.erase(key) == 1;
         assert_true(erased == shadow_erased);
     }
@@ -173,7 +180,7 @@ DEFINE_TEST(test_art_simple) {
     art_val_t found_val = *art_find(&art, (uint8_t*)keys[0]);
     assert_true(found_val == values[0]);
     art_val_t erased_val;
-    assert_true(art_erase(&art, (uint8_t*)keys[0], &erased_val));
+    assert_true(erase_key(&art, (uint8_t*)keys[0], &erased_val));
     assert_true(erased_val == values[0]);
     art_free(&art);
 }
@@ -190,8 +197,8 @@ DEFINE_TEST(test_art_erase_all) {
 
     art_val_t erased_val1;
     art_val_t erased_val2;
-    assert_true(art_erase(&art, (uint8_t*)keys[0], &erased_val1));
-    assert_true(art_erase(&art, (uint8_t*)keys[1], &erased_val2));
+    assert_true(erase_key(&art, (uint8_t*)keys[0], &erased_val1));
+    assert_true(erase_key(&art, (uint8_t*)keys[1], &erased_val2));
     assert_true(erased_val1 == values[0]);
     assert_true(erased_val2 == values[1]);
 
@@ -635,7 +642,7 @@ DEFINE_TEST(test_art_shrink_grow_node48) {
     for (int i = 0; i < 8; i++) {
         auto key = Key(i);
         art_val_t erased_val;
-        assert_true(art_erase(&art, key.data(), &erased_val));
+        assert_true(erase_key(&art, key.data(), &erased_val));
         assert_art_valid(&art);
         assert_int_equal(erased_val, i);
     }
@@ -692,7 +699,7 @@ DEFINE_TEST(test_art_num_leaves_and_reserve) {
         for (size_t i = 0; i < keys.size(); i += 3) {
             art_val_t erased_val;
             assert_true(
-                art_erase(&art, (art_key_chunk_t*)keys[i].data(), &erased_val));
+                erase_key(&art, (art_key_chunk_t*)keys[i].data(), &erased_val));
             ++erased;
             assert_int_equal(art_num_leaves(&art), keys.size() - erased);
         }
@@ -886,7 +893,7 @@ DEFINE_TEST(test_art_copy) {
     std::vector<bool> erased(keys.size());
     for (size_t k = 0; k < keys.size(); k += 3) {
         size_t i = keys.size() - 1 - k;
-        assert_true(art_erase(&art1, (art_key_chunk_t*)keys[i].data(), NULL));
+        assert_true(erase_key(&art1, (art_key_chunk_t*)keys[i].data(), NULL));
         erased[i] = true;
     }
 

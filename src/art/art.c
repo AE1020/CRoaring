@@ -1984,20 +1984,22 @@ Fallible(art_val_t *)
     return &((art_leaf_t *)art_deref(art, leaf))->val;
 }
 
-bool art_erase(art_t *art, const art_key_chunk_t *key, art_val_t *erased_val) {
+Fallible(bool) art_erase(art_t *art, const art_key_chunk_t *key,
+                         art_val_t *erased_val, bool *erased) {
     art_val_t erased_val_local;
     if (erased_val == NULL) {
         erased_val = &erased_val_local;
     }
+    *erased = false;
     if (art->root == CROARING_ART_NULL_REF) {
-        return false;
+        return true;
     }
     art_erase_result_t result;
-    abort_if_none (
+    return_if_none (
         art_erase_at(art, art->root, key, 0, &result)
     );
     if (!result.erased) {
-        return false;
+        return true;
     }
     if (result.rootmost_node == CROARING_ART_NULL_REF) {
         // The root was the erased leaf.
@@ -2005,6 +2007,7 @@ bool art_erase(art_t *art, const art_key_chunk_t *key, art_val_t *erased_val) {
     }
     art->root = result.rootmost_node;
     *erased_val = result.value_erased;
+    *erased = true;
     return true;
 }
 

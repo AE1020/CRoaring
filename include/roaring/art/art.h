@@ -89,10 +89,14 @@ Fallible(art_val_t *)
     art_insert(art_t *art, const art_key_chunk_t *key, art_val_t val);
 
 /**
- * Returns true if a value was erased. Sets `*erased_val` to the value erased,
- * if any.
+ * Sets `*erased` to true if a value was erased. Sets `*erased_val` to the value
+ * erased, if any.
+ *
+ * Returns none if an allocation fails (erasing can shrink a node, which needs
+ * a new smaller one), in which case the ART is unchanged.
  */
-bool art_erase(art_t *art, const art_key_chunk_t *key, art_val_t *erased_val);
+Fallible(bool) art_erase(art_t *art, const art_key_chunk_t *key,
+                         art_val_t *erased_val, bool *erased);
 
 /**
  * Returns the value associated with the given key, NULL if not found.

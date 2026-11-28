@@ -746,28 +746,31 @@ static Fallible(art_ref_t) art_node48_insert(art_t *art, art_node48_t *node,
     return art_node256_insert(art, new_node, child, key);
 }
 
-static inline art_ref_t art_node48_erase(art_t *art, art_node48_t *node,
-                                         uint8_t key_chunk) {
+// Returns none if the node must shrink and the Node16 to replace it can't be
+// created, in which case the ART is unchanged.
+static inline Fallible(art_ref_t)
+    art_node48_erase(art_t *art, art_node48_t *node, uint8_t key_chunk) {
     uint8_t val_idx = node->keys[key_chunk];
     if (val_idx == CROARING_ART_NODE48_EMPTY_VAL) {
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE48_TYPE);
     }
-    node->keys[key_chunk] = CROARING_ART_NODE48_EMPTY_VAL;
-    node->available_children |= UINT64_C(1) << val_idx;
-    node->count--;
-    if (node->count > 16) {
+    if (node->count > 17) {
+        node->keys[key_chunk] = CROARING_ART_NODE48_EMPTY_VAL;
+        node->available_children |= UINT64_C(1) << val_idx;
+        node->count--;
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE48_TYPE);
     }
 
+    // Shrink to a Node16, created before this node changes.
     art_node16_t *new_node;
-    abort_if_none (
+    return_if_none (
         new_node =
             art_node16_create(art, node->base.prefix, node->base.prefix_size)
     );
     // The new node has room for the 16 remaining children.
     for (size_t i = 0; i < 256; ++i) {
         val_idx = node->keys[i];
-        if (val_idx != CROARING_ART_NODE48_EMPTY_VAL) {
+        if (i != key_chunk && val_idx != CROARING_ART_NODE48_EMPTY_VAL) {
             assert_not_none (
                 art_node16_insert(art, new_node, node->children[val_idx], i)
             );

@@ -867,8 +867,11 @@ static inline Fallible(container_t *)
                 result = array_container_create()
             );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
-            array_run_container_intersection(downcast c1, downcast c2,
-                                             downcast result);
+            if (is_none(array_run_container_intersection(
+                    downcast c1, downcast c2, downcast result))) {
+                array_container_free(downcast result);
+                return nullptr;
+            }
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
@@ -876,8 +879,11 @@ static inline Fallible(container_t *)
                 result = array_container_create()
             );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
-            array_run_container_intersection(downcast c2, downcast c1,
-                                             downcast result);
+            if (is_none(array_run_container_intersection(
+                    downcast c2, downcast c1, downcast result))) {
+                array_container_free(downcast result);
+                return nullptr;
+            }
             return result;
 
         default:
@@ -1064,8 +1070,11 @@ static inline Fallible(container_t *)
                 result = array_container_create()
             );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
-            array_run_container_intersection(downcast c1, downcast c2,
-                                             downcast result);
+            if (is_none(array_run_container_intersection(
+                    downcast c1, downcast c2, downcast result))) {
+                array_container_free(downcast result);
+                return nullptr;
+            }
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
@@ -1073,8 +1082,11 @@ static inline Fallible(container_t *)
                 result = array_container_create()
             );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
-            array_run_container_intersection(downcast c2, downcast c1,
-                                             downcast result);
+            if (is_none(array_run_container_intersection(
+                    downcast c2, downcast c1, downcast result))) {
+                array_container_free(downcast result);
+                return nullptr;
+            }
             return result;
 
         default:

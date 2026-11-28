@@ -61,10 +61,14 @@ Fallible(container_t *)
 
 /* Compute the intersection between src_1 and src_2 and write the result to
  * dst. It is allowed for dst to be equal to src_1. We assume that dst is a
- * valid container. */
-void array_run_container_intersection(const array_container_t *src_1,
-                                      const run_container_t *src_2,
-                                      array_container_t *dst);
+ * valid container.
+ *
+ * Returns none (false) if an allocation fails, in which case dst is unchanged.
+ * (When dst is src_1, it never needs to allocate.)
+ */
+Fallible(bool) array_run_container_intersection(const array_container_t *src_1,
+                                                const run_container_t *src_2,
+                                                array_container_t *dst);
 
 /* Compute the intersection between src_1 and src_2 and return the result. If
  * *result_is_bitset is set true then the result is a bitset_container_t

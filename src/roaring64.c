@@ -402,10 +402,13 @@ static Fallible(leaf_t)
     return create_leaf(index, typecode);
 }
 
-static void ensure_container_capacity(roaring64_bitmap_t *r, uint64_t extra) {
+// Returns none if an allocation fails, in which case the capacity is
+// unchanged.
+static Fallible(bool)
+    ensure_container_capacity(roaring64_bitmap_t *r, uint64_t extra) {
     uint64_t needed = r->first_free + extra;
     if (needed <= r->capacity) {
-        return;
+        return true;
     }
     uint64_t new_capacity = r->capacity;
     if (new_capacity == 0) {
@@ -424,9 +427,7 @@ static void ensure_container_capacity(roaring64_bitmap_t *r, uint64_t extra) {
         }
         new_capacity = grown;
     }
-    abort_if_none (
-        grow_containers_to(r, new_capacity)
-    );
+    return grow_containers_to(r, new_capacity);
 }
 
 // Frees a slot (it does not free the container in it).
@@ -709,7 +710,9 @@ static void move_from_roaring32_offset(roaring64_bitmap_t *r,
 
     uint64_t key_base = ((uint64_t)high_bits) << 32;
     uint32_t r32_size = ra_get_size(ra32);
-    ensure_container_capacity(r, r32_size);
+    abort_if_none (
+        ensure_container_capacity(r, r32_size)
+    );
     for (uint32_t i = 0; i < r32_size; ++i) {
         uint16_t key = ra_get_key_at_index(ra32, i);
         uint8_t typecode;

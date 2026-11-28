@@ -337,8 +337,8 @@ Fallible(bool)
 /* Compute the union of `src_1' and `src_2' and write the result to `src_1'
  */
 CROARING_ALLOW_UNALIGNED
-void run_container_union_inplace(run_container_t *src_1,
-                                 const run_container_t *src_2) {
+Fallible(bool) run_container_union_inplace(run_container_t *src_1,
+                                           const run_container_t *src_2) {
     // TODO: this could be a lot more efficient
 
     // we start out with inexpensive checks
@@ -346,20 +346,20 @@ void run_container_union_inplace(run_container_t *src_1,
     const bool if2 = run_container_is_full(src_2);
     if (if1 || if2) {
         if (if1) {
-            return;
+            return true;
         }
         if (if2) {
-            abort_if_none (
+            return_if_none (
                 run_container_copy(src_2, src_1)
             );
-            return;
+            return true;
         }
     }
     // we move the data to the end of the current array
     const int32_t maxoutput = src_1->n_runs + src_2->n_runs;
     const int32_t neededcapacity = maxoutput + src_1->n_runs;
     if (src_1->capacity < neededcapacity)
-        abort_if_none (
+        return_if_none (
             run_container_grow(src_1, neededcapacity, true)
         );
     memmove(src_1->runs + maxoutput, src_1->runs,
@@ -397,6 +397,7 @@ void run_container_union_inplace(run_container_t *src_1,
         run_container_append(src_1, inputsrc1[rlepos], &previousrle);
         rlepos++;
     }
+    return true;
 }
 
 /* Compute the symmetric difference of `src_1' and `src_2' and write the result

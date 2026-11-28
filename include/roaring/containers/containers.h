@@ -1380,7 +1380,9 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
-            run_container_union_inplace(downcast c1, downcast c2);
+            return_if_none (
+                run_container_union_inplace(downcast c1, downcast c2)
+            );
             return convert_run_to_efficient_container(downcast c1, result_type);
 
         case CONTAINER_PAIR(BITSET, ARRAY):
@@ -1498,7 +1500,9 @@ static inline Fallible(container_t *)
             return result;
 
         case CONTAINER_PAIR(RUN, RUN):
-            run_container_union_inplace(downcast c1, downcast c2);
+            return_if_none (
+                run_container_union_inplace(downcast c1, downcast c2)
+            );
             *result_type = RUN_CONTAINER_TYPE;
             return convert_run_to_efficient_container(downcast c1, result_type);
 

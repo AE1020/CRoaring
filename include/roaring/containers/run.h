@@ -434,9 +434,13 @@ Fallible(bool)
     run_container_union(const run_container_t *src_1,
                         const run_container_t *src_2, run_container_t *dst);
 
-/* Compute the union of `src_1' and `src_2' and write the result to `src_1' */
-void run_container_union_inplace(run_container_t *src_1,
-                                 const run_container_t *src_2);
+/* Compute the union of `src_1' and `src_2' and write the result to `src_1'
+ *
+ * Returns none (false) if an allocation fails, in which case src_1 is
+ * unchanged.
+ */
+Fallible(bool) run_container_union_inplace(run_container_t *src_1,
+                                           const run_container_t *src_2);
 
 /* Compute the intersection of src_1 and src_2 and write the result to
  * dst. It is assumed that dst is distinct from both src_1 and src_2. */

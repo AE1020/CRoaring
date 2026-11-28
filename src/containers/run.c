@@ -256,15 +256,17 @@ Fallible(bool)
 }
 
 /* copy one container into another */
-void run_container_copy(const run_container_t *src, run_container_t *dst) {
+Fallible(bool)
+    run_container_copy(const run_container_t *src, run_container_t *dst) {
     const int32_t n_runs = src->n_runs;
     if (src->n_runs > dst->capacity) {
-        abort_if_none (
+        return_if_none (
             run_container_grow(dst, n_runs, false)
         );
     }
     dst->n_runs = n_runs;
     memcpy(dst->runs, src->runs, sizeof(rle16_t) * n_runs);
+    return true;
 }
 
 /* Compute the union of `src_1' and `src_2' and write the result to `dst'
@@ -279,11 +281,15 @@ void run_container_union(const run_container_t *src_1,
     const bool if2 = run_container_is_full(src_2);
     if (if1 || if2) {
         if (if1) {
-            run_container_copy(src_1, dst);
+            abort_if_none (
+                run_container_copy(src_1, dst)
+            );
             return;
         }
         if (if2) {
-            run_container_copy(src_2, dst);
+            abort_if_none (
+                run_container_copy(src_2, dst)
+            );
             return;
         }
     }
@@ -341,7 +347,9 @@ void run_container_union_inplace(run_container_t *src_1,
             return;
         }
         if (if2) {
-            run_container_copy(src_2, src_1);
+            abort_if_none (
+                run_container_copy(src_2, src_1)
+            );
             return;
         }
     }
@@ -444,11 +452,15 @@ void run_container_intersection(const run_container_t *src_1,
     const bool if2 = run_container_is_full(src_2);
     if (if1 || if2) {
         if (if1) {
-            run_container_copy(src_2, dst);
+            abort_if_none (
+                run_container_copy(src_2, dst)
+            );
             return;
         }
         if (if2) {
-            run_container_copy(src_1, dst);
+            abort_if_none (
+                run_container_copy(src_1, dst)
+            );
             return;
         }
     }

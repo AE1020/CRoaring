@@ -1133,7 +1133,10 @@ static inline Fallible(container_t *)
                     result = run_container_create()
                 );
                 *result_type = RUN_CONTAINER_TYPE;
-                run_container_copy(downcast c2, downcast result);
+                if (is_none(run_container_copy(downcast c2, downcast result))) {
+                    run_container_free(downcast result);
+                    return nullptr;
+                }
                 return result;
             }
             return_if_none (
@@ -1150,7 +1153,10 @@ static inline Fallible(container_t *)
                     result = run_container_create()
                 );
                 *result_type = RUN_CONTAINER_TYPE;
-                run_container_copy(downcast c1, downcast result);
+                if (is_none(run_container_copy(downcast c1, downcast result))) {
+                    run_container_free(downcast result);
+                    return nullptr;
+                }
                 return result;
             }
             return_if_none (
@@ -1262,7 +1268,10 @@ static inline Fallible(container_t *)
                     result = run_container_create()
                 );
                 *result_type = RUN_CONTAINER_TYPE;
-                run_container_copy(downcast c2, downcast result);
+                if (is_none(run_container_copy(downcast c2, downcast result))) {
+                    run_container_free(downcast result);
+                    return nullptr;
+                }
                 return result;
             }
             return_if_none (
@@ -1279,7 +1288,10 @@ static inline Fallible(container_t *)
                     result = run_container_create()
                 );
                 *result_type = RUN_CONTAINER_TYPE;
-                run_container_copy(downcast c1, downcast result);
+                if (is_none(run_container_copy(downcast c1, downcast result))) {
+                    run_container_free(downcast result);
+                    return nullptr;
+                }
                 return result;
             }
             return_if_none (
@@ -1383,7 +1395,10 @@ static inline Fallible(container_t *)
                     result = run_container_create()
                 );
                 *result_type = RUN_CONTAINER_TYPE;
-                run_container_copy(downcast c2, downcast result);
+                if (is_none(run_container_copy(downcast c2, downcast result))) {
+                    run_container_free(downcast result);
+                    return nullptr;
+                }
                 return result;
             }
             run_bitset_container_union(downcast c2, downcast c1,
@@ -1500,7 +1515,10 @@ static inline Fallible(container_t *)
                     result = run_container_create()
                 );
                 *result_type = RUN_CONTAINER_TYPE;
-                run_container_copy(downcast c2, downcast result);
+                if (is_none(run_container_copy(downcast c2, downcast result))) {
+                    run_container_free(downcast result);
+                    return nullptr;
+                }
                 return result;
             }
             run_bitset_container_lazy_union(downcast c2, downcast c1,

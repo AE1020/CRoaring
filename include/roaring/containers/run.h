@@ -339,8 +339,12 @@ static inline bool run_container_empty(const run_container_t *run) {
     return run->n_runs == 0;  // runs never empty
 }
 
-/* Copy one container into another. We assume that they are distinct. */
-void run_container_copy(const run_container_t *src, run_container_t *dst);
+/* Copy one container into another. We assume that they are distinct.
+ *
+ * Returns none (false) if growing dst fails, in which case dst is unchanged.
+ */
+Fallible(bool)
+    run_container_copy(const run_container_t *src, run_container_t *dst);
 
 /**
  * Append run described by vl to the run container, possibly merging.

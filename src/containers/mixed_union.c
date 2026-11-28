@@ -68,7 +68,9 @@ void array_run_container_union(const array_container_t *src_1,
                                const run_container_t *src_2,
                                run_container_t *dst) {
     if (run_container_is_full(src_2)) {
-        run_container_copy(src_2, dst);
+        abort_if_none (
+            run_container_copy(src_2, dst)
+        );
         return;
     }
     // TODO: see whether the "2*" is spurious

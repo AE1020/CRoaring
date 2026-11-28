@@ -458,9 +458,13 @@ bool run_container_intersect(const run_container_t *src_1,
 
 /* Compute the symmetric difference of `src_1' and `src_2' and write the result
  * to `dst'
- * It is assumed that `dst' is distinct from both `src_1' and `src_2'. */
-void run_container_xor(const run_container_t *src_1,
-                       const run_container_t *src_2, run_container_t *dst);
+ * It is assumed that `dst' is distinct from both `src_1' and `src_2'.
+ *
+ * Returns none (false) if growing dst fails, in which case dst is unchanged.
+ */
+Fallible(bool)
+    run_container_xor(const run_container_t *src_1,
+                      const run_container_t *src_2, run_container_t *dst);
 
 /*
  * Write out the 16-bit integers contained in this container as a list of 32-bit

@@ -404,14 +404,15 @@ Fallible(bool) run_container_union_inplace(run_container_t *src_1,
  * to `dst'
  * It is assumed that `dst' is distinct from both `src_1' and `src_2'. */
 CROARING_ALLOW_UNALIGNED
-void run_container_xor(const run_container_t *src_1,
-                       const run_container_t *src_2, run_container_t *dst) {
+Fallible(bool)
+    run_container_xor(const run_container_t *src_1,
+                      const run_container_t *src_2, run_container_t *dst) {
     // don't bother to convert xor with full range into negation
     // since negation is implemented similarly
 
     const int32_t neededcapacity = src_1->n_runs + src_2->n_runs;
     if (dst->capacity < neededcapacity)
-        abort_if_none (
+        return_if_none (
             run_container_grow(dst, neededcapacity, false)
         );
 
@@ -443,6 +444,7 @@ void run_container_xor(const run_container_t *src_1,
         pos2++;
     }
     dst->n_runs = n_out;
+    return true;
 }
 
 /* Compute the intersection of src_1 and src_2 and write the result to

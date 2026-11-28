@@ -1627,7 +1627,9 @@ void register_store_loops(std::vector<Entry> &out) {
         "run_container_xor() of 2048 runs of 11 values and 2730 runs of 6 "
         "values, into a preallocated run container.",
         [](S *s) -> int64_t {
-            run_container_xor(s->runs1, s->runs2, s->run_out);
+            abort_if_none (
+                run_container_xor(s->runs1, s->runs2, s->run_out)
+            );
             return s->run_out->n_runs;
         });
 }

@@ -583,7 +583,9 @@ DEFINE_TEST(test_art_iterator_erase) {
         assert_key_eq(iterator.key, (art_key_chunk_t*)keys[i].data());
         assert_true(*iterator.value == values[i]);
         art_val_t erased_val;
-        assert_true(art_iterator_erase(&iterator, &erased_val));
+        bool erased;
+        assert_true(art_iterator_erase(&iterator, &erased_val, &erased));
+        assert_true(erased);
         assert_true(erased_val == values[i]);
         assert_art_valid(&art);
         assert_false(art_find(&art, (art_key_chunk_t*)keys[i].data()));

@@ -222,10 +222,14 @@ Fallible(bool) art_iterator_insert(art_iterator_t *iterator,
 /**
  * Erase the value pointed at by the iterator. Moves the iterator to the next
  * leaf.
- * Returns true if a value was erased. Sets `*erased_val` to the value erased,
- * if any.
+ * Sets `*erased` to true if a value was erased. Sets `*erased_val` to the value
+ * erased, if any.
+ *
+ * Returns none if an allocation fails (erasing can shrink a node, which needs
+ * a new smaller one), in which case the ART and the iterator are unchanged.
  */
-bool art_iterator_erase(art_iterator_t *iterator, art_val_t *erased_val);
+Fallible(bool) art_iterator_erase(art_iterator_t *iterator,
+                                  art_val_t *erased_val, bool *erased);
 
 /**
  * Ensures the ART has room for at least `num_leaves` leaves in total before

@@ -1197,7 +1197,10 @@ void roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
     art_iterator_t it = art_upper_bound(art, min_high48);
     while (it.value != NULL && art_compare_keys(it.key, max_high48) < 0) {
         leaf_t leaf = 0;
-        bool erased = art_iterator_erase(&it, (art_val_t *)&leaf);
+        bool erased;
+        abort_if_none (
+            art_iterator_erase(&it, (art_val_t *)&leaf, &erased)
+        );
         assert(erased);
         NEEDFUL_UNUSED(erased);
         container_free(get_container(r, leaf), get_typecode(leaf));
@@ -1751,7 +1754,12 @@ void roaring64_bitmap_and_inplace(roaring64_bitmap_t *r1,
 
                 if (!container_nonzero_cardinality(container2, typecode2)) {
                     container_free(container2, typecode2);
-                    art_iterator_erase(&it1, NULL);
+                    bool erased;
+                    abort_if_none (
+                        art_iterator_erase(&it1, NULL, &erased)
+                    );
+                    assert(erased);
+                    NEEDFUL_UNUSED(erased);
                     remove_container(r1, *leaf1);
                 } else {
                     if (container2 != container) {
@@ -1768,7 +1776,10 @@ void roaring64_bitmap_and_inplace(roaring64_bitmap_t *r1,
         if (!it2_present || compare_result < 0) {
             // Cases 1 and 2a: it1 is the only iterator or is before it2.
             leaf_t leaf = 0;
-            bool erased = art_iterator_erase(&it1, (art_val_t *)&leaf);
+            bool erased;
+            abort_if_none (
+                art_iterator_erase(&it1, (art_val_t *)&leaf, &erased)
+            );
             assert(erased);
             NEEDFUL_UNUSED(erased);
             container_free(get_container(r1, leaf), get_typecode(leaf));
@@ -2087,7 +2098,10 @@ void roaring64_bitmap_xor_inplace(roaring64_bitmap_t *r1,
 
                 if (!container_nonzero_cardinality(container2, typecode2)) {
                     container_free(container2, typecode2);
-                    bool erased = art_iterator_erase(&it1, NULL);
+                    bool erased;
+                    abort_if_none (
+                        art_iterator_erase(&it1, NULL, &erased)
+                    );
                     assert(erased);
                     NEEDFUL_UNUSED(erased);
                     remove_container(r1, *leaf1);
@@ -2228,7 +2242,10 @@ void roaring64_bitmap_andnot_inplace(roaring64_bitmap_t *r1,
 
                 if (!container_nonzero_cardinality(container2, typecode2)) {
                     container_free(container2, typecode2);
-                    bool erased = art_iterator_erase(&it1, NULL);
+                    bool erased;
+                    abort_if_none (
+                        art_iterator_erase(&it1, NULL, &erased)
+                    );
                     assert(erased);
                     NEEDFUL_UNUSED(erased);
                     remove_container(r1, *leaf1);

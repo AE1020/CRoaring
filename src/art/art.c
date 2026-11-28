@@ -2378,26 +2378,32 @@ Fallible(bool) art_iterator_insert(art_iterator_t *iterator,
     return true;
 }
 
-bool art_iterator_erase(art_iterator_t *iterator, art_val_t *erased_val) {
+Fallible(bool) art_iterator_erase(art_iterator_t *iterator,
+                                  art_val_t *erased_val, bool *erased) {
     art_val_t erased_val_local;
     if (erased_val == NULL) {
         erased_val = &erased_val_local;
     }
+    *erased = false;
     if (iterator->value == NULL) {
-        return false;
+        return true;
     }
     art_key_chunk_t initial_key[ART_KEY_BYTES];
     memcpy(initial_key, iterator->key, ART_KEY_BYTES);
 
-    *erased_val = *iterator->value;
-    // Erase the leaf.
-    art_node_free(iterator->art, art_iterator_node(iterator),
-                  art_ref_typecode(art_iterator_ref(iterator)));
+    const art_val_t value = *iterator->value;
+    // The leaf is freed once it has been removed from its parent, which can
+    // fail.
+    const art_ref_t leaf_ref = art_iterator_ref(iterator);
     bool went_up = art_iterator_up(iterator);
     if (!went_up) {
         // We're erasing the root.
+        art_node_free(iterator->art, art_deref(iterator->art, leaf_ref),
+                      CROARING_ART_LEAF_TYPE);
         iterator->art->root = CROARING_ART_NULL_REF;
         art_iterator_invalid_loc(iterator);
+        *erased_val = value;
+        *erased = true;
         return true;
     }
 
@@ -2408,11 +2414,18 @@ bool art_iterator_erase(art_iterator_t *iterator, art_val_t *erased_val) {
     art_key_chunk_t key_chunk_in_parent =
         iterator->key[iterator->depth + parent_node->prefix_size];
     art_ref_t new_parent_ref;
-    abort_if_none (
-        new_parent_ref =
-            art_node_erase(iterator->art, parent_node,
-                           art_ref_typecode(parent_ref), key_chunk_in_parent)
-    );
+    if (is_none(new_parent_ref = art_node_erase(iterator->art, parent_node,
+                                                art_ref_typecode(parent_ref),
+                                                key_chunk_in_parent))) {
+        // The ART is unchanged; put the iterator back on the leaf.
+        iterator->frame = 0;
+        iterator->depth = 0;
+        art_node_iterator_lower_bound(iterator->art->root, iterator,
+                                      initial_key);
+        return false;
+    }
+    art_node_free(iterator->art, art_deref(iterator->art, leaf_ref),
+                  CROARING_ART_LEAF_TYPE);
 
     if (new_parent_ref != parent_ref) {
         // Replace the pointer to the inner node we erased from in its
@@ -2439,6 +2452,8 @@ bool art_iterator_erase(art_iterator_t *iterator, art_val_t *erased_val) {
     // first greater key if it exists. This can likely be mildly faster if
     // we instead start from the current position.
     art_node_iterator_lower_bound(iterator->art->root, iterator, initial_key);
+    *erased_val = value;
+    *erased = true;
     return true;
 }
 

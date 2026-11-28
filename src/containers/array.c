@@ -214,7 +214,9 @@ void array_container_copy(const array_container_t *src,
 void array_container_add_from_range(array_container_t *arr, uint32_t min,
                                     uint32_t max, uint16_t step) {
     for (uint32_t value = min; value < max; value += step) {
-        array_container_append(arr, value);
+        abort_if_none (
+            array_container_append(arr, value)
+        );
     }
 }
 

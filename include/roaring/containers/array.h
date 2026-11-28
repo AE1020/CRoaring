@@ -270,18 +270,23 @@ void array_container_andnot(const array_container_t *array_1,
                             array_container_t *out);
 
 /* Append x to the set. Assumes that the value is larger than any preceding
- * values.  */
-static inline void array_container_append(array_container_t *arr,
-                                          uint16_t pos) {
+ * values.
+ *
+ * Returns none (false) if growing the array fails, in which case the container
+ * is unchanged.
+ */
+static inline Fallible(bool)
+    array_container_append(array_container_t *arr, uint16_t pos) {
     const int32_t capacity = arr->capacity;
 
     if (array_container_full(arr)) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(arr, capacity + 1, true)
         );
     }
 
     arr->array[arr->cardinality++] = pos;
+    return true;
 }
 
 /**
@@ -299,7 +304,9 @@ static inline int array_container_try_add(array_container_t *arr,
     // best case, we can append.
     if ((array_container_empty(arr) || arr->array[cardinality - 1] < value) &&
         cardinality < max_cardinality) {
-        array_container_append(arr, value);
+        abort_if_none (
+            array_container_append(arr, value)
+        );
         return 1;
     }
 

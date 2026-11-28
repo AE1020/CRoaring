@@ -1841,8 +1841,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            array_run_container_lazy_xor(downcast c1, downcast c2,
-                                         downcast result);
+            if (is_none(array_run_container_lazy_xor(downcast c1, downcast c2,
+                                                     downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = RUN_CONTAINER_TYPE;
             // next line skipped since we are lazy
             // result = convert_run_to_efficient_container(result, result_type);
@@ -1852,8 +1855,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            array_run_container_lazy_xor(downcast c2, downcast c1,
-                                         downcast result);
+            if (is_none(array_run_container_lazy_xor(downcast c2, downcast c1,
+                                                     downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = RUN_CONTAINER_TYPE;
             // next line skipped since we are lazy
             // result = convert_run_to_efficient_container(result, result_type);

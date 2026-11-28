@@ -323,7 +323,8 @@ DEFINE_TEST(array_bitset_run_lazy_xor_test) {
     assert_int_equal(cx, bitset_container_compute_cardinality(downcast ans));
     bitset_container_free(downcast ans);
 
-    array_run_container_lazy_xor(A1, R2, RX);  // destroys content of RX
+    assert_true(
+        array_run_container_lazy_xor(A1, R2, RX));  // destroys content of RX
     assert_int_equal(cx, run_container_cardinality(RX));
 
     array_container_free(A1);

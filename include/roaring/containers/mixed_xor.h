@@ -107,11 +107,13 @@ Fallible(container_t *)
 /* Dst is a valid run container. (Can it be src_2? Let's say not.)
  * Leaves result as run container, even if other options are
  * smaller.
+ *
+ * Returns none (false) if growing dst fails, in which case dst is unchanged.
  */
 
-void array_run_container_lazy_xor(const array_container_t *src_1,
-                                  const run_container_t *src_2,
-                                  run_container_t *dst);
+Fallible(bool) array_run_container_lazy_xor(const array_container_t *src_1,
+                                            const run_container_t *src_2,
+                                            run_container_t *dst);
 
 /* The result can be any kind of container (*result_type says which).
  */

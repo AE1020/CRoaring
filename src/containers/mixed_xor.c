@@ -133,7 +133,11 @@ Fallible(container_t *) array_run_container_xor(const array_container_t *src_1,
         return_if_none (
             ans = run_container_create()
         );
-        array_run_container_lazy_xor(src_1, src_2, ans);  // keeps runs.
+        // keeps runs.
+        if (is_none(array_run_container_lazy_xor(src_1, src_2, ans))) {
+            run_container_free(ans);
+            return nullptr;
+        }
         uint8_t typecode_after;
         dst = convert_run_to_efficient_container_and_free(ans, &typecode_after);
         *result_type = cast(typecode_t, typecode_after);
@@ -181,10 +185,10 @@ Fallible(container_t *) array_run_container_xor(const array_container_t *src_1,
  * smaller.
  */
 
-void array_run_container_lazy_xor(const array_container_t *src_1,
-                                  const run_container_t *src_2,
-                                  run_container_t *dst) {
-    abort_if_none (
+Fallible(bool) array_run_container_lazy_xor(const array_container_t *src_1,
+                                            const run_container_t *src_2,
+                                            run_container_t *dst) {
+    return_if_none (
         run_container_grow(dst, src_1->cardinality + src_2->n_runs, false)
     );
     int32_t rlepos = 0;
@@ -211,6 +215,7 @@ void array_run_container_lazy_xor(const array_container_t *src_1,
                                              src_2->runs[rlepos].length);
         rlepos++;
     }
+    return true;
 }
 
 /* The result can be any kind of container (*result_type says which).

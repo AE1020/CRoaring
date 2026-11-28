@@ -2624,50 +2624,64 @@ static Fallible(bool)
  * not found in the bitmap, a new container is created. Deletes the leaf and
  * associated container if the negation results in an empty range.
  */
-static void roaring64_flip_leaf_inplace(roaring64_bitmap_t *r, uint8_t high48[],
-                                        uint32_t min, uint32_t max) {
+// Returns none if an allocation fails, in which case r is unchanged.
+static Fallible(bool)
+    roaring64_flip_leaf_inplace(roaring64_bitmap_t *r, uint8_t high48[],
+                                uint32_t min, uint32_t max) {
     leaf_t *leaf = (leaf_t *)art_find(&r->art, high48);
     container_t *container2;
     uint8_t typecode2;
     if (leaf == NULL) {  // No container at this key, insert a full container
-        abort_if_none (
+        return_if_none (
             container2 = container_range_of_ones(min, max, &typecode2)
         );
         leaf_t new_leaf;
-        abort_if_none (
-            new_leaf = add_container(r, container2, typecode2)
-        );
-        abort_if_none (
-            art_insert(&r->art, high48, (art_val_t)new_leaf)
-        );
-        return;
+        if (is_none(new_leaf = add_container(r, container2, typecode2))) {
+            container_free(container2, typecode2);
+            return false;
+        }
+        if (is_none(art_insert(&r->art, high48, (art_val_t)new_leaf))) {
+            remove_container(r, new_leaf);
+            container_free(container2, typecode2);
+            return false;
+        }
+        return true;
     }
 
-    if (min == 0 && max > 0xFFFF) {  // Flip whole container
-        abort_if_none (
-            container2 = container_inot(get_container(r, *leaf),
-                                        get_typecode(*leaf), &typecode2)
-        );
-    } else {  // Partially flip a container
-        abort_if_none (
-            container2 = container_inot_range(
-                get_container(r, *leaf), get_typecode(*leaf),
-                min, max, &typecode2)
-        );
-    }
-
-    if (container_nonzero_cardinality(container2, typecode2)) {
-        replace_container(r, leaf, container2, typecode2);
-    } else {
+    container_t *container = get_container(r, *leaf);
+    uint8_t typecode = get_typecode(*leaf);
+    // If the container holds exactly [min, max), the flip would empty it, and
+    // the leaf would have to be erased after the container was consumed.
+    // Erasing can fail, so that case is found first and the leaf erased
+    // before anything changes.  The check costs no more than the flip: the
+    // cardinality is O(1) except for runs, where the flip is O(runs) too.
+    if ((uint32_t)container_get_cardinality(container, typecode) == max - min &&
+        container_contains_range(container, min, max, typecode)) {
+        leaf_t erased_leaf = *leaf;
         bool erased;
-        abort_if_none (
+        return_if_none (
             art_erase(&r->art, high48, NULL, &erased)
         );
         assert(erased);
         NEEDFUL_UNUSED(erased);
-        container_free(container2, typecode2);
-        remove_container(r, *leaf);
+        container_free(container, typecode);
+        remove_container(r, erased_leaf);
+        return true;
     }
+
+    if (min == 0 && max > 0xFFFF) {  // Flip whole container
+        return_if_none (
+            container2 = container_inot(container, typecode, &typecode2)
+        );
+    } else {  // Partially flip a container
+        return_if_none (
+            container2 =
+                container_inot_range(container, typecode, min, max, &typecode2)
+        );
+    }
+    assert(container_nonzero_cardinality(container2, typecode2));
+    replace_container(r, leaf, container2, typecode2);
+    return true;
 }
 
 roaring64_bitmap_t *roaring64_bitmap_flip(const roaring64_bitmap_t *r,
@@ -2789,8 +2803,10 @@ void roaring64_bitmap_flip_closed_inplace(roaring64_bitmap_t *r, uint64_t min,
             max_container = max_low16 + 1;  // Exclusive.
         }
 
-        roaring64_flip_leaf_inplace(r, current_high48_key, min_container,
-                                    max_container);
+        abort_if_none (
+            roaring64_flip_leaf_inplace(r, current_high48_key, min_container,
+                                        max_container)
+        );
     }
 }
 

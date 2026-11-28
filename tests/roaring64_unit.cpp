@@ -4349,6 +4349,46 @@ DEFINE_TEST(test_fallible_flag) {
     roaring64_bitmap_free(r);
 }
 
+// Every bitmap computed from others gets the setting of the first one.
+void check_fallible_inherited(roaring64_bitmap_t* r1, roaring64_bitmap_t* r2,
+                              bool expected) {
+    roaring64_bitmap_t* results[] = {
+        roaring64_bitmap_copy(r1),          roaring64_bitmap_and(r1, r2),
+        roaring64_bitmap_or(r1, r2),        roaring64_bitmap_xor(r1, r2),
+        roaring64_bitmap_andnot(r1, r2),    roaring64_bitmap_flip(r1, 0, 100),
+        roaring64_bitmap_add_offset(r1, 7),
+    };
+    for (roaring64_bitmap_t* result : results) {
+        assert_true(roaring64_bitmap_get_fallible(result) == expected);
+        roaring64_bitmap_free(result);
+    }
+}
+
+DEFINE_TEST(test_fallible_inherited) {
+    roaring64_bitmap_t* some = roaring64_bitmap_from_range(0, 1000, 3);
+    roaring64_bitmap_t* other = roaring64_bitmap_from_range(500, 70000, 5);
+    roaring64_bitmap_set_fallible(some, true);
+    check_fallible_inherited(some, other, true);
+    check_fallible_inherited(other, some, false);
+
+    // overwrite() keeps the destination's setting.
+    roaring64_bitmap_overwrite(some, other);
+    assert_true(roaring64_bitmap_get_fallible(some));
+    roaring64_bitmap_overwrite(other, some);
+    assert_false(roaring64_bitmap_get_fallible(other));
+
+    // move_from_roaring32() takes the 32-bit bitmap's setting.
+    roaring_bitmap_t* r32 = roaring_bitmap_from_range(0, 100, 1);
+    roaring_bitmap_set_fallible(r32, true);
+    roaring64_bitmap_t* moved = roaring64_bitmap_move_from_roaring32(r32);
+    assert_true(roaring64_bitmap_get_fallible(moved));
+    roaring64_bitmap_free(moved);
+    roaring_bitmap_free(r32);
+
+    roaring64_bitmap_free(some);
+    roaring64_bitmap_free(other);
+}
+
 // Adding isolated values to a run container must not fragment it into more
 // runs than a bitset is worth: it converts on its own, so the bitmap stays
 // compact. run_optimize then returns false and preserves equality.
@@ -4481,6 +4521,7 @@ int main() {
         cmocka_unit_test(test_iterator_move_to_uint64_max),
         cmocka_unit_test(test_iteration_order_unsigned),
         cmocka_unit_test(test_fallible_flag),
+        cmocka_unit_test(test_fallible_inherited),
         cmocka_unit_test(test_run_optimize_recovers_space),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);

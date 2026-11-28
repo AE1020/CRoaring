@@ -604,6 +604,13 @@ void roaring64_bitmap_set_fallible(roaring64_bitmap_t *r, bool fallible) {
     }
 }
 
+// A bitmap computed from others gets the fallible setting of the first one
+// (see roaring64_bitmap_set_fallible()).
+static inline void inherit_fallible64(roaring64_bitmap_t *r,
+                                      const roaring64_bitmap_t *from) {
+    roaring64_bitmap_set_fallible(r, roaring64_bitmap_get_fallible(from));
+}
+
 // Frees every container of `r` and its ART, leaving `r` empty but keeping its
 // slot arrays.  Goes by the slots, so a container that has a slot but no leaf
 // yet is freed too.
@@ -723,6 +730,7 @@ static Fallible(bool)
 
 roaring64_bitmap_t *roaring64_bitmap_copy(const roaring64_bitmap_t *r) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
+    inherit_fallible64(result, r);
     abort_if_none (
         copy_into_empty(result, r)
     );
@@ -736,7 +744,8 @@ void roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
     }
 
     clear_contents(dest);
-    dest->flags = 0;
+    // dest keeps its owner's fallible setting.
+    dest->flags &= ROARING_FLAG_FALLIBLE;
     abort_if_none (
         copy_into_empty(dest, src)
     );
@@ -798,6 +807,8 @@ static Fallible(bool)
 roaring64_bitmap_t *roaring64_bitmap_move_from_roaring32(
     roaring_bitmap_t *bitmap32) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
+    roaring64_bitmap_set_fallible(result,
+                                  roaring_bitmap_get_fallible(bitmap32));
 
     abort_if_none (
         move_from_roaring32_offset(result, bitmap32, 0)
@@ -1924,6 +1935,7 @@ bool roaring64_bitmap_is_strict_subset(const roaring64_bitmap_t *r1,
 roaring64_bitmap_t *roaring64_bitmap_and(const roaring64_bitmap_t *r1,
                                          const roaring64_bitmap_t *r2) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
+    inherit_fallible64(result, r1);
 
     art_iterator_t it1 = art_init_iterator((art_t *)&r1->art, /*first=*/true);
     art_iterator_t it2 = art_init_iterator((art_t *)&r2->art, /*first=*/true);
@@ -2137,6 +2149,7 @@ double roaring64_bitmap_jaccard_index(const roaring64_bitmap_t *r1,
 roaring64_bitmap_t *roaring64_bitmap_or(const roaring64_bitmap_t *r1,
                                         const roaring64_bitmap_t *r2) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
+    inherit_fallible64(result, r1);
     // The result has at least max(n1, n2) containers and at most n1 + n2, so
     // reserving the upper bound is at most a 2x overestimate.
     abort_if_none (
@@ -2286,6 +2299,7 @@ void roaring64_bitmap_or_inplace(roaring64_bitmap_t *r1,
 roaring64_bitmap_t *roaring64_bitmap_xor(const roaring64_bitmap_t *r1,
                                          const roaring64_bitmap_t *r2) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
+    inherit_fallible64(result, r1);
 
     art_iterator_t it1 = art_init_iterator((art_t *)&r1->art, /*first=*/true);
     art_iterator_t it2 = art_init_iterator((art_t *)&r2->art, /*first=*/true);
@@ -2452,6 +2466,7 @@ void roaring64_bitmap_xor_inplace(roaring64_bitmap_t *r1,
 roaring64_bitmap_t *roaring64_bitmap_andnot(const roaring64_bitmap_t *r1,
                                             const roaring64_bitmap_t *r2) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
+    inherit_fallible64(result, r1);
 
     art_iterator_t it1 = art_init_iterator((art_t *)&r1->art, /*first=*/true);
     art_iterator_t it2 = art_init_iterator((art_t *)&r2->art, /*first=*/true);
@@ -2717,6 +2732,7 @@ roaring64_bitmap_t *roaring64_bitmap_flip_closed(const roaring64_bitmap_t *r1,
     uint64_t max_high48_bits = (max & 0xFFFFFFFFFFFF0000ULL) >> 16;
 
     roaring64_bitmap_t *r2 = roaring64_bitmap_create();
+    inherit_fallible64(r2, r1);
     art_iterator_t it = art_init_iterator((art_t *)&r1->art, /*first=*/true);
 
     // Copy the containers before min unchanged.
@@ -2829,6 +2845,7 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
     }
 
     roaring64_bitmap_t *answer = roaring64_bitmap_create();
+    inherit_fallible64(answer, r);
 
     // Decompose the offset into a signed container-level shift and an
     // intra-container shift. For negative offsets the low 16 bits wrap: e.g.

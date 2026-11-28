@@ -202,18 +202,23 @@ Fallible(bool) run_container_grow(run_container_t *run, int32_t min, bool copy);
 
 /**
  * Moves the data so that we can write data at index
+ *
+ * Returns none (false) if growing the array fails, in which case the container
+ * is unchanged.
  */
-static inline void makeRoomAtIndex(run_container_t *run, uint16_t index) {
+static inline Fallible(bool)
+    makeRoomAtIndex(run_container_t *run, uint16_t index) {
     /* This function calls realloc + memmove sequentially to move by one index.
      * Potentially copying twice the array.
      */
     if (run->n_runs + 1 > run->capacity)
-        abort_if_none (
+        return_if_none (
             run_container_grow(run, run->n_runs + 1, true)
         );
     memmove(run->runs + 1 + index, run->runs + index,
             (run->n_runs - index) * sizeof(rle16_t));
     run->n_runs++;
+    return true;
 }
 
 /* Add `pos' to `run'. Returns true if `pos' was not present. */
@@ -242,7 +247,9 @@ static inline bool run_container_remove(run_container_t *run, uint16_t pos) {
             // need to insert
             uint16_t newvalue = pos + 1;
             int32_t newlength = le - offset - 1;
-            makeRoomAtIndex(run, (uint16_t)(index + 1));
+            abort_if_none (
+                makeRoomAtIndex(run, (uint16_t)(index + 1))
+            );
             run->runs[index + 1].value = newvalue;
             run->runs[index + 1].length = (uint16_t)newlength;
             return true;
@@ -664,7 +671,9 @@ static inline void run_container_add_range_nruns(run_container_t *run,
                                                  int32_t nruns_greater) {
     int32_t nruns_common = run->n_runs - nruns_less - nruns_greater;
     if (nruns_common == 0) {
-        makeRoomAtIndex(run, (uint16_t)nruns_less);
+        abort_if_none (
+            makeRoomAtIndex(run, (uint16_t)nruns_less)
+        );
         run->runs[nruns_less].value = (uint16_t)min;
         run->runs[nruns_less].length = (uint16_t)(max - min);
     } else {
@@ -737,7 +746,9 @@ static inline void run_container_remove_range(run_container_t *run,
         // split this run into two adjacent runs
 
         // right subinterval
-        makeRoomAtIndex(run, (uint16_t)(first + 1));
+        abort_if_none (
+            makeRoomAtIndex(run, (uint16_t)(first + 1))
+        );
         run->runs[first + 1].value = (uint16_t)(max + 1);
         run->runs[first + 1].length =
             (uint16_t)((run->runs[first].value + run->runs[first].length) -

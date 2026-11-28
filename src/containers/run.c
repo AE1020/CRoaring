@@ -83,7 +83,9 @@ bool run_container_add(run_container_t *run, uint16_t pos) {
             }
         }
     }
-    makeRoomAtIndex(run, (uint16_t)(index + 1));
+    abort_if_none (
+        makeRoomAtIndex(run, (uint16_t)(index + 1))
+    );
     run->runs[index + 1].value = pos;
     run->runs[index + 1].length = 0;
     return true;

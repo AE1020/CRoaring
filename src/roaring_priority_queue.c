@@ -131,14 +131,18 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
             // none
             // is needed, but it has the benefit of being easy to reason about.
 
-            ra_unshare_container_at_index(&x1->high_low_container,
-                                          (uint16_t)pos1);
+            abort_if_none (
+                ra_unshare_container_at_index(&x1->high_low_container,
+                                              (uint16_t)pos1)
+            );
             container_t *c1 = ra_get_container_at_index(&x1->high_low_container,
                                                         (uint16_t)pos1, &type1);
             assert(type1 != SHARED_CONTAINER_TYPE);
 
-            ra_unshare_container_at_index(&x2->high_low_container,
-                                          (uint16_t)pos2);
+            abort_if_none (
+                ra_unshare_container_at_index(&x2->high_low_container,
+                                              (uint16_t)pos2)
+            );
             container_t *c2 = ra_get_container_at_index(&x2->high_low_container,
                                                         (uint16_t)pos2, &type2);
             assert(type2 != SHARED_CONTAINER_TYPE);

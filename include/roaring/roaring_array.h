@@ -289,14 +289,19 @@ uint32_t ra_portable_header_size_from_counts(int32_t num_containers,
 /**
  * If the container at the index i is share, unshare it (creating a local
  * copy if needed).
+ *
+ * Returns none (false) if the copy can't be allocated, in which case the
+ * container at index i is unchanged.
  */
-static inline void ra_unshare_container_at_index(roaring_array_t *ra,
-                                                 uint16_t i) {
+static inline Fallible(bool)
+    ra_unshare_container_at_index(roaring_array_t *ra, uint16_t i) {
     assert(i < ra->size);
-    abort_if_none (
-        ra->containers[i] =
-            get_writable_copy_if_shared(ra->containers[i], &ra->typecodes[i])
+    container_t *c;
+    return_if_none (
+        c = get_writable_copy_if_shared(ra->containers[i], &ra->typecodes[i])
     );
+    ra->containers[i] = c;
+    return true;
 }
 
 /**

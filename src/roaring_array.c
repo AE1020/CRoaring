@@ -27,8 +27,8 @@ extern inline container_t *ra_get_container_at_index(const roaring_array_t *ra,
                                                      uint16_t i,
                                                      uint8_t *typecode);
 
-extern inline void ra_unshare_container_at_index(roaring_array_t *ra,
-                                                 uint16_t i);
+extern inline Fallible(bool)
+    ra_unshare_container_at_index(roaring_array_t *ra, uint16_t i);
 
 extern inline void ra_replace_key_and_container_at_index(roaring_array_t *ra,
                                                          int32_t i,

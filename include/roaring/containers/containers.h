@@ -2529,8 +2529,10 @@ static inline Fallible(container_t *)
                 return run_container_create_range(0, INT32_C(0x10000));
             } else if (union_cardinality <= DEFAULT_MAX_SIZE) {
                 *result_type = ARRAY_CONTAINER_TYPE;
-                array_container_add_range_nvals(array, min, max, nvals_less,
-                                                nvals_greater);
+                return_if_none (
+                    array_container_add_range_nvals(array, min, max, nvals_less,
+                                                    nvals_greater)
+                );
                 return array;
             } else {
                 *result_type = BITSET_CONTAINER_TYPE;

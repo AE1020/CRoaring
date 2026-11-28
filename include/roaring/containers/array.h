@@ -563,14 +563,17 @@ inline int array_container_index_equalorlarger(const array_container_t *arr,
  * Adds all values in range [min,max] using hint:
  *   nvals_less is the number of array values less than $min
  *   nvals_greater is the number of array values greater than $max
+ *
+ * Returns none (false) if growing the array fails, in which case the container
+ * is unchanged.
  */
-static inline void array_container_add_range_nvals(array_container_t *array,
-                                                   uint32_t min, uint32_t max,
-                                                   int32_t nvals_less,
-                                                   int32_t nvals_greater) {
+static inline Fallible(bool)
+    array_container_add_range_nvals(array_container_t *array, uint32_t min,
+                                    uint32_t max, int32_t nvals_less,
+                                    int32_t nvals_greater) {
     int32_t union_cardinality = nvals_less + (max - min + 1) + nvals_greater;
     if (union_cardinality > array->capacity) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(array, union_cardinality, true)
         );
     }
@@ -581,6 +584,7 @@ static inline void array_container_add_range_nvals(array_container_t *array,
         array->array[nvals_less + i] = (uint16_t)(min + i);
     }
     array->cardinality = union_cardinality;
+    return true;
 }
 
 /**

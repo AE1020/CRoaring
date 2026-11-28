@@ -450,8 +450,21 @@ bool roaring_bitmap_add(roaring_bitmap_t *r, uint32_t x);
 /**
  * Add value x
  * Returns true if a new value was added, false if the value already existed.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever roaring_bitmap_set_fallible() says.  roaring_bitmap_insert() does
+ * the same and can report it.
  */
 bool roaring_bitmap_add_checked(roaring_bitmap_t *r, uint32_t x);
+
+/**
+ * Add value x, setting `*inserted` to whether it was absent.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * roaring_bitmap_set_fallible()) and `*inserted` are left as they were, and
+ * false is returned; otherwise the program aborts.
+ */
+bool roaring_bitmap_insert(roaring_bitmap_t *r, uint32_t x, bool *inserted);
 
 /**
  * Add all values in range [min, max]

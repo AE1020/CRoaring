@@ -1964,7 +1964,9 @@ void roaring64_bitmap_or_inplace(roaring64_bitmap_t *r1,
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
             leaf_t result_leaf =
                 copy_leaf_container(r2, r1, (leaf_t)*it2.value);
-            art_iterator_insert(&it1, it2.key, (art_val_t)result_leaf);
+            abort_if_none (
+                art_iterator_insert(&it1, it2.key, (art_val_t)result_leaf)
+            );
             art_iterator_next(&it2);
         }
     }
@@ -2108,7 +2110,9 @@ void roaring64_bitmap_xor_inplace(roaring64_bitmap_t *r1,
             leaf_t result_leaf =
                 copy_leaf_container(r2, r1, (leaf_t)*it2.value);
             if (it1_present) {
-                art_iterator_insert(&it1, it2.key, (art_val_t)result_leaf);
+                abort_if_none (
+                    art_iterator_insert(&it1, it2.key, (art_val_t)result_leaf)
+                );
                 art_iterator_next(&it1);
             } else {
                 abort_if_none (

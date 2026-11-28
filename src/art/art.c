@@ -2356,16 +2356,26 @@ art_iterator_t art_upper_bound(art_t *art, const art_key_chunk_t *key) {
     return iterator;
 }
 
-void art_iterator_insert(art_iterator_t *iterator, const art_key_chunk_t *key,
-                         art_val_t val) {
+Fallible(bool) art_iterator_insert(art_iterator_t *iterator,
+                                   const art_key_chunk_t *key, art_val_t val) {
     // TODO: This can likely be faster.
-    abort_if_none (
-        art_insert(iterator->art, key, val)
-    );
+    if (is_none(art_insert(iterator->art, key, val))) {
+        // The keys are as they were, but the leaf the iterator points to
+        // may have moved: find it again.
+        if (iterator->value != NULL) {
+            art_key_chunk_t at[ART_KEY_BYTES];
+            memcpy(at, iterator->key, ART_KEY_BYTES);
+            iterator->frame = 0;
+            iterator->depth = 0;
+            art_node_iterator_lower_bound(iterator->art->root, iterator, at);
+        }
+        return false;
+    }
     assert(iterator->art->root != CROARING_ART_NULL_REF);
     iterator->frame = 0;
     iterator->depth = 0;
     art_node_iterator_lower_bound(iterator->art->root, iterator, key);
+    return true;
 }
 
 bool art_iterator_erase(art_iterator_t *iterator, art_val_t *erased_val) {

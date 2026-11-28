@@ -212,9 +212,12 @@ bool art_iterator_lower_bound(art_iterator_t *iterator,
 
 /**
  * Insert the value and positions the iterator at the key.
+ *
+ * Returns none if an allocation fails, in which case the ART's contents are
+ * unchanged and the iterator is at the key it was at.
  */
-void art_iterator_insert(art_iterator_t *iterator, const art_key_chunk_t *key,
-                         art_val_t val);
+Fallible(bool) art_iterator_insert(art_iterator_t *iterator,
+                                   const art_key_chunk_t *key, art_val_t val);
 
 /**
  * Erase the value pointed at by the iterator. Moves the iterator to the next

@@ -1289,12 +1289,14 @@ static Fallible(bool)
 /**
  * Extends the array of nodes of the given typecode. Invalidates pointers into
  * the array obtained by `art_deref`.
+ *
+ * Returns none if the allocation fails, in which case the array is unchanged.
  */
-static void art_extend(art_t *art, art_typecode_t typecode) {
+static Fallible(bool) art_extend(art_t *art, art_typecode_t typecode) {
     uint64_t size = art->first_free[typecode];
     uint64_t capacity = art->capacities[typecode];
     if (size < capacity) {
-        return;
+        return true;
     }
     uint64_t new_capacity;
     if (capacity == 0) {
@@ -1304,9 +1306,7 @@ static void art_extend(art_t *art, art_typecode_t typecode) {
     } else {
         new_capacity = 5 * capacity / 4;
     }
-    abort_if_none (
-        art_grow_to(art, typecode, new_capacity)
-    );
+    return art_grow_to(art, typecode, new_capacity);
 }
 
 /**
@@ -1325,7 +1325,9 @@ static uint64_t art_next_free(const art_t *art, art_typecode_t typecode) {
 static uint64_t art_allocate_index(art_t *art, art_typecode_t typecode) {
     uint64_t first_free = art->first_free[typecode];
     if (first_free == art->capacities[typecode]) {
-        art_extend(art, typecode);
+        abort_if_none (
+            art_extend(art, typecode)
+        );
         art->first_free[typecode]++;
         return first_free;
     }

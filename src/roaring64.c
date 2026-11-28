@@ -447,17 +447,21 @@ static void remove_container(roaring64_bitmap_t *r, leaf_t leaf) {
 }
 
 // Copies the container referenced by `leaf` from `r1` to `r2`.
-static inline leaf_t copy_leaf_container(const roaring64_bitmap_t *r1,
-                                         roaring64_bitmap_t *r2, leaf_t leaf) {
+//
+// Returns none if an allocation fails, in which case `r2` is unchanged.
+static inline Fallible(leaf_t)
+    copy_leaf_container(const roaring64_bitmap_t *r1, roaring64_bitmap_t *r2,
+                        leaf_t leaf) {
     uint8_t typecode = get_typecode(leaf);
     container_t *container;
-    abort_if_none (
+    return_if_none (
         container = container_clone(get_container(r1, leaf), typecode)
     );
     leaf_t new_leaf;
-    abort_if_none (
-        new_leaf = add_container(r2, container, typecode)
-    );
+    if (is_none(new_leaf = add_container(r2, container, typecode))) {
+        container_free(container, typecode);
+        return 0;
+    }
     return new_leaf;
 }
 
@@ -2044,16 +2048,22 @@ roaring64_bitmap_t *roaring64_bitmap_or(const roaring64_bitmap_t *r1,
         }
         if ((it1_present && !it2_present) || compare_result < 0) {
             // Cases 1 and 3a: it1 is the only iterator or is before it2.
-            leaf_t result_leaf =
-                copy_leaf_container(r1, result, (leaf_t)*it1.value);
+            leaf_t result_leaf;
+            abort_if_none (
+                result_leaf =
+                    copy_leaf_container(r1, result, (leaf_t)*it1.value)
+            );
             abort_if_none (
                 art_insert(&result->art, it1.key, (art_val_t)result_leaf)
             );
             art_iterator_next(&it1);
         } else if ((!it1_present && it2_present) || compare_result > 0) {
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
-            leaf_t result_leaf =
-                copy_leaf_container(r2, result, (leaf_t)*it2.value);
+            leaf_t result_leaf;
+            abort_if_none (
+                result_leaf =
+                    copy_leaf_container(r2, result, (leaf_t)*it2.value)
+            );
             abort_if_none (
                 art_insert(&result->art, it2.key, (art_val_t)result_leaf)
             );
@@ -2123,8 +2133,10 @@ void roaring64_bitmap_or_inplace(roaring64_bitmap_t *r1,
             art_iterator_next(&it1);
         } else if ((!it1_present && it2_present) || compare_result > 0) {
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
-            leaf_t result_leaf =
-                copy_leaf_container(r2, r1, (leaf_t)*it2.value);
+            leaf_t result_leaf;
+            abort_if_none (
+                result_leaf = copy_leaf_container(r2, r1, (leaf_t)*it2.value)
+            );
             abort_if_none (
                 art_iterator_insert(&it1, it2.key, (art_val_t)result_leaf)
             );
@@ -2185,16 +2197,22 @@ roaring64_bitmap_t *roaring64_bitmap_xor(const roaring64_bitmap_t *r1,
         }
         if ((it1_present && !it2_present) || compare_result < 0) {
             // Cases 1 and 3a: it1 is the only iterator or is before it2.
-            leaf_t result_leaf =
-                copy_leaf_container(r1, result, (leaf_t)*it1.value);
+            leaf_t result_leaf;
+            abort_if_none (
+                result_leaf =
+                    copy_leaf_container(r1, result, (leaf_t)*it1.value)
+            );
             abort_if_none (
                 art_insert(&result->art, it1.key, (art_val_t)result_leaf)
             );
             art_iterator_next(&it1);
         } else if ((!it1_present && it2_present) || compare_result > 0) {
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
-            leaf_t result_leaf =
-                copy_leaf_container(r2, result, (leaf_t)*it2.value);
+            leaf_t result_leaf;
+            abort_if_none (
+                result_leaf =
+                    copy_leaf_container(r2, result, (leaf_t)*it2.value)
+            );
             abort_if_none (
                 art_insert(&result->art, it2.key, (art_val_t)result_leaf)
             );
@@ -2274,8 +2292,10 @@ void roaring64_bitmap_xor_inplace(roaring64_bitmap_t *r1,
             art_iterator_next(&it1);
         } else if ((!it1_present && it2_present) || compare_result > 0) {
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
-            leaf_t result_leaf =
-                copy_leaf_container(r2, r1, (leaf_t)*it2.value);
+            leaf_t result_leaf;
+            abort_if_none (
+                result_leaf = copy_leaf_container(r2, r1, (leaf_t)*it2.value)
+            );
             if (it1_present) {
                 abort_if_none (
                     art_iterator_insert(&it1, it2.key, (art_val_t)result_leaf)
@@ -2341,8 +2361,11 @@ roaring64_bitmap_t *roaring64_bitmap_andnot(const roaring64_bitmap_t *r1,
         }
         if (!it2_present || compare_result < 0) {
             // Cases 1 and 2a: it1 is the only iterator or is before it2.
-            leaf_t result_leaf =
-                copy_leaf_container(r1, result, (leaf_t)*it1.value);
+            leaf_t result_leaf;
+            abort_if_none (
+                result_leaf =
+                    copy_leaf_container(r1, result, (leaf_t)*it1.value)
+            );
             abort_if_none (
                 art_insert(&result->art, it1.key, (art_val_t)result_leaf)
             );

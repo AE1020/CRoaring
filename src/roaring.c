@@ -2615,17 +2615,19 @@ static Fallible(bool)
     return true;
 }
 
-static void inplace_fully_flip_container(roaring_array_t *x1_arr, uint16_t hb) {
+// Returns none if an allocation fails, in which case x1_arr is unchanged.
+static Fallible(bool)
+    inplace_fully_flip_container(roaring_array_t *x1_arr, uint16_t hb) {
     const int i = ra_get_index(x1_arr, hb);
     uint8_t ctype_in, ctype_out;
-    container_t *flipped_container = NULL;
+    container_t *flipped_container;
     if (i >= 0) {
-        abort_if_none (
+        return_if_none (
             ra_unshare_container_at_index(x1_arr, (uint16_t)i)
         );
         container_t *container_to_flip =
             ra_get_container_at_index(x1_arr, (uint16_t)i, &ctype_in);
-        abort_if_none (
+        return_if_none (
             flipped_container =
                 container_inot(container_to_flip, ctype_in, &ctype_out)
         );
@@ -2638,14 +2640,16 @@ static void inplace_fully_flip_container(roaring_array_t *x1_arr, uint16_t hb) {
         }
 
     } else {
-        abort_if_none (
+        return_if_none (
             flipped_container = container_range_of_ones(0U, 0x10000U, &ctype_out)
         );
-        abort_if_none (
-            ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
-                                       ctype_out)
-        );
+        if (is_none(ra_insert_new_key_value_at(x1_arr, -i - 1, hb,
+                                               flipped_container, ctype_out))) {
+            container_free(flipped_container, ctype_out);
+            return false;
+        }
     }
+    return true;
 }
 
 roaring_bitmap_t *roaring_bitmap_flip(const roaring_bitmap_t *x1,
@@ -2768,7 +2772,9 @@ void roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
         if (lb_end != 0xFFFF) --hb_end;
 
         for (uint32_t hb = hb_start; hb <= hb_end; ++hb) {
-            inplace_fully_flip_container(ra1, (uint16_t)hb);
+            abort_if_none (
+                inplace_fully_flip_container(ra1, (uint16_t)hb)
+            );
         }
         // handle a partial final container
         if (lb_end != 0xFFFF) {

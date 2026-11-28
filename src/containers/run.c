@@ -817,16 +817,18 @@ int32_t run_container_write(const run_container_t *container, char *buf) {
     return run_container_size_in_bytes(container);
 }
 
-int32_t run_container_read(int32_t cardinality, run_container_t *container,
-                           const char *buf) {
+Fallible(bool)
+    run_container_read(int32_t cardinality, run_container_t *container,
+                       const char *buf, int32_t *bytes_read) {
     NEEDFUL_UNUSED(cardinality);
     uint16_t cast_16;
     memcpy(&cast_16, buf, sizeof(uint16_t));
-    container->n_runs = croaring_letoh16(cast_16);
-    if (container->n_runs > container->capacity)
-        abort_if_none (
-            run_container_grow(container, container->n_runs, false)
+    const int32_t n_runs = croaring_letoh16(cast_16);
+    if (n_runs > container->capacity)
+        return_if_none (
+            run_container_grow(container, n_runs, false)
         );
+    container->n_runs = n_runs;
     if (container->n_runs > 0) {
 #if CROARING_IS_BIG_ENDIAN
         const char *in = buf + sizeof(uint16_t);
@@ -843,7 +845,8 @@ int32_t run_container_read(int32_t cardinality, run_container_t *container,
                container->n_runs * sizeof(rle16_t));
 #endif
     }
-    return run_container_size_in_bytes(container);
+    *bytes_read = run_container_size_in_bytes(container);
+    return true;
 }
 
 CROARING_ALLOW_UNALIGNED

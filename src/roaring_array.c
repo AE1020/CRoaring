@@ -851,8 +851,14 @@ bool ra_portable_deserialize(roaring_array_t *answer, const char *buf,
                                    // allocated, and the roaring array
                 return false;
             }
+            int32_t bytes_read;
+            if (is_none(run_container_read(thiscard, c, buf, &bytes_read))) {
+                run_container_free(c);
+                ra_clear(answer);
+                return false;
+            }
+            buf += bytes_read;
             answer->size++;
-            buf += run_container_read(thiscard, c, buf);
             answer->containers[k] = c;
             answer->typecodes[k] = RUN_CONTAINER_TYPE;
         } else {

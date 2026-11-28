@@ -525,16 +525,19 @@ bool run_container_iterate64(const run_container_t *cont, uint32_t base,
 int32_t run_container_write(const run_container_t *container, char *buf);
 
 /**
- * Reads the instance from buf, outputs how many bytes were read.
- * This is meant to be byte-by-byte compatible with the Java and Go versions of
- * Roaring.
- * The number of bytes read should be bitset_container_size_in_bytes(container).
+ * Reads the instance from buf, and sets *bytes_read to how many bytes were
+ * read.  This is meant to be byte-by-byte compatible with the Java and Go
+ * versions of Roaring.
+ * The number of bytes read should be run_container_size_in_bytes(container).
  * The cardinality parameter is provided for consistency with other containers,
- * but
- * it might be effectively ignored..
+ * but it might be effectively ignored.
+ *
+ * Returns none (false) if growing the container fails, in which case the
+ * container is unchanged and *bytes_read is not set.
  */
-int32_t run_container_read(int32_t cardinality, run_container_t *container,
-                           const char *buf);
+Fallible(bool)
+    run_container_read(int32_t cardinality, run_container_t *container,
+                       const char *buf, int32_t *bytes_read);
 
 /**
  * Return the serialized size in bytes of a container (see run_container_write).

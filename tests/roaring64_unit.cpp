@@ -4480,6 +4480,20 @@ DEFINE_TEST(test_remove_fails_cleanly) {
     }
 }
 
+bool op_erase(roaring64_bitmap_t* r, uint64_t x) {
+    bool present = roaring64_bitmap_contains(r, x);
+    bool erased = !present;  // as a failure must leave it
+    bool ok = roaring64_bitmap_erase(r, x, &erased);
+    assert_true(erased == (ok ? present : !present));
+    return ok;
+}
+
+DEFINE_TEST(test_erase_fails_cleanly) {
+    for (uint64_t x : test_values64) {
+        check_value_op_fails_cleanly(op_erase, x);
+    }
+}
+
 bool op_insert(roaring64_bitmap_t* r, uint64_t x) {
     bool absent = !roaring64_bitmap_contains(r, x);
     bool inserted = !absent;  // as a failure must leave it
@@ -4685,6 +4699,8 @@ int main() {
         cmocka_unit_test_teardown(test_insert_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_remove_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_erase_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_run_optimize_recovers_space),
         cmocka_unit_test_teardown(test_untracked_holes,

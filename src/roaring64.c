@@ -1329,6 +1329,7 @@ static inline Fallible(bool)
     return true;
 }
 
+// duplicates roaring64_bitmap_erase(): factored function too big to inline
 bool roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val) {
     art_t *art = &r->art;
     uint8_t high48[ART_KEY_BYTES];
@@ -1343,26 +1344,38 @@ bool roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val) {
 }
 
 bool roaring64_bitmap_remove_checked(roaring64_bitmap_t *r, uint64_t val) {
+    bool erased;
+    if (!roaring64_bitmap_erase(r, val, &erased)) {
+        NEEDFUL_ABORT_HOOK();  // false already has a meaning: see erase()
+    }
+    return erased;
+}
+
+// duplicates roaring64_bitmap_remove(): factored function too big to inline
+bool roaring64_bitmap_erase(roaring64_bitmap_t *r, uint64_t val, bool *erased) {
     art_t *art = &r->art;
     uint8_t high48[ART_KEY_BYTES];
     uint16_t low16 = split_key(val, high48);
     leaf_t *leaf = (leaf_t *)art_find(art, high48);
 
     if (leaf == NULL) {
-        return false;
+        *erased = false;
+        return true;
     }
     int old_cardinality =
         container_get_cardinality(get_container(r, *leaf), get_typecode(*leaf));
     bool emptied;
-    abort_if_none (
+    report_or_abort_if_none (is_fallible64(r),
         containerptr_roaring64_bitmap_remove(r, high48, low16, leaf, &emptied)
     );
     if (emptied) {
+        *erased = true;
         return true;
     }
     int new_cardinality =
         container_get_cardinality(get_container(r, *leaf), get_typecode(*leaf));
-    return new_cardinality != old_cardinality;
+    *erased = new_cardinality != old_cardinality;
+    return true;
 }
 
 void roaring64_bitmap_remove_bulk(roaring64_bitmap_t *r,

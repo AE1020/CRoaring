@@ -253,8 +253,22 @@ bool roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val);
 /**
  * Removes a value from the bitmap if present, returns true if the value was
  * removed and false if the value was not present.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever `roaring64_bitmap_set_fallible()` says.
+ * `roaring64_bitmap_erase()` does the same and can report it.
  */
 bool roaring64_bitmap_remove_checked(roaring64_bitmap_t *r, uint64_t val);
+
+/**
+ * Removes a value from the bitmap if present, setting `*erased` to whether it
+ * was present.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * `roaring64_bitmap_set_fallible()`) and `*erased` are left as they were, and
+ * false is returned; otherwise the program aborts.
+ */
+bool roaring64_bitmap_erase(roaring64_bitmap_t *r, uint64_t val, bool *erased);
 
 /**
  * Remove an item, using context from a previous insert for faster removal.

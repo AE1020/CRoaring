@@ -347,7 +347,9 @@ constexpr int kArrayCount = (1 << 16) / kArrayStride + 1;
 
 void populate_array_stride(array_container_t *B, int stride) {
     for (int x = 0; x < (1 << 16); x += stride) {
-        array_container_add(B, static_cast<uint16_t>(x));
+        abort_if_none (
+            array_container_add(B, static_cast<uint16_t>(x), NULL)
+        );
     }
 }
 void populate_bitset_stride(bitset_container_t *B, int stride) {
@@ -539,7 +541,10 @@ void register_array_container(std::vector<Entry> &out) {
                 const int card = 1 + static_cast<int>((seed >> 16) % 16);
                 array_container_t *B = infallible array_container_create();
                 for (int k = 0; k < card; ++k) {
-                    array_container_add(B, static_cast<uint16_t>(k * 97 + c));
+                    abort_if_none (
+                        array_container_add(
+                            B, static_cast<uint16_t>(k * 97 + c), NULL)
+                    );
                 }
                 s->containers.push_back(B);
             }
@@ -595,15 +600,23 @@ void register_array_container(std::vector<Entry> &out) {
             s->B2 = infallible array_container_create();
             s->BO = infallible array_container_create();
             for (int x = 0; x < (1 << 16); x += stride1) {
-                array_container_add(s->B1, static_cast<uint16_t>(x));
+                abort_if_none (
+                    array_container_add(s->B1, static_cast<uint16_t>(x), NULL)
+                );
             }
             if (pow2_b2) {
                 for (int x = 1; x < (1 << 16); x += x) {
-                    array_container_add(s->B2, static_cast<uint16_t>(x));
+                    abort_if_none (
+                        array_container_add(s->B2, static_cast<uint16_t>(x),
+                                            NULL)
+                    );
                 }
             } else {
                 for (int x = 0; x < (1 << 16); x += stride2) {
-                    array_container_add(s->B2, static_cast<uint16_t>(x));
+                    abort_if_none (
+                        array_container_add(s->B2, static_cast<uint16_t>(x),
+                                            NULL)
+                    );
                 }
             }
             s->input_total = s->B1->cardinality + s->B2->cardinality;
@@ -725,7 +738,10 @@ void register_array_container(std::vector<Entry> &out) {
             std::mt19937 rng(kManySeed);
             for (int round = 0; round < kManyRounds; ++round) {
                 for (array_container_t *arr : s->arrays) {
-                    array_container_add(arr, static_cast<uint16_t>(rng()));
+                    abort_if_none (
+                        array_container_add(arr, static_cast<uint16_t>(rng()),
+                                            NULL)
+                    );
                 }
             }
             rng.seed(kManySeed);
@@ -1376,7 +1392,9 @@ void register_equals(std::vector<Entry> &out) {
     auto a_create = []() { return infallible array_container_create(); };
     auto a_free = [](array_container_t *c) { array_container_free(c); };
     auto a_add = [](array_container_t *c, uint16_t v) {
-        array_container_add(c, v);
+        abort_if_none (
+            array_container_add(c, v, NULL)
+        );
     };
     auto b_create = []() { return infallible bitset_container_create(); };
     auto b_free = [](bitset_container_t *c) { bitset_container_free(c); };

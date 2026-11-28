@@ -554,7 +554,11 @@ static inline Fallible(container_t *)
             return c;
         case ARRAY_CONTAINER_TYPE: {
             array_container_t *ac = downcast c;
-            if (array_container_try_add(ac, val, DEFAULT_MAX_SIZE) != -1) {
+            int added;
+            return_if_none (
+                array_container_try_add(ac, val, DEFAULT_MAX_SIZE, &added)
+            );
+            if (added != -1) {
                 *new_typecode = ARRAY_CONTAINER_TYPE;
                 return ac;
             } else {

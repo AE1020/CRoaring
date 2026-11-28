@@ -41,7 +41,7 @@ static inline void delegated_add(container_t *container, uint8_t typecode,
             bitset_container_add(downcast container, val);
             break;
         case ARRAY_CONTAINER_TYPE:
-            array_container_add(downcast container, val);
+            assert_true(array_container_add(downcast container, val, NULL));
             break;
         case RUN_CONTAINER_TYPE:
             run_container_add(downcast container, val);

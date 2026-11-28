@@ -24,11 +24,11 @@ using namespace roaring::internal;
 DEFINE_TEST(printf_test) {
     array_container_t* B = infallible array_container_create();
 
-    array_container_add(B, 1U);
-    array_container_add(B, 2U);
-    array_container_add(B, 3U);
-    array_container_add(B, 10U);
-    array_container_add(B, 10000U);
+    assert_true(array_container_add(B, 1U, NULL));
+    assert_true(array_container_add(B, 2U, NULL));
+    assert_true(array_container_add(B, 3U, NULL));
+    assert_true(array_container_add(B, 10U, NULL));
+    assert_true(array_container_add(B, 10000U, NULL));
 
     array_container_printf(B);
     printf("\n");
@@ -38,11 +38,13 @@ DEFINE_TEST(printf_test) {
 
 DEFINE_TEST(add_contains_test) {
     array_container_t* B = infallible array_container_create();
+    bool was_added;
 
     int expected_card = 0;
 
     for (size_t x = 0; x < 1 << 16; x += 3) {
-        assert_true(array_container_add(B, x));
+        assert_true(array_container_add(B, x, &was_added));
+        assert_true(was_added);
         assert_true(array_container_contains(B, x));
         assert_int_equal(B->cardinality, ++expected_card);
         assert_false(B->cardinality > B->capacity);
@@ -64,7 +66,8 @@ DEFINE_TEST(add_contains_test) {
     assert_int_equal(array_container_cardinality(B), 0);
 
     for (int x = 65535; x >= 0; x -= 3) {
-        assert_true(array_container_add(B, x));
+        assert_true(array_container_add(B, x, &was_added));
+        assert_true(was_added);
         assert_true(array_container_contains(B, x));
         assert_int_equal(B->cardinality, ++expected_card);
         assert_false(B->cardinality > B->capacity);
@@ -96,18 +99,18 @@ DEFINE_TEST(and_or_test) {
     array_container_t* TMP = infallible array_container_create();
 
     for (size_t x = 0; x < (1 << 16); x += 17) {
-        array_container_add(B1, x);
-        array_container_add(BI, x);
+        assert_true(array_container_add(B1, x, NULL));
+        assert_true(array_container_add(BI, x, NULL));
     }
 
     // important: 62 is not divisible by 3
     for (size_t x = 0; x < (1 << 16); x += 62) {
-        array_container_add(B2, x);
-        array_container_add(BI, x);
+        assert_true(array_container_add(B2, x, NULL));
+        assert_true(array_container_add(BI, x, NULL));
     }
 
     for (size_t x = 0; x < (1 << 16); x += 62 * 17) {
-        array_container_add(BO, x);
+        assert_true(array_container_add(BO, x, NULL));
     }
 
     const int card_inter = array_container_cardinality(BO);
@@ -131,9 +134,11 @@ DEFINE_TEST(and_or_test) {
 DEFINE_TEST(to_uint32_array_test) {
     for (size_t offset = 1; offset < 128; offset *= 2) {
         array_container_t* B = infallible array_container_create();
+        bool was_added;
 
         for (size_t k = 0; k < (1 << 16); k += offset) {
-            assert_true(array_container_add(B, k));
+            assert_true(array_container_add(B, k, &was_added));
+            assert_true(was_added);
         }
 
         int card = array_container_cardinality(B);
@@ -160,7 +165,7 @@ DEFINE_TEST(to_uint32_array_small_test) {
         array_container_t* B = infallible array_container_create();
         assert_non_null(B);
         for (int32_t k = 0; k < card; ++k) {
-            array_container_add(B, (uint16_t)(k * 7 + 3));
+            assert_true(array_container_add(B, (uint16_t)(k * 7 + 3), NULL));
         }
         array_container_shrink_to_fit(B);  // so ASan sees a read past the end
         for (int variant = 0; variant < 8; ++variant) {
@@ -190,7 +195,7 @@ DEFINE_TEST(select_test) {
 
     uint16_t base = 27;
     for (uint16_t value = base; value < base + 200; value += 5) {
-        array_container_add(B, value);
+        assert_true(array_container_add(B, value, NULL));
     }
     uint32_t i = 0;
     uint32_t element = 0;
@@ -222,7 +227,7 @@ DEFINE_TEST(number_of_runs_test) {
         uint32_t v = (uint32_t)(trial * 97) % 1000;
         while (v < (1 << 16) && a->cardinality < 4000) {
             if ((int)v != prev + 1) expected++;
-            array_container_add(a, (uint16_t)v);
+            assert_true(array_container_add(a, (uint16_t)v, NULL));
             prev = (int)v;
             rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
             uint32_t gap = (trial % 2 == 0) ? ((rng >> 60) < 12 ? 1 : 3)
@@ -231,16 +236,16 @@ DEFINE_TEST(number_of_runs_test) {
         }
         if (trial % 3 == 0 && prev != 65535) {
             if (prev != 65534) expected++;
-            array_container_add(a, 65535);
+            assert_true(array_container_add(a, 65535, NULL));
         }
         assert_int_equal(array_container_number_of_runs(a), expected);
     }
     a->cardinality = 0;
-    array_container_add(a, 65535);
+    assert_true(array_container_add(a, 65535, NULL));
     assert_int_equal(array_container_number_of_runs(a), 1);
     a->cardinality = 0;
     for (uint32_t i = 65000; i < (1 << 16); ++i) {
-        array_container_add(a, (uint16_t)i);
+        assert_true(array_container_add(a, (uint16_t)i, NULL));
     }
     assert_int_equal(array_container_number_of_runs(a), 1);
     array_container_free(a);
@@ -250,11 +255,11 @@ DEFINE_TEST(capacity_test) {
     array_container_t* array = infallible array_container_create();
 
     for (uint32_t i = 0; i < DEFAULT_MAX_SIZE; i++) {
-        array_container_add(array, (uint16_t)i);
+        assert_true(array_container_add(array, (uint16_t)i, NULL));
         assert_true(array->capacity <= DEFAULT_MAX_SIZE);
     }
     for (uint32_t i = DEFAULT_MAX_SIZE; i < 65536; i++) {
-        array_container_add(array, (uint16_t)i);
+        assert_true(array_container_add(array, (uint16_t)i, NULL));
         assert_true(array->capacity <= 65536);
     }
     array_container_free(array);
@@ -312,15 +317,15 @@ DEFINE_TEST(mini_fuzz_array_container_intersection_inplace) {
         size_t l3 = populate(buffer3, DEFAULT_MAX_SIZE);
 
         for (uint32_t i = 0; i < l1; i++) {
-            array_container_add(array1, buffer1[i]);
+            assert_true(array_container_add(array1, buffer1[i], NULL));
             bitset_container_set(bitset1, buffer1[i]);
         }
         for (uint32_t i = 0; i < l2; i++) {
-            array_container_add(array2, buffer2[i]);
+            assert_true(array_container_add(array2, buffer2[i], NULL));
             bitset_container_set(bitset2, buffer2[i]);
         }
         for (uint32_t i = 0; i < l3; i++) {
-            array_container_add(array3, buffer3[i]);
+            assert_true(array_container_add(array3, buffer3[i], NULL));
             bitset_container_set(bitset3, buffer3[i]);
         }
         bitset1->cardinality = BITSET_UNKNOWN_CARDINALITY;
@@ -334,7 +339,7 @@ DEFINE_TEST(mini_fuzz_array_container_intersection_inplace) {
         assert_true(array_container_equal_bitset(array1, bitset1));
 
         for (uint32_t i = 0; i < l1; i++) {
-            array_container_add(array1, buffer1[i]);
+            assert_true(array_container_add(array1, buffer1[i], NULL));
             bitset_container_set(bitset1, buffer1[i]);
         }
         bitset1->cardinality = BITSET_UNKNOWN_CARDINALITY;
@@ -388,15 +393,15 @@ DEFINE_TEST(mini_fuzz_recycle_array_container_intersection_inplace) {
         size_t l3 = populate(buffer3, DEFAULT_MAX_SIZE);
 
         for (uint32_t i = 0; i < l1; i++) {
-            array_container_add(array1, buffer1[i]);
+            assert_true(array_container_add(array1, buffer1[i], NULL));
             bitset_container_set(bitset1, buffer1[i]);
         }
         for (uint32_t i = 0; i < l2; i++) {
-            array_container_add(array2, buffer2[i]);
+            assert_true(array_container_add(array2, buffer2[i], NULL));
             bitset_container_set(bitset2, buffer2[i]);
         }
         for (uint32_t i = 0; i < l3; i++) {
-            array_container_add(array3, buffer3[i]);
+            assert_true(array_container_add(array3, buffer3[i], NULL));
             bitset_container_set(bitset3, buffer3[i]);
         }
         bitset1->cardinality = BITSET_UNKNOWN_CARDINALITY;
@@ -410,7 +415,7 @@ DEFINE_TEST(mini_fuzz_recycle_array_container_intersection_inplace) {
         assert_true(array_container_equal_bitset(array1, bitset1));
 
         for (uint32_t i = 0; i < l1; i++) {
-            array_container_add(array1, buffer1[i]);
+            assert_true(array_container_add(array1, buffer1[i], NULL));
             bitset_container_set(bitset1, buffer1[i]);
         }
         bitset1->cardinality = BITSET_UNKNOWN_CARDINALITY;
@@ -440,9 +445,9 @@ DEFINE_TEST(shrink_to_fit_answers_bytes_test) {
     test_track_memory();
     array_container_t* B =
         infallible array_container_create_given_capacity(100);
-    array_container_add(B, 1);
-    array_container_add(B, 5);
-    array_container_add(B, 9);
+    assert_true(array_container_add(B, 1, NULL));
+    assert_true(array_container_add(B, 5, NULL));
+    assert_true(array_container_add(B, 9, NULL));
     size_t held = test_memory()->bytes;
 
     int saved = array_container_shrink_to_fit(B);
@@ -459,8 +464,8 @@ DEFINE_TEST(shrink_to_fit_failed_realloc_test) {
     test_track_memory();
     array_container_t* B =
         infallible array_container_create_given_capacity(100);
-    array_container_add(B, 1);
-    array_container_add(B, 5);
+    assert_true(array_container_add(B, 1, NULL));
+    assert_true(array_container_add(B, 5, NULL));
     size_t held = test_memory()->bytes;
 
     test_fail_allocations(1, SIZE_MAX);

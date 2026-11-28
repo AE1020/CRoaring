@@ -54,7 +54,7 @@ static int setup_container_add_offset_test(void **state_) {
             ac = infallible array_container_create();
             assert_true(ac != NULL);
             for (size_t i = 0; i < test.n_values; i++) {
-                array_container_add(ac, test.values[i]);
+                assert_true(array_container_add(ac, test.values[i], NULL));
             }
             state->in = ac;
             break;

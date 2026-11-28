@@ -294,32 +294,36 @@ static inline Fallible(bool)
 
 /**
  * Add value to the set if final cardinality doesn't exceed max_cardinality.
- * Return code:
+ * Sets *result to:
  * 1  -- value was added
  * 0  -- value was already present
  * -1 -- value was not added because cardinality would exceed max_cardinality
+ *
+ * Returns none (false) if growing the array fails, in which case the
+ * container is unchanged and *result is not set.
  */
-static inline int array_container_try_add(array_container_t *arr,
-                                          uint16_t value,
-                                          int32_t max_cardinality) {
+static inline Fallible(bool)
+    array_container_try_add(array_container_t *arr, uint16_t value,
+                            int32_t max_cardinality, int *result) {
     const int32_t cardinality = arr->cardinality;
 
     // best case, we can append.
     if ((array_container_empty(arr) || arr->array[cardinality - 1] < value) &&
         cardinality < max_cardinality) {
-        abort_if_none (
+        return_if_none (
             array_container_append(arr, value)
         );
-        return 1;
+        *result = 1;
+        return true;
     }
 
     const int32_t loc = binarySearch(arr->array, cardinality, value);
 
     if (loc >= 0) {
-        return 0;
+        *result = 0;
     } else if (cardinality < max_cardinality) {
         if (array_container_full(arr)) {
-            abort_if_none (
+            return_if_none (
                 array_container_grow(arr, arr->capacity + 1, true)
             );
         }
@@ -328,15 +332,29 @@ static inline int array_container_try_add(array_container_t *arr,
                 (cardinality - insert_idx) * sizeof(uint16_t));
         arr->array[insert_idx] = value;
         arr->cardinality++;
-        return 1;
+        *result = 1;
     } else {
-        return -1;
+        *result = -1;
     }
+    return true;
 }
 
-/* Add value to the set. Returns true if x was not already present.  */
-static inline bool array_container_add(array_container_t *arr, uint16_t value) {
-    return array_container_try_add(arr, value, INT32_MAX) == 1;
+/* Add value to the set.  Sets *was_added (if not NULL) to whether value was
+ * not already present.
+ *
+ * Returns none (false) if growing the array fails, in which case the
+ * container is unchanged and *was_added is not set.  */
+static inline Fallible(bool)
+    array_container_add(array_container_t *arr, uint16_t value,
+                        bool *was_added) {
+    int result;
+    return_if_none (
+        array_container_try_add(arr, value, INT32_MAX, &result)
+    );
+    if (was_added != NULL) {
+        *was_added = result == 1;
+    }
+    return true;
 }
 
 /* Remove x from the set. Returns true if x was present.  */

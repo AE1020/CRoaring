@@ -46,36 +46,36 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
 
     // nb, array containers will be illegally big.
     for (int x = 0; x < (1 << 16); x += 3) {
-        array_container_add(A1, x);
-        array_container_add(AO, x);
+        assert_true(array_container_add(A1, x, NULL));
+        assert_true(array_container_add(AO, x, NULL));
         bitset_container_set(B1, x);
         bitset_container_set(BO, x);
     }
 
     // important: 62 is not divisible by 3
     for (int x = 0; x < (1 << 16); x += 62) {
-        array_container_add(A2, x);
-        array_container_add(AO, x);
+        assert_true(array_container_add(A2, x, NULL));
+        assert_true(array_container_add(AO, x, NULL));
         bitset_container_set(B2, x);
         bitset_container_set(BO, x);
     }
 
     for (int x = 0; x < (1 << 16); x += 62 * 3) {
-        array_container_add(AI, x);
+        assert_true(array_container_add(AI, x, NULL));
         bitset_container_set(BI, x);
     }
 
     for (int x = 0; x < (1 << 16); x++) {
         if ((x % 62 == 0) ^ (x % 3 == 0)) {
-            array_container_add(AX, x);
+            assert_true(array_container_add(AX, x, NULL));
             bitset_container_set(BX, x);
         }
         if ((x % 3 == 0) && !(x % 62 == 0)) {
-            array_container_add(AM, x);
+            assert_true(array_container_add(AM, x, NULL));
             bitset_container_set(BM, x);
         }
         if ((x % 62 == 0) && !(x % 3 == 0)) {
-            array_container_add(AM1, x);
+            assert_true(array_container_add(AM1, x, NULL));
             bitset_container_set(BM1, x);
         }
     }
@@ -269,14 +269,14 @@ DEFINE_TEST(array_bitset_run_lazy_xor_test) {
 
     // nb, array and run containers will be illegally big.
     for (int x = 0; x < (1 << 16); x += 3) {
-        array_container_add(A1, x);
+        assert_true(array_container_add(A1, x, NULL));
         bitset_container_set(B1, x);
         run_container_add(R1, x);
     }
 
     // important: 62 is not divisible by 3
     for (int x = 0; x < (1 << 16); x += 62) {
-        array_container_add(A2, x);
+        assert_true(array_container_add(A2, x, NULL));
         bitset_container_set(B2, x);
         bitset_container_set(B2copy, x);
         run_container_add(R2, x);
@@ -284,7 +284,7 @@ DEFINE_TEST(array_bitset_run_lazy_xor_test) {
 
     for (int x = 0; x < (1 << 16); x++)
         if ((x % 62 == 0) ^ (x % 3 == 0)) {
-            array_container_add(AX, x);
+            assert_true(array_container_add(AX, x, NULL));
             bitset_container_set(BX, x);
             run_container_add(RX, x);
         }
@@ -356,26 +356,26 @@ DEFINE_TEST(array_bitset_ixor_test) {
 
     // nb, array containers will be illegally big.
     for (int x = 0; x < (1 << 16); x += 3) {
-        array_container_add(A1, x);
+        assert_true(array_container_add(A1, x, NULL));
         bitset_container_set(B1, x);
     }
 
     // important: 62 is not divisible by 3
     for (int x = 0; x < (1 << 16); x += 62) {
-        array_container_add(A2, x);
+        assert_true(array_container_add(A2, x, NULL));
         bitset_container_set(B2, x);
     }
 
     for (int x = 0; x < (1 << 16); x++)
         if ((x % 62 == 0) ^ (x % 3 == 0)) {
-            array_container_add(AX, x);
+            assert_true(array_container_add(AX, x, NULL));
             bitset_container_set(BX, x);
         }
 
     array_container_copy(A1, A1copy);
     bitset_container_copy(B1, B1copy);
     array_container_copy(A1, A1mod);
-    array_container_add(A1mod, 2);
+    assert_true(array_container_add(A1mod, 2, NULL));
     bitset_container_copy(B1, B1mod);
     bitset_container_add(B1mod, 2);
 
@@ -451,23 +451,23 @@ DEFINE_TEST(array_bitset_iandnot_test) {
 
     // nb, array containers will be illegally big.
     for (int x = 0; x < (1 << 16); x += 3) {
-        array_container_add(A1, x);
+        assert_true(array_container_add(A1, x, NULL));
         bitset_container_set(B1, x);
     }
 
     // important: 62 is not divisible by 3
     for (int x = 0; x < (1 << 16); x += 62) {
-        array_container_add(A2, x);
+        assert_true(array_container_add(A2, x, NULL));
         bitset_container_set(B2, x);
     }
 
     for (int x = 0; x < (1 << 16); x++) {
         if ((x % 3 == 0) && !(x % 62 == 0)) {
-            array_container_add(AM, x);
+            assert_true(array_container_add(AM, x, NULL));
             bitset_container_set(BM, x);
         }
         if ((x % 62 == 0) && !(x % 3 == 0)) {
-            array_container_add(AM1, x);
+            assert_true(array_container_add(AM1, x, NULL));
             bitset_container_set(BM1, x);
         }
     }
@@ -477,7 +477,7 @@ DEFINE_TEST(array_bitset_iandnot_test) {
     bitset_container_copy(B1, B1copy);
     bitset_container_copy(B2, B2copy);
     array_container_copy(A1, A1mod);
-    array_container_add(A1mod, 2);
+    assert_true(array_container_add(A1mod, 2, NULL));
     bitset_container_copy(B1, B1mod);
     bitset_container_add(B1mod, 2);
 
@@ -566,7 +566,7 @@ DEFINE_TEST(run_xor_test) {
     // nb, array containers will be illegally big.
     for (int x = 0; x < (1 << 16); x++) {
         if (x % 5 < 3) {
-            array_container_add(A1, x);
+            assert_true(array_container_add(A1, x, NULL));
             bitset_container_set(B1, x);
             run_container_add(R1, x);
         }
@@ -574,7 +574,7 @@ DEFINE_TEST(run_xor_test) {
 
     for (int x = 0; x < (1 << 16); x++) {
         if (x % 62 < 37) {
-            array_container_add(A2, x);
+            assert_true(array_container_add(A2, x, NULL));
             bitset_container_set(B2, x);
             run_container_add(R2, x);
         }
@@ -582,14 +582,14 @@ DEFINE_TEST(run_xor_test) {
 
     for (int x = 0; x < (1 << 16); x++)
         if ((x % 62 < 37) ^ (x % 5 < 3)) {
-            array_container_add(AX, x);
+            assert_true(array_container_add(AX, x, NULL));
             bitset_container_set(BX, x);
         }
 
     // the elements x%5 == 2 differ for less than 10k, otherwise same)
     for (int x = 0; x < (1 << 16); x++) {
         if ((x % 5 < 2) || ((x % 5 < 3) && (x > 10000))) {
-            array_container_add(A3, x);
+            assert_true(array_container_add(A3, x, NULL));
             bitset_container_set(B3, x);
             run_container_add(R3, x);
         }
@@ -658,7 +658,8 @@ DEFINE_TEST(run_xor_test) {
     C = NULL;
 
     array_container_t* A_small = infallible array_container_create();
-    for (int i = 1000; i < 1010; ++i) array_container_add(A_small, i);
+    for (int i = 1000; i < 1010; ++i)
+        assert_true(array_container_add(A_small, i, NULL));
 
     C = infallible array_run_container_xor(A_small, R2, &result_type);
     assert_int_equal(RUN_CONTAINER_TYPE, result_type);
@@ -738,7 +739,7 @@ DEFINE_TEST(run_andnot_test) {
     // nb, array containers will be illegally big.
     for (int x = 0; x < (1 << 16); x++) {
         if (x % 5 < 3) {
-            array_container_add(A1, x);
+            assert_true(array_container_add(A1, x, NULL));
             bitset_container_set(B1, x);
             run_container_add(R1, x);
         }
@@ -746,7 +747,7 @@ DEFINE_TEST(run_andnot_test) {
 
     for (int x = 0; x < (1 << 16); x++) {
         if (x % 62 < 37) {
-            array_container_add(A2, x);
+            assert_true(array_container_add(A2, x, NULL));
             bitset_container_set(B2, x);
             run_container_add(R2, x);
         }
@@ -754,14 +755,14 @@ DEFINE_TEST(run_andnot_test) {
 
     for (int x = 0; x < (1 << 16); x++)
         if ((x % 5 < 3) && !(x % 62 < 37)) {
-            array_container_add(AM, x);
+            assert_true(array_container_add(AM, x, NULL));
             bitset_container_set(BM, x);
         }
 
     // the elements x%5 == 2 differ for less than 10k, otherwise same)
     for (int x = 0; x < (1 << 16); x++) {
         if ((x % 5 < 2) || ((x % 5 < 3) && (x > 10000))) {
-            array_container_add(A3, x);
+            assert_true(array_container_add(A3, x, NULL));
             bitset_container_set(B3, x);
             run_container_add(R3, x);
         }
@@ -771,7 +772,7 @@ DEFINE_TEST(run_andnot_test) {
     for (int x = 0; x < (1 << 16); x++) {
         if (randstate % 4) {
             run_container_add(R4, x);
-            array_container_add(A4, x);
+            assert_true(array_container_add(A4, x, NULL));
             bitset_container_add(B4, x);
         }
         randstate = (3432 * randstate + 6789) % 9973;
@@ -835,7 +836,8 @@ DEFINE_TEST(run_andnot_test) {
     assert_int_equal(cm12, array_container_cardinality(AM));
 
     array_container_t* A_small = infallible array_container_create();
-    for (int i = 990; i < 1000; ++i) array_container_add(A_small, i);
+    for (int i = 990; i < 1000; ++i)
+        assert_true(array_container_add(A_small, i, NULL));
 
     run_container_t* R_small = infallible run_container_create();
     for (int i = 990; i < 1000; ++i) run_container_add(R_small, i);
@@ -866,9 +868,9 @@ DEFINE_TEST(run_andnot_test) {
     for (int i = 20000; i < 20002; ++i) run_container_add(R_small_complex, i);
 
     array_container_t* temp_ac = infallible array_container_create();
-    array_container_add(temp_ac, 993);
-    array_container_add(temp_ac, 994);
-    array_container_add(temp_ac, 2000);
+    assert_true(array_container_add(temp_ac, 993, NULL));
+    assert_true(array_container_add(temp_ac, 994, NULL));
+    assert_true(array_container_add(temp_ac, 2000, NULL));
 
     BM_1 = infallible run_array_container_andnot(R_small_complex, temp_ac,
                                                  &result_type);
@@ -964,7 +966,7 @@ DEFINE_TEST(run_ixor_test) {
     // nb, array containers will be illegally big.
     for (int x = 0; x < (1 << 16); x++) {
         if (x % 5 < 3) {
-            array_container_add(A1, x);
+            assert_true(array_container_add(A1, x, NULL));
             bitset_container_set(B1, x);
             run_container_add(R1, x);
         }
@@ -972,7 +974,7 @@ DEFINE_TEST(run_ixor_test) {
 
     for (int x = 0; x < (1 << 16); x++) {
         if (x % 62 < 37) {
-            array_container_add(A2, x);
+            assert_true(array_container_add(A2, x, NULL));
             bitset_container_set(B2, x);
             run_container_add(R2, x);
         }
@@ -980,14 +982,14 @@ DEFINE_TEST(run_ixor_test) {
 
     for (int x = 0; x < (1 << 16); x++)
         if ((x % 62 < 37) ^ (x % 5 < 3)) {
-            array_container_add(AX, x);
+            assert_true(array_container_add(AX, x, NULL));
             bitset_container_set(BX, x);
         }
 
     // the elements x%5 == 2 differ for less than 10k, otherwise same)
     for (int x = 0; x < (1 << 16); x++) {
         if ((x % 5 < 2) || ((x % 5 < 3) && (x > 10000))) {
-            array_container_add(A3, x);
+            assert_true(array_container_add(A3, x, NULL));
             bitset_container_set(B3, x);
             run_container_add(R3, x);
         }
@@ -997,7 +999,7 @@ DEFINE_TEST(run_ixor_test) {
     for (int x = 0; x < (1 << 16); x++) {
         if (randstate % 4) {
             run_container_add(R4, x);
-            array_container_add(A4, x);
+            assert_true(array_container_add(A4, x, NULL));
         }
         randstate = (3432 * randstate + 6789) % 9973;
     }
@@ -1200,7 +1202,7 @@ DEFINE_TEST(run_iandnot_test) {
     // nb, array containers will be illegally big.
     for (int x = 0; x < (1 << 16); x++) {
         if (x % 5 < 3) {
-            array_container_add(A1, x);
+            assert_true(array_container_add(A1, x, NULL));
             bitset_container_set(B1, x);
             run_container_add(R1, x);
         }
@@ -1208,7 +1210,7 @@ DEFINE_TEST(run_iandnot_test) {
 
     for (int x = 0; x < (1 << 16); x++) {
         if (x % 62 < 37) {
-            array_container_add(A2, x);
+            assert_true(array_container_add(A2, x, NULL));
             bitset_container_set(B2, x);
             run_container_add(R2, x);
         }
@@ -1216,14 +1218,14 @@ DEFINE_TEST(run_iandnot_test) {
 
     for (int x = 0; x < (1 << 16); x++)
         if ((x % 5 < 3) && !(x % 62 < 37)) {
-            array_container_add(AM, x);
+            assert_true(array_container_add(AM, x, NULL));
             bitset_container_set(BM, x);
         }
 
     // the elements x%5 == 2 differ for less than 10k, otherwise same)
     for (int x = 0; x < (1 << 16); x++) {
         if ((x % 5 < 2) || ((x % 5 < 3) && (x > 10000))) {
-            array_container_add(A3, x);
+            assert_true(array_container_add(A3, x, NULL));
             bitset_container_set(B3, x);
             run_container_add(R3, x);
         }
@@ -1233,7 +1235,7 @@ DEFINE_TEST(run_iandnot_test) {
     for (int x = 0; x < (1 << 16); x++) {
         if (randstate % 4) {
             run_container_add(R4, x);
-            array_container_add(A4, x);
+            assert_true(array_container_add(A4, x, NULL));
             bitset_container_add(B4, x);
         }
         randstate = (3432 * randstate + 6789) % 9973;
@@ -1441,7 +1443,7 @@ DEFINE_TEST(run_array_andnot_bug_test) {
 
     for (int* p = runcontents; *p != -1; ++p) run_container_add(r, *p % 65536);
     for (int* p = arraycontents; *p != -1; ++p)
-        array_container_add(a, *p % 65536);
+        assert_true(array_container_add(a, *p % 65536, NULL));
 
     typecode_t kindofresult;
     container_t* result = 0;
@@ -1472,7 +1474,7 @@ DEFINE_TEST(array_negation_test) {
     bitset_container_t* BO = infallible bitset_container_create();
 
     for (int x = 0; x < (1 << 16); x += 29) {
-        array_container_add(AI, (uint16_t)x);
+        assert_true(array_container_add(AI, (uint16_t)x, NULL));
         ++ctr;
     }
 
@@ -1485,7 +1487,7 @@ DEFINE_TEST(array_negation_test) {
         } else {
             assert_true(bitset_container_contains(BO, (uint16_t)x));
         }
-        array_container_add(AI, (uint16_t)x);
+        assert_true(array_container_add(AI, (uint16_t)x, NULL));
         ++ctr;
     }
 
@@ -1501,7 +1503,7 @@ static int array_negation_range_test(int r_start, int r_end, bool is_bitset) {
     container_t* BO;  // bitset or array
 
     for (int x = 0; x < (1 << 16); x += 29) {
-        array_container_add(AI, (uint16_t)x);
+        assert_true(array_container_add(AI, (uint16_t)x, NULL));
     }
 
     for (int x = 0; x < (1 << 16); x++) {
@@ -2101,13 +2103,13 @@ DEFINE_TEST(array_array_inplace_union_spare_capacity_test) {
         assert_non_null(b);
         for (int i = 0; i < n1; i++) {
             seed = seed * 1664525 + 1013904223;
-            array_container_add(
-                a, (uint16_t)(seed >> 16) % (trial % 3 ? 65535 : 5000));
+            assert_true(array_container_add(
+                a, (uint16_t)(seed >> 16) % (trial % 3 ? 65535 : 5000), NULL));
         }
         for (int i = 0; i < n2; i++) {
             seed = seed * 1664525 + 1013904223;
-            array_container_add(
-                b, (uint16_t)(seed >> 16) % (trial % 3 ? 65535 : 5000));
+            assert_true(array_container_add(
+                b, (uint16_t)(seed >> 16) % (trial % 3 ? 65535 : 5000), NULL));
         }
         array_container_t* want = infallible array_container_create();
         assert_non_null(want);

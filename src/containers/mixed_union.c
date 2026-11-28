@@ -113,15 +113,15 @@ Fallible(bool) array_run_container_union(const array_container_t *src_1,
     return true;
 }
 
-void array_run_container_inplace_union(const array_container_t *src_1,
-                                       run_container_t *src_2) {
+Fallible(bool) array_run_container_inplace_union(const array_container_t *src_1,
+                                                 run_container_t *src_2) {
     if (run_container_is_full(src_2)) {
-        return;
+        return true;
     }
     const int32_t maxoutput = src_1->cardinality + src_2->n_runs;
     const int32_t neededcapacity = maxoutput + src_2->n_runs;
     if (src_2->capacity < neededcapacity)
-        abort_if_none (
+        return_if_none (
             run_container_grow(src_2, neededcapacity, true)
         );
     memmove(src_2->runs + maxoutput, src_2->runs,
@@ -165,6 +165,7 @@ void array_run_container_inplace_union(const array_container_t *src_1,
             rlepos++;
         }
     }
+    return true;
 }
 
 Fallible(container_t *)

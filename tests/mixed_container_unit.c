@@ -372,9 +372,9 @@ DEFINE_TEST(array_bitset_ixor_test) {
             bitset_container_set(BX, x);
         }
 
-    array_container_copy(A1, A1copy);
+    assert_true(array_container_copy(A1, A1copy));
     bitset_container_copy(B1, B1copy);
-    array_container_copy(A1, A1mod);
+    assert_true(array_container_copy(A1, A1mod));
     assert_true(array_container_add(A1mod, 2, NULL));
     bitset_container_copy(B1, B1mod);
     bitset_container_add(B1mod, 2);
@@ -472,11 +472,11 @@ DEFINE_TEST(array_bitset_iandnot_test) {
         }
     }
 
-    array_container_copy(A1, A1copy);
-    array_container_copy(A2, A2copy);
+    assert_true(array_container_copy(A1, A1copy));
+    assert_true(array_container_copy(A2, A2copy));
     bitset_container_copy(B1, B1copy);
     bitset_container_copy(B2, B2copy);
-    array_container_copy(A1, A1mod);
+    assert_true(array_container_copy(A1, A1mod));
     assert_true(array_container_add(A1mod, 2, NULL));
     bitset_container_copy(B1, B1mod);
     bitset_container_add(B1mod, 2);
@@ -504,12 +504,12 @@ DEFINE_TEST(array_bitset_iandnot_test) {
 
     array_bitset_container_iandnot(A2, B1);
     assert_int_equal(cm1, array_container_cardinality(A2));
-    array_container_copy(A2copy, A2);
+    assert_true(array_container_copy(A2copy, A2));
 
     // subtracting something from itself, getting array
     array_bitset_container_iandnot(A1, B1);
     assert_int_equal(0, array_container_cardinality(A1));
-    array_container_copy(A1copy, A1);
+    assert_true(array_container_copy(A1copy, A1));
 
     // B1mod and B1copy differ in position 2 only (B1mod has it)
     C = infallible bitset_bitset_container_iandnot(B1mod, B1copy,

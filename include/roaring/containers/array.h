@@ -85,8 +85,12 @@ static inline bool array_container_nonzero_cardinality(
     return array->cardinality > 0;
 }
 
-/* Copy one container into another. We assume that they are distinct. */
-void array_container_copy(const array_container_t *src, array_container_t *dst);
+/* Copy one container into another. We assume that they are distinct.
+ *
+ * Returns none (false) if growing dst fails, in which case dst is unchanged.
+ */
+Fallible(bool)
+    array_container_copy(const array_container_t *src, array_container_t *dst);
 
 /*  Add all the values in [min,max) (included) at a distance k*step from min.
     The container must have a size less or equal to DEFAULT_MAX_SIZE after this

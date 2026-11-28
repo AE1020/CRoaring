@@ -198,17 +198,18 @@ Fallible(bool) array_container_grow(array_container_t *container, int32_t min,
 }
 
 /* Copy one container into another. We assume that they are distinct. */
-void array_container_copy(const array_container_t *src,
-                          array_container_t *dst) {
+Fallible(bool)
+    array_container_copy(const array_container_t *src, array_container_t *dst) {
     const int32_t cardinality = src->cardinality;
     if (cardinality > dst->capacity) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(dst, cardinality, false)
         );
     }
 
     dst->cardinality = cardinality;
     memcpy(dst->array, src->array, cardinality * sizeof(uint16_t));
+    return true;
 }
 
 Fallible(bool)

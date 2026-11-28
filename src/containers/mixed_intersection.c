@@ -80,7 +80,11 @@ void array_run_container_intersection(const array_container_t *src_1,
                                       const run_container_t *src_2,
                                       array_container_t *dst) {
     if (run_container_is_full(src_2)) {
-        if (dst != src_1) array_container_copy(src_1, dst);
+        if (dst != src_1) {
+            abort_if_none (
+                array_container_copy(src_1, dst)
+            );
+        }
         return;
     }
     if (dst->capacity < src_1->cardinality) {

@@ -402,9 +402,12 @@ static inline Fallible(container_t *)
 
 /**
  * "repair" the container after lazy operations.
+ *
+ * Returns none if converting a bitset to an array fails, in which case c is
+ * unchanged except that its cardinality has been computed.
  */
-static inline container_t *container_repair_after_lazy(container_t *c,
-                                                       uint8_t *type) {
+static inline Fallible(container_t *)
+    container_repair_after_lazy(container_t *c, uint8_t *type) {
     assert(*type != SHARED_CONTAINER_TYPE);
     container_t *result = NULL;
     switch (*type) {
@@ -412,7 +415,7 @@ static inline container_t *container_repair_after_lazy(container_t *c,
             bitset_container_t *bc = downcast c;
             bc->cardinality = bitset_container_compute_cardinality(bc);
             if (bc->cardinality <= DEFAULT_MAX_SIZE) {
-                abort_if_none (
+                return_if_none (
                     result = array_container_from_bitset(bc)
                 );
                 bitset_container_free(bc);

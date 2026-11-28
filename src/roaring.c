@@ -3209,7 +3209,10 @@ void roaring_bitmap_repair_after_lazy(roaring_bitmap_t *r) {
         const uint8_t old_type = ra->typecodes[i];
         container_t *old_c = ra->containers[i];
         uint8_t new_type = old_type;
-        container_t *new_c = container_repair_after_lazy(old_c, &new_type);
+        container_t *new_c;
+        abort_if_none (
+            new_c = container_repair_after_lazy(old_c, &new_type)
+        );
         ra->containers[i] = new_c;
         ra->typecodes[i] = new_type;
     }

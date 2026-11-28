@@ -2526,8 +2526,11 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
     while (repair_it.value != NULL) {
         leaf_t *leaf_ptr = (leaf_t *)repair_it.value;
         uint8_t typecode = get_typecode(*leaf_ptr);
-        container_t *repaired = container_repair_after_lazy(
-            get_container(answer, *leaf_ptr), &typecode);
+        container_t *repaired;
+        abort_if_none (
+            repaired = container_repair_after_lazy(
+                get_container(answer, *leaf_ptr), &typecode)
+        );
         replace_container(answer, leaf_ptr, repaired, typecode);
         art_iterator_next(&repair_it);
     }

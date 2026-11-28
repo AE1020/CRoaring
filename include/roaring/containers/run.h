@@ -645,10 +645,14 @@ bool run_container_select(const run_container_t *container,
                           uint32_t *element);
 
 /* Compute the difference of src_1 and src_2 and write the result to
- * dst. It is assumed that dst is distinct from both src_1 and src_2. */
+ * dst. It is assumed that dst is distinct from both src_1 and src_2.
+ *
+ * Returns none (false) if growing dst fails, in which case dst is unchanged.
+ */
 
-void run_container_andnot(const run_container_t *src_1,
-                          const run_container_t *src_2, run_container_t *dst);
+Fallible(bool)
+    run_container_andnot(const run_container_t *src_1,
+                         const run_container_t *src_2, run_container_t *dst);
 
 Fallible(bool) run_container_offset(const run_container_t *c, container_t **loc,
                                     container_t **hic, uint16_t offset);

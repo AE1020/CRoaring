@@ -648,12 +648,13 @@ bool run_container_intersect(const run_container_t *src_1,
 /* Compute the difference of src_1 and src_2 and write the result to
  * dst. It is assumed that dst is distinct from both src_1 and src_2. */
 CROARING_ALLOW_UNALIGNED
-void run_container_andnot(const run_container_t *src_1,
-                          const run_container_t *src_2, run_container_t *dst) {
+Fallible(bool)
+    run_container_andnot(const run_container_t *src_1,
+                         const run_container_t *src_2, run_container_t *dst) {
     // following Java implementation as of June 2016
 
     if (dst->capacity < src_1->n_runs + src_2->n_runs)
-        abort_if_none (
+        return_if_none (
             run_container_grow(dst, src_1->n_runs + src_2->n_runs, false)
         );
 
@@ -708,6 +709,7 @@ void run_container_andnot(const run_container_t *src_1,
         }
     }
     dst->n_runs = n_out;
+    return true;
 }
 
 /*

@@ -1109,9 +1109,11 @@ static void art_replace(art_inner_node_t *node, art_typecode_t typecode,
 
 // Erases the child with the given key chunk from the inner node, returns the
 // updated node (the same as the initial node if it was not shrunk).
-static art_ref_t art_node_erase(art_t *art, art_inner_node_t *node,
-                                art_typecode_t typecode,
-                                art_key_chunk_t key_chunk) {
+// Returns none if shrinking the node fails, in which case the ART is
+// unchanged.
+static Fallible(art_ref_t)
+    art_node_erase(art_t *art, art_inner_node_t *node, art_typecode_t typecode,
+                   art_key_chunk_t key_chunk) {
     switch (typecode) {
         case CROARING_ART_NODE4_TYPE:
             return art_node4_erase(art, (art_node4_t *)node, key_chunk);
@@ -1581,8 +1583,10 @@ static art_erase_result_t art_erase_at(art_t *art, art_ref_t ref,
     inner_node = (art_inner_node_t *)art_deref(art, ref);
     if (child_result.rootmost_node == CROARING_ART_NULL_REF) {
         // Child node was fully erased, erase it from this node's children.
-        result.rootmost_node =
-            art_node_erase(art, inner_node, art_ref_typecode(ref), key_chunk);
+        abort_if_none (
+            result.rootmost_node = art_node_erase(
+                art, inner_node, art_ref_typecode(ref), key_chunk)
+        );
     } else if (child_result.rootmost_node != child) {
         // Child node was not fully erased, update the pointer to it in this
         // node.
@@ -2344,9 +2348,12 @@ bool art_iterator_erase(art_iterator_t *iterator, art_val_t *erased_val) {
         (art_inner_node_t *)art_iterator_node(iterator);
     art_key_chunk_t key_chunk_in_parent =
         iterator->key[iterator->depth + parent_node->prefix_size];
-    art_ref_t new_parent_ref =
-        art_node_erase(iterator->art, parent_node, art_ref_typecode(parent_ref),
-                       key_chunk_in_parent);
+    art_ref_t new_parent_ref;
+    abort_if_none (
+        new_parent_ref =
+            art_node_erase(iterator->art, parent_node,
+                           art_ref_typecode(parent_ref), key_chunk_in_parent)
+    );
 
     if (new_parent_ref != parent_ref) {
         // Replace the pointer to the inner node we erased from in its

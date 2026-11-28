@@ -1129,19 +1129,22 @@ static inline void remove_range_closed_at(roaring64_bitmap_t *r, art_t *art,
     uint8_t typecode = get_typecode(*leaf);
     container_t *container = get_container(r, *leaf);
     uint8_t typecode2;
-    NeedfulOption(container_t *) container2 =
-        container_remove_range(container, typecode, min, max, &typecode2);
+    bool empty;
+    container_t *container2;
+    abort_if_none (
+        container2 = container_remove_range(container, typecode, min, max,
+                                            &typecode2, &empty)
+    );
 
-    if (container2 != container) {
+    if (empty) {
         container_free(container, typecode);
-        if (container2) {
-            replace_container(r, leaf, needful_unwrap container2, typecode2);
-        } else {
-            bool erased = art_erase(art, high48, NULL);
-            assert(erased);
-            NEEDFUL_UNUSED(erased);
-            remove_container(r, *leaf);
-        }
+        bool erased = art_erase(art, high48, NULL);
+        assert(erased);
+        NEEDFUL_UNUSED(erased);
+        remove_container(r, *leaf);
+    } else if (container2 != container) {
+        container_free(container, typecode);
+        replace_container(r, leaf, container2, typecode2);
     }
 }
 

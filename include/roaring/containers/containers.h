@@ -2578,17 +2578,21 @@ static inline Fallible(container_t *)
 /*
  * Removes all elements in range [min, max].
  * Returns one of:
- *   - NULL if no elements left
+ *   - the original container, untouched, with *empty set true if no elements
+ *     would be left (the caller frees it)
  *   - pointer to the original container
  *   - pointer to a newly-allocated container (if it is more efficient)
  *
  * If the returned pointer is different from $container, then a new container
  * has been created and the caller is responsible for freeing the original
  * container.
+ *
+ * Returns none if an allocation fails, in which case the container is
+ * unchanged.
  */
-static inline NeedfulOption(container_t *)
+static inline Fallible(container_t *)
     container_remove_range(container_t *c, uint8_t type, uint32_t min,
-                           uint32_t max, uint8_t *result_type) {
+                           uint32_t max, uint8_t *result_type, bool *empty) {
     switch (type) {
         case BITSET_CONTAINER_TYPE: {
             bitset_container_t *bitset = downcast c;
@@ -2598,8 +2602,11 @@ static inline NeedfulOption(container_t *)
                 bitset_lenrange_cardinality(bitset->words, min, max - min);
 
             if (result_cardinality == 0) {
-                return nullptr;
-            } else if (result_cardinality <= DEFAULT_MAX_SIZE) {
+                *empty = true;
+                return c;
+            }
+            *empty = false;
+            if (result_cardinality <= DEFAULT_MAX_SIZE) {
                 container_t *result;
                 *result_type = ARRAY_CONTAINER_TYPE;
                 bitset_reset_range(bitset->words, min, max + 1);
@@ -2627,8 +2634,10 @@ static inline NeedfulOption(container_t *)
             int32_t result_cardinality = nvals_less + nvals_greater;
 
             if (result_cardinality == 0) {
-                return nullptr;
+                *empty = true;
+                return c;
             } else {
+                *empty = false;
                 *result_type = ARRAY_CONTAINER_TYPE;
                 array_container_remove_range(
                     array, nvals_less, array->cardinality - result_cardinality);
@@ -2639,16 +2648,19 @@ static inline NeedfulOption(container_t *)
             run_container_t *run = downcast c;
 
             if (run->n_runs == 0) {
-                return nullptr;
+                *empty = true;
+                return c;
             }
             if (min <= run_container_minimum(run) &&
                 max >= run_container_maximum(run)) {
-                return nullptr;
+                *empty = true;
+                return c;
             }
 
-            abort_if_none (
+            return_if_none (
                 run_container_remove_range(run, min, max)
             );
+            *empty = false;
             return convert_run_to_efficient_container(run, result_type);
         }
         default:

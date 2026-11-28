@@ -358,18 +358,21 @@ void roaring_bitmap_remove_range_closed(roaring_bitmap_t *r, uint32_t min,
         abort_if_none (
             ra_unshare_container_at_index(ra, (uint16_t)src)
         );
-        NeedfulOption(container_t *) new_container;
+        container_t *new_container;
         uint8_t new_type;
-        new_container =
-            container_remove_range(ra->containers[src], ra->typecodes[src],
-                                   container_min, container_max, &new_type);
+        bool empty;
+        abort_if_none (
+            new_container = container_remove_range(
+                ra->containers[src], ra->typecodes[src], container_min,
+                container_max, &new_type, &empty)
+        );
 
-        if (new_container != ra->containers[src]) {
+        if (empty || new_container != ra->containers[src]) {
             container_free(ra->containers[src], ra->typecodes[src]);
         }
-        if (new_container) {
-            ra_replace_key_and_container_at_index(
-                ra, dst, ra->keys[src], needful_unwrap new_container, new_type);
+        if (!empty) {
+            ra_replace_key_and_container_at_index(ra, dst, ra->keys[src],
+                                                  new_container, new_type);
             dst++;
         }
         src++;

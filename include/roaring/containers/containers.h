@@ -1401,11 +1401,13 @@ static inline Fallible(container_t *)
             bitset_container_or(downcast c1, downcast c2, downcast c1);
 #if CROARING_OR_BITSET_CONVERSION_TO_FULL
             if (cast(bitset_container_t *, c1)->cardinality == (1 << 16)) {
-                return_if_none (  // convert
+                tolerate_none (  // if the run can't be made, c1 is still valid
                     result = run_container_create_range(0, (1 << 16))
                 );
-                *result_type = RUN_CONTAINER_TYPE;
-                return result;
+                if (result != NULL) {
+                    *result_type = RUN_CONTAINER_TYPE;
+                    return result;
+                }
             }
 #endif
             *result_type = BITSET_CONTAINER_TYPE;
@@ -1524,11 +1526,13 @@ static inline Fallible(container_t *)
             bitset_container_or(downcast c1, downcast c2, downcast c1);
             // it is possible that two bitsets can lead to a full container
             if (cast(bitset_container_t *, c1)->cardinality == (1 << 16)) {
-                return_if_none (  // convert
+                tolerate_none (  // if the run can't be made, c1 is still valid
                     result = run_container_create_range(0, (1 << 16))
                 );
-                *result_type = RUN_CONTAINER_TYPE;
-                return result;
+                if (result != NULL) {
+                    *result_type = RUN_CONTAINER_TYPE;
+                    return result;
+                }
             }
 #else
             bitset_container_or_nocard(downcast c1, downcast c2, downcast c1);

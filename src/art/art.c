@@ -252,9 +252,9 @@ static Fallible(art_ref_t)
 static Fallible(art_node4_t *)
     art_node4_create(art_t *art, const art_key_chunk_t prefix[],
                      uint8_t prefix_size);
-static art_node16_t *art_node16_create(art_t *art,
-                                       const art_key_chunk_t prefix[],
-                                       uint8_t prefix_size);
+static Fallible(art_node16_t *)
+    art_node16_create(art_t *art, const art_key_chunk_t prefix[],
+                      uint8_t prefix_size);
 static art_node48_t *art_node48_create(art_t *art,
                                        const art_key_chunk_t prefix[],
                                        uint8_t prefix_size);
@@ -317,8 +317,11 @@ static art_ref_t art_node4_insert(art_t *art, art_node4_t *node,
         node->count++;
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE4_TYPE);
     }
-    art_node16_t *new_node =
-        art_node16_create(art, node->base.prefix, node->base.prefix_size);
+    art_node16_t *new_node;
+    abort_if_none (
+        new_node =
+            art_node16_create(art, node->base.prefix, node->base.prefix_size)
+    );
     // Instead of calling insert, this could be specialized to 2x memcpy and
     // setting the count.
     for (size_t i = 0; i < 4; ++i) {
@@ -477,11 +480,12 @@ static bool art_node4_internal_validate(const art_t *art,
     return true;
 }
 
-static art_node16_t *art_node16_create(art_t *art,
-                                       const art_key_chunk_t prefix[],
-                                       uint8_t prefix_size) {
+// Returns none if the allocation fails, in which case the ART is unchanged.
+static Fallible(art_node16_t *)
+    art_node16_create(art_t *art, const art_key_chunk_t prefix[],
+                      uint8_t prefix_size) {
     uint64_t index;
-    abort_if_none (
+    return_if_none (
         art_allocate_index(art, CROARING_ART_NODE16_TYPE, &index)
     );
     art_node16_t *node =
@@ -727,8 +731,11 @@ static inline art_ref_t art_node48_erase(art_t *art, art_node48_t *node,
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE48_TYPE);
     }
 
-    art_node16_t *new_node =
-        art_node16_create(art, node->base.prefix, node->base.prefix_size);
+    art_node16_t *new_node;
+    abort_if_none (
+        new_node =
+            art_node16_create(art, node->base.prefix, node->base.prefix_size)
+    );
     for (size_t i = 0; i < 256; ++i) {
         val_idx = node->keys[i];
         if (val_idx != CROARING_ART_NODE48_EMPTY_VAL) {

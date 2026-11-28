@@ -88,7 +88,9 @@ static inline container_t *containerptr_roaring_bitmap_add(roaring_bitmap_t *r,
             c = container_add(new_ac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, type)
         );
         // we could just assume that it stays an array container
-        ra_insert_new_key_value_at(ra, -i - 1, hb, c, *type);
+        abort_if_none (
+            ra_insert_new_key_value_at(ra, -i - 1, hb, c, *type)
+        );
         *index = -i - 1;
         return c;
     }
@@ -632,7 +634,9 @@ void roaring_bitmap_add(roaring_bitmap_t *r, uint32_t val) {
             container = container_add(newac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, &typecode)
         );
         // we could just assume that it stays an array container
-        ra_insert_new_key_value_at(ra, -i - 1, hb, container, typecode);
+        abort_if_none (
+            ra_insert_new_key_value_at(ra, -i - 1, hb, container, typecode)
+        );
     }
 }
 
@@ -676,7 +680,9 @@ bool roaring_bitmap_add_checked(roaring_bitmap_t *r, uint32_t val) {
             container = container_add(newac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, &typecode)
         );
         // we could just assume that it stays an array container
-        ra_insert_new_key_value_at(ra, -i - 1, hb, container, typecode);
+        abort_if_none (
+            ra_insert_new_key_value_at(ra, -i - 1, hb, container, typecode)
+        );
         result = true;
     }
 
@@ -2556,8 +2562,10 @@ static void inplace_flip_container(roaring_array_t *x1_arr, uint16_t hb,
             flipped_container = container_range_of_ones(
                 (uint32_t)lb_start, (uint32_t)(lb_end + 1), &ctype_out)
         );
-        ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
-                                   ctype_out);
+        abort_if_none (
+            ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
+                                       ctype_out)
+        );
     }
 }
 
@@ -2584,8 +2592,10 @@ static void inplace_fully_flip_container(roaring_array_t *x1_arr, uint16_t hb) {
         abort_if_none (
             flipped_container = container_range_of_ones(0U, 0x10000U, &ctype_out)
         );
-        ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
-                                   ctype_out);
+        abort_if_none (
+            ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
+                                       ctype_out)
+        );
     }
 }
 

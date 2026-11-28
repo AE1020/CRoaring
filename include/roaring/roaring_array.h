@@ -116,9 +116,13 @@ inline uint16_t ra_get_key_at_index(const roaring_array_t *ra, uint16_t i) {
 
 /**
  * Add a new key-value pair at index i
+ *
+ * Returns none (false) if an allocation fails, in which case ra is unchanged
+ * and the caller still owns c.
  */
-void ra_insert_new_key_value_at(roaring_array_t *ra, int32_t i, uint16_t key,
-                                container_t *c, uint8_t typecode);
+Fallible(bool)
+    ra_insert_new_key_value_at(roaring_array_t *ra, int32_t i, uint16_t key,
+                               container_t *c, uint8_t typecode);
 
 /**
  * Append a new key-value pair

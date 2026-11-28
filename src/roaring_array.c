@@ -397,9 +397,10 @@ int32_t ra_advance_until_freeing(roaring_array_t *ra, uint16_t x, int32_t pos) {
     return pos;
 }
 
-void ra_insert_new_key_value_at(roaring_array_t *ra, int32_t i, uint16_t key,
-                                container_t *c, uint8_t typecode) {
-    abort_if_none (
+Fallible(bool)
+    ra_insert_new_key_value_at(roaring_array_t *ra, int32_t i, uint16_t key,
+                               container_t *c, uint8_t typecode) {
+    return_if_none (
         extend_array(ra, 1)
     );
     // May be an optimization opportunity with DIY memmove
@@ -413,6 +414,7 @@ void ra_insert_new_key_value_at(roaring_array_t *ra, int32_t i, uint16_t key,
     ra->containers[i] = c;
     ra->typecodes[i] = typecode;
     ra->size++;
+    return true;
 }
 
 // note: Java routine set things to 0, enabling GC.

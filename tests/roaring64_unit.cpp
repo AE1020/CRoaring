@@ -4470,6 +4470,16 @@ DEFINE_TEST(test_add_fails_cleanly) {
     }
 }
 
+bool op_remove(roaring64_bitmap_t* r, uint64_t x) {
+    return roaring64_bitmap_remove(r, x);
+}
+
+DEFINE_TEST(test_remove_fails_cleanly) {
+    for (uint64_t x : test_values64) {
+        check_value_op_fails_cleanly(op_remove, x);
+    }
+}
+
 bool op_insert(roaring64_bitmap_t* r, uint64_t x) {
     bool absent = !roaring64_bitmap_contains(r, x);
     bool inserted = !absent;  // as a failure must leave it
@@ -4508,6 +4518,59 @@ DEFINE_TEST(test_run_optimize_recovers_space) {
 }
 
 }  // namespace
+
+// Freeing a container slot can't fail: when the heap of holes can't grow, the
+// freed slot goes untracked, and later allocations still find it.  Removes
+// free slots while every allocation fails, then adds new containers while
+// each allocation in turn fails, then with none failing.
+DEFINE_TEST(test_untracked_holes) {
+    test_track_memory();
+    roaring64_bitmap_t* r = roaring64_bitmap_create();
+    roaring64_bitmap_set_fallible(r, true);
+    std::set<uint64_t> model;
+    const uint64_t n = 64;
+    for (uint64_t k = 0; k < n; k++) {
+        assert_true(roaring64_bitmap_add(r, k << 16));
+        model.insert(k << 16);
+    }
+    size_t freed = 0;
+    for (uint64_t k = 1; k < n - 1; k += 2) {
+        test_fail_allocations(1, SIZE_MAX);
+        bool ok = roaring64_bitmap_remove(r, k << 16);
+        test_fail_allocations(0, 0);
+        if (ok) {
+            model.erase(k << 16);
+            freed++;
+        }
+        assert_r64_valid(r);
+    }
+    assert_true(freed > 0);  // with no heap allocated, those went untracked
+    for (uint64_t k = n; k < n + 8; k++) {
+        for (size_t m = 1;; m++) {
+            test_fail_allocations(m, SIZE_MAX);
+            bool ok = roaring64_bitmap_add(r, k << 16);
+            test_fail_allocations(0, 0);
+            assert_r64_valid(r);
+            if (ok) {
+                model.insert(k << 16);
+                break;
+            }
+            assert_false(roaring64_bitmap_contains(r, k << 16));
+        }
+    }
+    for (uint64_t k = n + 8; k < 2 * n; k++) {
+        assert_true(roaring64_bitmap_add(r, k << 16));
+        model.insert(k << 16);
+        assert_r64_valid(r);
+    }
+    assert_int_equal(roaring64_bitmap_get_cardinality(r), model.size());
+    for (uint64_t v : model) {
+        assert_true(roaring64_bitmap_contains(r, v));
+    }
+    roaring64_bitmap_free(r);
+    assert_int_equal(test_memory()->blocks, 0);
+    test_reset_memory_hook();
+}
 
 int main() {
     const struct CMUnitTest tests[] = {
@@ -4621,7 +4684,11 @@ int main() {
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_insert_fails_cleanly,
                                   test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_remove_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
         cmocka_unit_test(test_run_optimize_recovers_space),
+        cmocka_unit_test_teardown(test_untracked_holes,
+                                  test_reset_memory_hook_teardown),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

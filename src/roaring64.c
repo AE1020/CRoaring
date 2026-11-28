@@ -1329,16 +1329,17 @@ static inline Fallible(bool)
     return true;
 }
 
-void roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val) {
+bool roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val) {
     art_t *art = &r->art;
     uint8_t high48[ART_KEY_BYTES];
     uint16_t low16 = split_key(val, high48);
 
     leaf_t *leaf = (leaf_t *)art_find(art, high48);
     bool emptied;
-    abort_if_none (
+    report_or_abort_if_none (is_fallible64(r),
         containerptr_roaring64_bitmap_remove(r, high48, low16, leaf, &emptied)
     );
+    return true;
 }
 
 bool roaring64_bitmap_remove_checked(roaring64_bitmap_t *r, uint64_t val) {

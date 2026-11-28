@@ -243,8 +243,12 @@ void roaring64_bitmap_add_range_closed(roaring64_bitmap_t *r, uint64_t min,
 
 /**
  * Removes a value from the bitmap if present.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * `roaring64_bitmap_set_fallible()`) is left as it was and false is returned;
+ * otherwise the program aborts.
  */
-void roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val);
+bool roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val);
 
 /**
  * Removes a value from the bitmap if present, returns true if the value was

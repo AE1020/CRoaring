@@ -44,7 +44,7 @@ static inline void delegated_add(container_t *container, uint8_t typecode,
             assert_true(array_container_add(downcast container, val, NULL));
             break;
         case RUN_CONTAINER_TYPE:
-            run_container_add(downcast container, val);
+            assert_true(run_container_add(downcast container, val, NULL));
             break;
         default:
             needful_unreachable_void;

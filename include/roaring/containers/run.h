@@ -221,8 +221,13 @@ static inline Fallible(bool)
     return true;
 }
 
-/* Add `pos' to `run'. Returns true if `pos' was not present. */
-bool run_container_add(run_container_t *run, uint16_t pos);
+/* Add `pos' to `run'.  Sets *was_added (if not NULL) to whether `pos' was
+ * not already present.
+ *
+ * Returns none (false) if growing the array fails, in which case the
+ * container is unchanged and *was_added is not set. */
+Fallible(bool)
+    run_container_add(run_container_t *run, uint16_t pos, bool *was_added);
 
 /* Remove `pos' from `run'. Returns true if `pos' was present. */
 static inline bool run_container_remove(run_container_t *run, uint16_t pos) {

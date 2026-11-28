@@ -22,11 +22,11 @@ using namespace roaring::misc;
 DEFINE_TEST(printf_test) {
     run_container_t* B = infallible run_container_create();
 
-    run_container_add(B, 1);
-    run_container_add(B, 2);
-    run_container_add(B, 3);
-    run_container_add(B, 10);
-    run_container_add(B, 10000);
+    assert_true(run_container_add(B, 1, NULL));
+    assert_true(run_container_add(B, 2, NULL));
+    assert_true(run_container_add(B, 3, NULL));
+    assert_true(run_container_add(B, 10, NULL));
+    assert_true(run_container_add(B, 10000, NULL));
 
     run_container_printf(B);
     printf("\n");
@@ -36,10 +36,12 @@ DEFINE_TEST(printf_test) {
 
 DEFINE_TEST(add_contains_test) {
     run_container_t* B = infallible run_container_create();
+    bool was_added;
 
     int expected_card = 0;
     for (size_t x = 0; x < 1 << 16; x += 3) {
-        assert_true(run_container_add(B, x));
+        assert_true(run_container_add(B, x, &was_added));
+        assert_true(was_added);
         assert_true(run_container_contains(B, x));
         assert_int_equal(run_container_cardinality(B), ++expected_card);
         assert_true(run_container_cardinality(B) <= B->capacity);
@@ -61,7 +63,8 @@ DEFINE_TEST(add_contains_test) {
     assert_int_equal(run_container_cardinality(B), 0);
 
     for (int x = 65535; x >= 0; x -= 3) {
-        assert_true(run_container_add(B, x));
+        assert_true(run_container_add(B, x, &was_added));
+        assert_true(was_added);
         assert_true(run_container_contains(B, x));
         assert_int_equal(run_container_cardinality(B), ++expected_card);
         assert_true(run_container_cardinality(B) <= B->capacity);
@@ -91,18 +94,18 @@ DEFINE_TEST(and_or_test) {
     run_container_t* TMP = infallible run_container_create();
 
     for (size_t x = 0; x < (1 << 16); x += 3) {
-        run_container_add(B1, x);
-        run_container_add(BI, x);
+        assert_true(run_container_add(B1, x, NULL));
+        assert_true(run_container_add(BI, x, NULL));
     }
 
     // important: 62 is not divisible by 3
     for (size_t x = 0; x < (1 << 16); x += 62) {
-        run_container_add(B2, x);
-        run_container_add(BI, x);
+        assert_true(run_container_add(B2, x, NULL));
+        assert_true(run_container_add(BI, x, NULL));
     }
 
     for (size_t x = 0; x < (1 << 16); x += 62 * 3) {
-        run_container_add(BO, x);
+        assert_true(run_container_add(BO, x, NULL));
     }
 
     run_container_intersection(B1, B2, TMP);
@@ -124,7 +127,7 @@ DEFINE_TEST(to_uint32_array_test) {
         run_container_t* B = infallible run_container_create();
 
         for (int k = 0; k < (1 << 16); k += offset) {
-            run_container_add(B, k);
+            assert_true(run_container_add(B, k, NULL));
         }
 
         int card = run_container_cardinality(B);
@@ -146,7 +149,7 @@ DEFINE_TEST(select_test) {
 
     uint16_t base = 27;
     for (uint16_t value = base; value < base + 200; value += 5) {
-        run_container_add(B, value);
+        assert_true(run_container_add(B, value, NULL));
     }
     uint32_t i = 0;
     uint32_t element = 0;
@@ -216,7 +219,7 @@ DEFINE_TEST(remove_range_test) {
 DEFINE_TEST(shift_tail_right_grows_for_all_runs_test) {
     run_container_t* run = infallible run_container_create_given_capacity(4);
     for (uint16_t v = 0; v < 40; v += 10) {
-        run_container_add(run, v);  // four separate runs
+        assert_true(run_container_add(run, v, NULL));  // four separate runs
     }
     assert_int_equal(run->n_runs, 4);
     assert_int_equal(run->capacity, 4);
@@ -234,9 +237,9 @@ DEFINE_TEST(shift_tail_right_grows_for_all_runs_test) {
 DEFINE_TEST(shrink_to_fit_answers_bytes_test) {
     test_track_memory();
     run_container_t* run = infallible run_container_create_given_capacity(100);
-    run_container_add(run, 1);
-    run_container_add(run, 5);
-    run_container_add(run, 9);
+    assert_true(run_container_add(run, 1, NULL));
+    assert_true(run_container_add(run, 5, NULL));
+    assert_true(run_container_add(run, 9, NULL));
     size_t held = test_memory()->bytes;
 
     int saved = run_container_shrink_to_fit(run);
@@ -256,7 +259,7 @@ DEFINE_TEST(shrink_to_fit_emptied_holds_no_more_than_new_test) {
     size_t new_bytes = test_memory()->bytes;
     run_container_free(fresh);
     run_container_t* run = infallible run_container_create_given_capacity(8);
-    run_container_add(run, 7);
+    assert_true(run_container_add(run, 7, NULL));
     run_container_remove(run, 7);
     size_t held = test_memory()->bytes;
 
@@ -265,7 +268,7 @@ DEFINE_TEST(shrink_to_fit_emptied_holds_no_more_than_new_test) {
     assert_int_equal(saved, held - test_memory()->bytes);
     assert_true(test_memory()->blocks <= new_blocks);
     assert_true(test_memory()->bytes <= new_bytes);
-    run_container_add(run, 3);
+    assert_true(run_container_add(run, 3, NULL));
     assert_true(run_container_contains(run, 3));
     assert_true(run_container_cardinality(run) == 1);
     run_container_free(run);
@@ -274,8 +277,8 @@ DEFINE_TEST(shrink_to_fit_emptied_holds_no_more_than_new_test) {
 DEFINE_TEST(shrink_to_fit_failed_realloc_test) {
     test_track_memory();
     run_container_t* run = infallible run_container_create_given_capacity(100);
-    run_container_add(run, 1);
-    run_container_add(run, 5);
+    assert_true(run_container_add(run, 1, NULL));
+    assert_true(run_container_add(run, 5, NULL));
     size_t held = test_memory()->bytes;
 
     test_fail_allocations(1, SIZE_MAX);

@@ -1521,7 +1521,8 @@ DEFINE_TEST(test_serialize) {
     /* manually create a run container, and inject ito a roaring bitmap */
     run_container_t *run = infallible run_container_create_given_capacity(1024);
     assert_non_null(run);
-    for (int i = 0; i < 768; i++) run_container_add(run, 3 * i);
+    for (int i = 0; i < 768; i++)
+        assert_true(run_container_add(run, 3 * i, NULL));
 
     r1 = roaring_bitmap_create_with_capacity(1);
     assert_true(ra_append(&r1->high_low_container, 0, run, RUN_CONTAINER_TYPE));

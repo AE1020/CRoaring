@@ -573,7 +573,9 @@ static inline Fallible(container_t *)
         } break;
         case RUN_CONTAINER_TYPE: {
             run_container_t *rc = downcast c;
-            run_container_add(rc, val);
+            return_if_none (
+                run_container_add(rc, val, NULL)
+            );
             if (rc->n_runs > RUN_CONTAINER_MAX_EFFICIENT_RUNS) {
                 // too many runs: an array or a bitset is smaller
                 return convert_run_to_efficient_container(rc, new_typecode);

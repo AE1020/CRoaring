@@ -271,7 +271,7 @@ DEFINE_TEST(array_bitset_run_lazy_xor_test) {
     for (int x = 0; x < (1 << 16); x += 3) {
         assert_true(array_container_add(A1, x, NULL));
         bitset_container_set(B1, x);
-        run_container_add(R1, x);
+        assert_true(run_container_add(R1, x, NULL));
     }
 
     // important: 62 is not divisible by 3
@@ -279,14 +279,14 @@ DEFINE_TEST(array_bitset_run_lazy_xor_test) {
         assert_true(array_container_add(A2, x, NULL));
         bitset_container_set(B2, x);
         bitset_container_set(B2copy, x);
-        run_container_add(R2, x);
+        assert_true(run_container_add(R2, x, NULL));
     }
 
     for (int x = 0; x < (1 << 16); x++)
         if ((x % 62 == 0) ^ (x % 3 == 0)) {
             assert_true(array_container_add(AX, x, NULL));
             bitset_container_set(BX, x);
-            run_container_add(RX, x);
+            assert_true(run_container_add(RX, x, NULL));
         }
 
     // we interleave O and I on purpose (to trigger bugs!)
@@ -568,7 +568,7 @@ DEFINE_TEST(run_xor_test) {
         if (x % 5 < 3) {
             assert_true(array_container_add(A1, x, NULL));
             bitset_container_set(B1, x);
-            run_container_add(R1, x);
+            assert_true(run_container_add(R1, x, NULL));
         }
     }
 
@@ -576,7 +576,7 @@ DEFINE_TEST(run_xor_test) {
         if (x % 62 < 37) {
             assert_true(array_container_add(A2, x, NULL));
             bitset_container_set(B2, x);
-            run_container_add(R2, x);
+            assert_true(run_container_add(R2, x, NULL));
         }
     }
 
@@ -591,14 +591,14 @@ DEFINE_TEST(run_xor_test) {
         if ((x % 5 < 2) || ((x % 5 < 3) && (x > 10000))) {
             assert_true(array_container_add(A3, x, NULL));
             bitset_container_set(B3, x);
-            run_container_add(R3, x);
+            assert_true(run_container_add(R3, x, NULL));
         }
     }
 
     int randstate = 1;  // for Oakenfull RNG, hope LSBits are nice
     for (int x = 0; x < (1 << 16); x++) {
         if (randstate % 4) {
-            run_container_add(R4, x);
+            assert_true(run_container_add(R4, x, NULL));
         }
         randstate = (3432 * randstate + 6789) % 9973;
     }
@@ -741,7 +741,7 @@ DEFINE_TEST(run_andnot_test) {
         if (x % 5 < 3) {
             assert_true(array_container_add(A1, x, NULL));
             bitset_container_set(B1, x);
-            run_container_add(R1, x);
+            assert_true(run_container_add(R1, x, NULL));
         }
     }
 
@@ -749,7 +749,7 @@ DEFINE_TEST(run_andnot_test) {
         if (x % 62 < 37) {
             assert_true(array_container_add(A2, x, NULL));
             bitset_container_set(B2, x);
-            run_container_add(R2, x);
+            assert_true(run_container_add(R2, x, NULL));
         }
     }
 
@@ -764,14 +764,14 @@ DEFINE_TEST(run_andnot_test) {
         if ((x % 5 < 2) || ((x % 5 < 3) && (x > 10000))) {
             assert_true(array_container_add(A3, x, NULL));
             bitset_container_set(B3, x);
-            run_container_add(R3, x);
+            assert_true(run_container_add(R3, x, NULL));
         }
     }
 
     int randstate = 1;  // for Oakenfull RNG, hope LSBits are nice
     for (int x = 0; x < (1 << 16); x++) {
         if (randstate % 4) {
-            run_container_add(R4, x);
+            assert_true(run_container_add(R4, x, NULL));
             assert_true(array_container_add(A4, x, NULL));
             bitset_container_add(B4, x);
         }
@@ -840,7 +840,8 @@ DEFINE_TEST(run_andnot_test) {
         assert_true(array_container_add(A_small, i, NULL));
 
     run_container_t* R_small = infallible run_container_create();
-    for (int i = 990; i < 1000; ++i) run_container_add(R_small, i);
+    for (int i = 990; i < 1000; ++i)
+        assert_true(run_container_add(R_small, i, NULL));
 
     array_run_container_andnot(A_small, R2, AM);
     assert_int_equal(2,                                 // something like that
@@ -861,11 +862,16 @@ DEFINE_TEST(run_andnot_test) {
 
     // test with more complicated small run structure (to do)
     run_container_t* R_small_complex = infallible run_container_create();
-    for (int i = 0; i < 3; ++i) run_container_add(R_small_complex, i);
-    for (int i = 10; i < 12; ++i) run_container_add(R_small_complex, i);
-    for (int i = 990; i < 995; ++i) run_container_add(R_small_complex, i);
-    for (int i = 10000; i < 10003; ++i) run_container_add(R_small_complex, i);
-    for (int i = 20000; i < 20002; ++i) run_container_add(R_small_complex, i);
+    for (int i = 0; i < 3; ++i)
+        assert_true(run_container_add(R_small_complex, i, NULL));
+    for (int i = 10; i < 12; ++i)
+        assert_true(run_container_add(R_small_complex, i, NULL));
+    for (int i = 990; i < 995; ++i)
+        assert_true(run_container_add(R_small_complex, i, NULL));
+    for (int i = 10000; i < 10003; ++i)
+        assert_true(run_container_add(R_small_complex, i, NULL));
+    for (int i = 20000; i < 20002; ++i)
+        assert_true(run_container_add(R_small_complex, i, NULL));
 
     array_container_t* temp_ac = infallible array_container_create();
     assert_true(array_container_add(temp_ac, 993, NULL));
@@ -968,7 +974,7 @@ DEFINE_TEST(run_ixor_test) {
         if (x % 5 < 3) {
             assert_true(array_container_add(A1, x, NULL));
             bitset_container_set(B1, x);
-            run_container_add(R1, x);
+            assert_true(run_container_add(R1, x, NULL));
         }
     }
 
@@ -976,7 +982,7 @@ DEFINE_TEST(run_ixor_test) {
         if (x % 62 < 37) {
             assert_true(array_container_add(A2, x, NULL));
             bitset_container_set(B2, x);
-            run_container_add(R2, x);
+            assert_true(run_container_add(R2, x, NULL));
         }
     }
 
@@ -991,14 +997,14 @@ DEFINE_TEST(run_ixor_test) {
         if ((x % 5 < 2) || ((x % 5 < 3) && (x > 10000))) {
             assert_true(array_container_add(A3, x, NULL));
             bitset_container_set(B3, x);
-            run_container_add(R3, x);
+            assert_true(run_container_add(R3, x, NULL));
         }
     }
 
     int randstate = 1;  // for Oakenfull RNG, hope LSBits are nice
     for (int x = 0; x < (1 << 16); x++) {
         if (randstate % 4) {
-            run_container_add(R4, x);
+            assert_true(run_container_add(R4, x, NULL));
             assert_true(array_container_add(A4, x, NULL));
         }
         randstate = (3432 * randstate + 6789) % 9973;
@@ -1204,7 +1210,7 @@ DEFINE_TEST(run_iandnot_test) {
         if (x % 5 < 3) {
             assert_true(array_container_add(A1, x, NULL));
             bitset_container_set(B1, x);
-            run_container_add(R1, x);
+            assert_true(run_container_add(R1, x, NULL));
         }
     }
 
@@ -1212,7 +1218,7 @@ DEFINE_TEST(run_iandnot_test) {
         if (x % 62 < 37) {
             assert_true(array_container_add(A2, x, NULL));
             bitset_container_set(B2, x);
-            run_container_add(R2, x);
+            assert_true(run_container_add(R2, x, NULL));
         }
     }
 
@@ -1227,14 +1233,14 @@ DEFINE_TEST(run_iandnot_test) {
         if ((x % 5 < 2) || ((x % 5 < 3) && (x > 10000))) {
             assert_true(array_container_add(A3, x, NULL));
             bitset_container_set(B3, x);
-            run_container_add(R3, x);
+            assert_true(run_container_add(R3, x, NULL));
         }
     }
 
     int randstate = 1;  // for Oakenfull RNG, hope LSBits are nice
     for (int x = 0; x < (1 << 16); x++) {
         if (randstate % 4) {
-            run_container_add(R4, x);
+            assert_true(run_container_add(R4, x, NULL));
             assert_true(array_container_add(A4, x, NULL));
             bitset_container_add(B4, x);
         }
@@ -1441,7 +1447,8 @@ DEFINE_TEST(run_array_andnot_bug_test) {
     run_container_t* r = infallible run_container_create();
     array_container_t* a = infallible array_container_create();
 
-    for (int* p = runcontents; *p != -1; ++p) run_container_add(r, *p % 65536);
+    for (int* p = runcontents; *p != -1; ++p)
+        assert_true(run_container_add(r, *p % 65536, NULL));
     for (int* p = arraycontents; *p != -1; ++p)
         assert_true(array_container_add(a, *p % 65536, NULL));
 

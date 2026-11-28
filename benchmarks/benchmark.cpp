@@ -359,7 +359,9 @@ void populate_bitset_stride(bitset_container_t *B, int stride) {
 }
 void populate_run_stride(run_container_t *B, int stride) {
     for (int x = 0; x < (1 << 16); x += stride) {
-        run_container_add(B, static_cast<uint16_t>(x));
+        abort_if_none (
+            run_container_add(B, static_cast<uint16_t>(x), NULL)
+        );
     }
 }
 
@@ -1404,7 +1406,9 @@ void register_equals(std::vector<Entry> &out) {
     auto r_create = []() { return infallible run_container_create(); };
     auto r_free = [](run_container_t *c) { run_container_free(c); };
     auto r_add = [](run_container_t *c, uint16_t v) {
-        run_container_add(c, v);
+        abort_if_none (
+            run_container_add(c, v, NULL)
+        );
     };
 
     out.push_back(make<array_container_t, array_container_t>(
@@ -1503,7 +1507,9 @@ void register_store_loops(std::vector<Entry> &out) {
     auto add_runs = [](run_container_t *r, int length, int step, int shift) {
         for (int x = shift; x + length <= (1 << 16); x += step) {
             for (int v = x; v < x + length; ++v) {
-                run_container_add(r, static_cast<uint16_t>(v));
+                abort_if_none (
+                    run_container_add(r, static_cast<uint16_t>(v), NULL)
+                );
             }
         }
     };

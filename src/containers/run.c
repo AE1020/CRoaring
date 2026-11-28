@@ -40,14 +40,23 @@ extern inline Fallible(run_container_t *)
 // not `extern inline` (defined below in this file)
 int run_container_cardinality(const run_container_t *run);
 
-bool run_container_add(run_container_t *run, uint16_t pos) {
+Fallible(bool)
+    run_container_add(run_container_t *run, uint16_t pos, bool *was_added) {
+    bool ignored;
+    if (was_added == NULL) was_added = &ignored;
     int32_t index = interleavedBinarySearch(run->runs, run->n_runs, pos);
-    if (index >= 0) return false;  // already there
-    index = -index - 2;            // points to preceding value, possibly -1
-    if (index >= 0) {              // possible match
+    if (index >= 0) {  // already there
+        *was_added = false;
+        return true;
+    }
+    index = -index - 2;  // points to preceding value, possibly -1
+    if (index >= 0) {    // possible match
         int32_t offset = pos - run->runs[index].value;
         int32_t le = run->runs[index].length;
-        if (offset <= le) return false;  // already there
+        if (offset <= le) {  // already there
+            *was_added = false;
+            return true;
+        }
         if (offset == le + 1) {
             // we may need to fuse
             if (index + 1 < run->n_runs) {
@@ -57,10 +66,12 @@ bool run_container_add(run_container_t *run, uint16_t pos) {
                                               run->runs[index + 1].length -
                                               run->runs[index].value;
                     recoverRoomAtIndex(run, (uint16_t)(index + 1));
+                    *was_added = true;
                     return true;
                 }
             }
             run->runs[index].length++;
+            *was_added = true;
             return true;
         }
         if (index + 1 < run->n_runs) {
@@ -69,6 +80,7 @@ bool run_container_add(run_container_t *run, uint16_t pos) {
                 // indeed fusion is needed
                 run->runs[index + 1].value = pos;
                 run->runs[index + 1].length = run->runs[index + 1].length + 1;
+                *was_added = true;
                 return true;
             }
         }
@@ -79,15 +91,17 @@ bool run_container_add(run_container_t *run, uint16_t pos) {
             if (run->runs[0].value == pos + 1) {
                 run->runs[0].length++;
                 run->runs[0].value--;
+                *was_added = true;
                 return true;
             }
         }
     }
-    abort_if_none (
+    return_if_none (
         makeRoomAtIndex(run, (uint16_t)(index + 1))
     );
     run->runs[index + 1].value = pos;
     run->runs[index + 1].length = 0;
+    *was_added = true;
     return true;
 }
 

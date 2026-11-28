@@ -90,7 +90,7 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
     assert_int_equal(ci, bitset_container_cardinality(BI));
     assert_int_equal(co, bitset_container_cardinality(BO));
 
-    array_container_intersection(A1, A2, AI);
+    assert_true(array_container_intersection(A1, A2, AI));
     assert_true(array_container_union(A1, A2, AO));
     assert_true(array_container_xor(A1, A2, AX));
     assert_true(array_container_andnot(A1, A2, AM));

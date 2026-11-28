@@ -129,10 +129,13 @@ Fallible(bool) array_container_xor(const array_container_t *array_1,
                                    array_container_t *out);
 
 /* Computes the intersection of src_1 and src_2 and write the result to
- * dst. It is assumed that dst is distinct from both src_1 and src_2. */
-void array_container_intersection(const array_container_t *src_1,
-                                  const array_container_t *src_2,
-                                  array_container_t *dst);
+ * dst. It is assumed that dst is distinct from both src_1 and src_2.
+ *
+ * Returns none (false) if growing out fails, in which case out is unchanged.
+ */
+Fallible(bool) array_container_intersection(const array_container_t *src_1,
+                                            const array_container_t *src_2,
+                                            array_container_t *dst);
 
 /* Check whether src_1 and src_2 intersect. */
 bool array_container_intersect(const array_container_t *src_1,

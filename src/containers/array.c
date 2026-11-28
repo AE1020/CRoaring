@@ -323,22 +323,22 @@ static inline int32_t minimum_int32(int32_t a, int32_t b) {
  * arrayout.
  * It is assumed that arrayout is distinct from both array1 and array2.
  * */
-void array_container_intersection(const array_container_t *array1,
-                                  const array_container_t *array2,
-                                  array_container_t *out) {
+Fallible(bool) array_container_intersection(const array_container_t *array1,
+                                            const array_container_t *array2,
+                                            array_container_t *out) {
     int32_t card_1 = array1->cardinality, card_2 = array2->cardinality,
             min_card = minimum_int32(card_1, card_2);
     const int threshold = 64;  // subject to tuning
 #if CROARING_IS_X64
     if (out->capacity < min_card) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(
                 out, min_card + sizeof(__m128i) / sizeof(uint16_t), false)
         );
     }
 #else
     if (out->capacity < min_card) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(out, min_card, false)
         );
     }
@@ -364,6 +364,7 @@ void array_container_intersection(const array_container_t *array1,
                                             array2->array, card_2, out->array);
 #endif
     }
+    return true;
 }
 
 /* computes the size of the intersection of array1 and array2

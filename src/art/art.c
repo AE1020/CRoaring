@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#define ROARING_USE_SHORTHANDS 1  // see stripinc() in amalgamation.sh
 #include <roaring/art/art.h>
 #include <roaring/memory.h>
 #include <roaring/portability.h>

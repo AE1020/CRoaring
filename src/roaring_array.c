@@ -882,8 +882,12 @@ bool ra_portable_deserialize(roaring_array_t *answer, const char *buf,
                                    // allocated, and the roaring array
                 return false;
             }
+            int32_t bytes_read;
+            assert_not_none (  // c was created with room for thiscard
+                array_container_read(thiscard, c, buf, &bytes_read)
+            );
+            buf += bytes_read;
             answer->size++;
-            buf += array_container_read(thiscard, c, buf);
             answer->containers[k] = c;
             answer->typecodes[k] = ARRAY_CONTAINER_TYPE;
         }

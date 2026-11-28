@@ -627,10 +627,11 @@ bool array_container_is_subset(const array_container_t *container1,
     }
 }
 
-int32_t array_container_read(int32_t cardinality, array_container_t *container,
-                             const char *buf) {
+Fallible(bool)
+    array_container_read(int32_t cardinality, array_container_t *container,
+                         const char *buf, int32_t *bytes_read) {
     if (container->capacity < cardinality) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(container, cardinality, false)
         );
     }
@@ -645,7 +646,8 @@ int32_t array_container_read(int32_t cardinality, array_container_t *container,
     memcpy(container->array, buf, container->cardinality * sizeof(uint16_t));
 #endif
 
-    return array_container_size_in_bytes(container);
+    *bytes_read = array_container_size_in_bytes(container);
+    return true;
 }
 
 CROARING_ALLOW_UNALIGNED

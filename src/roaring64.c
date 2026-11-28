@@ -44,11 +44,17 @@ typedef struct roaring64_bitmap_s {
     // slot, first_free, is found without scanning the slots. first_free is
     // the top of the heap, or end if there are no holes (capacity if the
     // slots are all taken).
+    //
+    // Freeing a slot can't fail: if the heap can't grow to take a hole, the
+    // hole is left out of it and counted in untracked_holes.  While any hole
+    // is untracked, first_free is found by scanning the slots, and the next
+    // allocate_index() tries to put the holes back in the heap.
     uint64_t first_free;
     uint64_t end;
     uint64_t *holes;  // min-heap of num_holes indices
     uint64_t num_holes;
     uint64_t holes_capacity;
+    uint64_t untracked_holes;
     uint64_t capacity;
     container_t **containers;
     // Parallel to containers[]. Live slots (non-NULL pointers) have the
@@ -252,12 +258,20 @@ static void reserve_containers(roaring64_bitmap_t *r, uint64_t num_containers) {
 
 // The heap of holes: holes[0] is the smallest index, and every index is
 // smaller than its children, holes[2i+1] and holes[2i+2].
+//
+// If the heap can't grow, the hole is counted in untracked_holes instead of
+// being pushed, so that freeing a slot never fails (see roaring64_bitmap_s).
 static void holes_push(roaring64_bitmap_t *r, uint64_t index) {
     if (r->num_holes == r->holes_capacity) {
         uint64_t new_capacity =
             r->holes_capacity < 16 ? 16 : 2 * r->holes_capacity;
-        r->holes = (uint64_t *)roaring_realloc(r->holes,
-                                               new_capacity * sizeof(uint64_t));
+        uint64_t *holes = (uint64_t *)roaring_realloc(
+            r->holes, new_capacity * sizeof(uint64_t));
+        if (holes == NULL) {
+            r->untracked_holes++;
+            return;
+        }
+        r->holes = holes;
         r->holes_capacity = new_capacity;
     }
     uint64_t i = r->num_holes++;
@@ -293,24 +307,72 @@ static void holes_pop(roaring64_bitmap_t *r) {
 }
 
 // Forgets every hole (the slots below end are then all taken).
-static void holes_clear(roaring64_bitmap_t *r) { r->num_holes = 0; }
+static void holes_clear(roaring64_bitmap_t *r) {
+    r->num_holes = 0;
+    r->untracked_holes = 0;
+}
+
+// While a hole is untracked (only after the heap failed to grow), first_free
+// is found by scanning, from `from`: no slot below it may be free.
+static inline void update_first_free_from(roaring64_bitmap_t *r,
+                                          uint64_t from) {
+    if (r->untracked_holes > 0) {
+        uint64_t i = from;
+        while (r->containers[i] != NULL) {
+            i++;  // an untracked hole is below end
+        }
+        r->first_free = i;
+        return;
+    }
+    r->first_free = r->num_holes > 0 ? r->holes[0] : r->end;
+}
 
 static inline void update_first_free(roaring64_bitmap_t *r) {
-    r->first_free = r->num_holes > 0 ? r->holes[0] : r->end;
+    update_first_free_from(r, 0);
+}
+
+// Puts the untracked holes back in the heap, if it can grow to hold them all;
+// otherwise they stay untracked.
+static void retrack_holes(roaring64_bitmap_t *r) {
+    uint64_t n = r->num_holes + r->untracked_holes;
+    if (n > r->holes_capacity) {
+        uint64_t *holes =
+            (uint64_t *)roaring_realloc(r->holes, n * sizeof(uint64_t));
+        if (holes == NULL) {
+            return;
+        }
+        r->holes = holes;
+        r->holes_capacity = n;
+    }
+    uint64_t k = 0;
+    for (uint64_t i = 0; i < r->end; ++i) {
+        if (r->containers[i] == NULL) {
+            r->holes[k++] = i;  // in increasing order: a heap
+        }
+    }
+    assert(k == n);
+    r->num_holes = k;
+    r->untracked_holes = 0;
+    update_first_free(r);
 }
 
 // Takes the lowest free slot and returns its index. The caller fills it.
 static uint64_t allocate_index(roaring64_bitmap_t *r) {
+    if (r->untracked_holes > 0) {
+        retrack_holes(r);
+    }
     uint64_t first_free = r->first_free;
     if (first_free == r->capacity) {
         extend_containers(r);
     }
-    if (r->num_holes > 0) {
-        holes_pop(r);  // first_free is the top of the heap
+    if (r->num_holes > 0 && r->holes[0] == first_free) {
+        holes_pop(r);
+    } else if (first_free < r->end) {
+        r->untracked_holes--;  // first_free is an untracked hole
     } else {
         r->end = first_free + 1;  // first_free == end
     }
-    update_first_free(r);
+    update_first_free_from(r, first_free + 1);  // the caller fills first_free
     return first_free;
 }
 
@@ -464,6 +526,7 @@ roaring64_bitmap_t *roaring64_bitmap_create(void) {
     r->holes = NULL;
     r->num_holes = 0;
     r->holes_capacity = 0;
+    r->untracked_holes = 0;
     r->containers = NULL;
     r->typecodes = NULL;
     return r;
@@ -533,8 +596,8 @@ static void copy_rebuild(roaring64_bitmap_t *dst, const roaring64_bitmap_t *src,
 // stay valid without rebuilding the ART.
 static void copy_into_empty(roaring64_bitmap_t *dst,
                             const roaring64_bitmap_t *src) {
-    // Every slot below end not in the heap of holes holds a container.
-    uint64_t live = src->end - src->num_holes;
+    // Every slot below end that isn't a hole holds a container.
+    uint64_t live = src->end - src->num_holes - src->untracked_holes;
     if (live < src->end / 2 || live < art_leaf_capacity(&src->art) / 2) {
         copy_rebuild(dst, src, live);
         return;
@@ -566,9 +629,13 @@ static void copy_into_empty(roaring64_bitmap_t *dst,
     holes_clear(dst);
     uint64_t num_holes = end - num_containers;
     if (num_holes > dst->holes_capacity) {
-        dst->holes = (uint64_t *)roaring_realloc(dst->holes,
-                                                 num_holes * sizeof(uint64_t));
-        dst->holes_capacity = num_holes;
+        // If this fails, holes_push() grows the heap or leaves holes untracked.
+        uint64_t *holes = (uint64_t *)roaring_realloc(
+            dst->holes, num_holes * sizeof(uint64_t));
+        if (holes != NULL) {
+            dst->holes = holes;
+            dst->holes_capacity = num_holes;
+        }
     }
     for (uint64_t i = 0; i < end; ++i) {
         if (dst->containers[i] == NULL) {
@@ -1522,21 +1589,26 @@ static bool roaring64_slots_internal_validate(const roaring64_bitmap_t *r,
         return false;
     }
     uint64_t free_below_end = 0;
+    uint64_t lowest = r->end;
     for (uint64_t i = 0; i < r->capacity; ++i) {
         if (r->containers[i] == NULL) {
-            free_below_end += i < r->end;
+            if (i < r->end) {
+                free_below_end++;
+                if (lowest == r->end) {
+                    lowest = i;
+                }
+            }
         } else if (i >= r->end) {
             *reason = "container slot in use at or above end";
             return false;
         }
     }
-    if (free_below_end != r->num_holes) {
+    if (free_below_end != r->num_holes + r->untracked_holes) {
         *reason = "wrong count of free container slots";
         return false;
     }
-    // Each hole must be a distinct free slot below end: since there are as
-    // many holes as free slots below end, they are then exactly those slots.
-    uint64_t lowest = r->end;
+    // Each hole in the heap must be a distinct free slot below end: since the
+    // others are counted as untracked, they are then all accounted for.
     if (r->num_holes > 0) {
         uint64_t *sorted =
             (uint64_t *)roaring_malloc(r->num_holes * sizeof(uint64_t));
@@ -1562,7 +1634,6 @@ static bool roaring64_slots_internal_validate(const roaring64_bitmap_t *r,
                 return false;
             }
         }
-        lowest = r->holes[0];
     }
     if (lowest != r->first_free) {
         *reason = "first_free is not the lowest free container slot";
@@ -1595,7 +1666,7 @@ bool roaring64_bitmap_internal_validate(const roaring64_bitmap_t *r,
     bool ok = art_internal_validate(&r->art, reason,
                                     roaring64_leaf_internal_validate, &ctx);
     roaring_free(ctx.seen);
-    if (ok && ctx.num_leaves != r->end - r->num_holes) {
+    if (ok && ctx.num_leaves != r->end - r->num_holes - r->untracked_holes) {
         *reason = "a container slot is not referenced by any ART leaf";
         return false;
     }
@@ -3107,6 +3178,7 @@ static roaring64_bitmap_t *alloc_frozen_bitmap(
     r->holes = NULL;
     r->num_holes = 0;
     r->holes_capacity = 0;
+    r->untracked_holes = 0;
     cursor = roaring64_arena_pad(cursor, base, alignof(container_t *));
     if (capacity == 0) {
         r->containers = NULL;

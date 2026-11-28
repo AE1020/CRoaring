@@ -849,16 +849,16 @@ roaring64_bitmap_t *roaring64_bitmap_of_ptr(size_t n_args,
     return r;
 }
 
-static inline leaf_t *containerptr_roaring64_bitmap_add(roaring64_bitmap_t *r,
-                                                        uint8_t *high48,
-                                                        uint16_t low16,
-                                                        leaf_t *leaf) {
+// Returns none if an allocation fails, in which case r is unchanged.
+static inline Fallible(leaf_t *)
+    containerptr_roaring64_bitmap_add(roaring64_bitmap_t *r, uint8_t *high48,
+                                      uint16_t low16, leaf_t *leaf) {
     if (leaf != NULL) {
         uint8_t typecode = get_typecode(*leaf);
         container_t *container = get_container(r, *leaf);
         uint8_t typecode2;
         container_t *container2;
-        abort_if_none (
+        return_if_none (
             container2 = container_add(container, low16, typecode, &typecode2)
         );
         if (container2 != container) {
@@ -868,20 +868,29 @@ static inline leaf_t *containerptr_roaring64_bitmap_add(roaring64_bitmap_t *r,
         return leaf;
     } else {
         array_container_t *ac;
-        abort_if_none (
+        return_if_none (
             ac = array_container_create()
         );
         uint8_t typecode;
         container_t *container;
-        abort_if_none (
-            container = container_add(ac, low16, ARRAY_CONTAINER_TYPE, &typecode)
-        );
+        if (is_none(container = container_add(ac, low16, ARRAY_CONTAINER_TYPE,
+                                              &typecode))) {
+            array_container_free(ac);
+            return nullptr;
+        }
         assert(ac == container);
         leaf_t new_leaf;
-        abort_if_none (
-            new_leaf = add_container(r, container, typecode)
-        );
-        return (leaf_t *)art_insert(&r->art, high48, (art_val_t)new_leaf);
+        if (is_none(new_leaf = add_container(r, container, typecode))) {
+            container_free(container, typecode);
+            return nullptr;
+        }
+        art_val_t *val;
+        if (is_none(val = art_insert(&r->art, high48, (art_val_t)new_leaf))) {
+            remove_container(r, new_leaf);
+            container_free(container, typecode);
+            return nullptr;
+        }
+        return (leaf_t *)val;
     }
 }
 
@@ -889,7 +898,9 @@ void roaring64_bitmap_add(roaring64_bitmap_t *r, uint64_t val) {
     uint8_t high48[ART_KEY_BYTES];
     uint16_t low16 = split_key(val, high48);
     leaf_t *leaf = (leaf_t *)art_find(&r->art, high48);
-    containerptr_roaring64_bitmap_add(r, high48, low16, leaf);
+    abort_if_none (
+        containerptr_roaring64_bitmap_add(r, high48, low16, leaf)
+    );
 }
 
 bool roaring64_bitmap_add_checked(roaring64_bitmap_t *r, uint64_t val) {
@@ -902,7 +913,9 @@ bool roaring64_bitmap_add_checked(roaring64_bitmap_t *r, uint64_t val) {
         old_cardinality = container_get_cardinality(get_container(r, *leaf),
                                                     get_typecode(*leaf));
     }
-    leaf = containerptr_roaring64_bitmap_add(r, high48, low16, leaf);
+    abort_if_none (
+        leaf = containerptr_roaring64_bitmap_add(r, high48, low16, leaf)
+    );
     int new_cardinality =
         container_get_cardinality(get_container(r, *leaf), get_typecode(*leaf));
     return old_cardinality != new_cardinality;
@@ -931,8 +944,10 @@ void roaring64_bitmap_add_bulk(roaring64_bitmap_t *r,
         // We're not positioned anywhere yet or the high bits of the key
         // differ.
         leaf = (leaf_t *)art_find(&r->art, high48);
-        context->leaf =
-            containerptr_roaring64_bitmap_add(r, high48, low16, leaf);
+        abort_if_none (
+            context->leaf =
+                containerptr_roaring64_bitmap_add(r, high48, low16, leaf)
+        );
         memcpy(context->high_bytes, high48, ART_KEY_BYTES);
     }
 }

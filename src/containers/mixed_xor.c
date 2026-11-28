@@ -368,9 +368,12 @@ Fallible(container_t *)
         src_1->words, src_1->cardinality, src_2->array, src_2->cardinality);
 
     if (src_1->cardinality <= DEFAULT_MAX_SIZE) {
-        return_if_none (
-            dst = array_container_from_bitset(src_1)
-        );
+        if (is_none(dst = array_container_from_bitset(src_1))) {
+            src_1->cardinality = (uint32_t)bitset_flip_list_withcard(
+                src_1->words, src_1->cardinality, src_2->array,
+                src_2->cardinality);  // undo, src_1 unchanged
+            return nullptr;
+        }
         bitset_container_free(src_1);
         *result_is_bitset = false;
     } else {

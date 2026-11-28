@@ -130,7 +130,9 @@ Fallible(container_t *) run_run_container_xor(const run_container_t *src_1,
  * src_1 and return it if the result is a bitset. Otherwise, it will free src_1
  * and return a new array container. In both cases, the caller is responsible
  * for deallocating the result. Sets *result_is_bitset true iff the result is a
- * bitset  */
+ * bitset.
+ *
+ * Returns none if an allocation fails, in which case src_1 is unchanged.  */
 
 Fallible(container_t *)
     bitset_array_container_ixor(bitset_container_t *src_1,

@@ -223,11 +223,14 @@ static Fallible(bool)
 
 /**
  * Extends the array of container pointers (and the parallel typecode array).
+ *
+ * Returns none if an allocation fails, in which case the capacity is
+ * unchanged.
  */
-static void extend_containers(roaring64_bitmap_t *r) {
+static Fallible(bool) extend_containers(roaring64_bitmap_t *r) {
     uint64_t size = r->first_free;
     if (size < r->capacity) {
-        return;
+        return true;
     }
     uint64_t new_capacity;
     if (r->capacity == 0) {
@@ -237,9 +240,7 @@ static void extend_containers(roaring64_bitmap_t *r) {
     } else {
         new_capacity = 5 * r->capacity / 4;
     }
-    abort_if_none (
-        grow_containers_to(r, new_capacity)
-    );
+    return grow_containers_to(r, new_capacity);
 }
 
 /**
@@ -363,7 +364,9 @@ static uint64_t allocate_index(roaring64_bitmap_t *r) {
     }
     uint64_t first_free = r->first_free;
     if (first_free == r->capacity) {
-        extend_containers(r);
+        abort_if_none (
+            extend_containers(r)
+        );
     }
     if (r->num_holes > 0 && r->holes[0] == first_free) {
         holes_pop(r);

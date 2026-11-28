@@ -1524,7 +1524,7 @@ DEFINE_TEST(test_serialize) {
     for (int i = 0; i < 768; i++) run_container_add(run, 3 * i);
 
     r1 = roaring_bitmap_create_with_capacity(1);
-    ra_append(&r1->high_low_container, 0, run, RUN_CONTAINER_TYPE);
+    assert_true(ra_append(&r1->high_low_container, 0, run, RUN_CONTAINER_TYPE));
 
     serialize_len = roaring_bitmap_size_in_bytes(r1);
     serialized = typed_malloc_n(char, serialize_len);

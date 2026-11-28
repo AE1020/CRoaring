@@ -222,9 +222,9 @@ Fallible(bool) extend_array(roaring_array_t *ra, int32_t k) {
     return true;
 }
 
-void ra_append(roaring_array_t *ra, uint16_t key, container_t *c,
-               uint8_t typecode) {
-    abort_if_none (
+Fallible(bool) ra_append(roaring_array_t *ra, uint16_t key, container_t *c,
+                         uint8_t typecode) {
+    return_if_none (
         extend_array(ra, 1)
     );
     const int32_t pos = ra->size;
@@ -233,6 +233,7 @@ void ra_append(roaring_array_t *ra, uint16_t key, container_t *c,
     ra->containers[pos] = c;
     ra->typecodes[pos] = typecode;
     ra->size++;
+    return true;
 }
 
 Fallible(bool) ra_append_copy(roaring_array_t *ra, const roaring_array_t *sa,

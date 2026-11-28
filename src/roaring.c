@@ -262,7 +262,9 @@ roaring_bitmap_t *roaring_bitmap_from_range(uint64_t min, uint64_t max,
             container = container_from_range(
                 &type, container_min, container_max, (uint16_t)step)
         );
-        ra_append(ra, (uint16_t)key, container, type);
+        abort_if_none (
+            ra_append(ra, (uint16_t)key, container, type)
+        );
         uint32_t gap = container_max - container_min + step - 1;
         min_tmp += gap - (gap % step);
     } while (min_tmp < max);
@@ -819,7 +821,9 @@ roaring_bitmap_t *roaring_bitmap_and(const roaring_bitmap_t *r1,
             );
 
             if (container_nonzero_cardinality(c, result_type)) {
-                ra_append(ra, s1, c, result_type);
+                abort_if_none (
+                    ra_append(ra, s1, c, result_type)
+                );
             } else {
                 container_free(c, result_type);  // otherwise: memory leak!
             }
@@ -979,7 +983,9 @@ roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,
             // since we assume that the initial containers are non-empty, the
             // result here
             // can only be non-empty
-            ra_append(ra, s1, c, result_type);
+            abort_if_none (
+                ra_append(ra, s1, c, result_type)
+            );
             ++pos1;
             ++pos2;
             if (pos1 == length1) break;
@@ -997,7 +1003,9 @@ roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,
             if (is_cow(r1)) {
                 ra_set_container_at_index(ra1, pos1, c1, type1);
             }
-            ra_append(ra, s1, c1, type1);
+            abort_if_none (
+                ra_append(ra, s1, c1, type1)
+            );
             pos1++;
             if (pos1 == length1) break;
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
@@ -1012,7 +1020,9 @@ roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,
             if (is_cow(r2)) {
                 ra_set_container_at_index(ra2, pos2, c2, type2);
             }
-            ra_append(ra, s2, c2, type2);
+            abort_if_none (
+                ra_append(ra, s2, c2, type2)
+            );
             pos2++;
             if (pos2 == length2) break;
             s2 = ra_get_key_at_index(ra2, (uint16_t)pos2);
@@ -1138,7 +1148,10 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
     ra_init_with_capacity(&merged, total > 0 ? (uint32_t)total : 1);
 
     for (int i = 0; i < dst; i++) {
-        ra_append(&merged, ra1->keys[i], ra1->containers[i], ra1->typecodes[i]);
+        abort_if_none (
+            ra_append(&merged, ra1->keys[i], ra1->containers[i],
+                      ra1->typecodes[i])
+        );
     }
 
     uint8_t result_type = 0;
@@ -1146,7 +1159,10 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
         uint16_t k1 = ra1->keys[left];
         uint16_t k2 = ra2->keys[right];
         if (k1 < k2) {
-            ra_append(&merged, k1, ra1->containers[left], ra1->typecodes[left]);
+            abort_if_none (
+                ra_append(&merged, k1, ra1->containers[left],
+                          ra1->typecodes[left])
+            );
             left++;
         } else if (k1 > k2) {
             uint8_t type2 = ra2->typecodes[right];
@@ -1158,7 +1174,9 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
             if (cow2) {
                 ra_set_container_at_index(ra2, right, c2, type2);
             }
-            ra_append(&merged, k2, c2, type2);
+            abort_if_none (
+                ra_append(&merged, k2, c2, type2)
+            );
             right++;
         } else {
             uint8_t type1 = ra1->typecodes[left];
@@ -1181,12 +1199,16 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
                     );
                 }
                 if (container_nonzero_cardinality(c, result_type)) {
-                    ra_append(&merged, k1, c, result_type);
+                    abort_if_none (
+                        ra_append(&merged, k1, c, result_type)
+                    );
                 } else {
                     container_free(c, result_type);
                 }
             } else if (container_is_full(c1, type1)) {
-                ra_append(&merged, k1, c1, type1);
+                abort_if_none (
+                    ra_append(&merged, k1, c1, type1)
+                );
             } else if (op == ROARING_MERGE_OR) {
                 container_t *c;
                 abort_if_none (
@@ -1197,20 +1219,26 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
                 if (c != c1) {
                     container_free(c1, type1);
                 }
-                ra_append(&merged, k1, c, result_type);
+                abort_if_none (
+                    ra_append(&merged, k1, c, result_type)
+                );
             } else {
                 container_t *c = roaring_lazy_ior_pair(
                     c1, type1, c2, type2, op == ROARING_MERGE_LAZY_OR_BITSET,
                     &result_type);
-                ra_append(&merged, k1, c, result_type);
+                abort_if_none (
+                    ra_append(&merged, k1, c, result_type)
+                );
             }
             left++;
             right++;
         }
     }
     for (; left < length1; left++) {
-        ra_append(&merged, ra1->keys[left], ra1->containers[left],
-                  ra1->typecodes[left]);
+        abort_if_none (
+            ra_append(&merged, ra1->keys[left], ra1->containers[left],
+                      ra1->typecodes[left])
+        );
     }
     for (; right < length2; right++) {
         uint8_t type2 = ra2->typecodes[right];
@@ -1221,7 +1249,9 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
         if (cow2) {
             ra_set_container_at_index(ra2, right, c2, type2);
         }
-        ra_append(&merged, ra2->keys[right], c2, type2);
+        abort_if_none (
+            ra_append(&merged, ra2->keys[right], c2, type2)
+        );
     }
 
     merged.flags = ra1->flags;
@@ -1410,7 +1440,9 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
             );
 
             if (container_nonzero_cardinality(c, result_type)) {
-                ra_append(ra, s1, c, result_type);
+                abort_if_none (
+                    ra_append(ra, s1, c, result_type)
+                );
             } else {
                 container_free(c, result_type);
             }
@@ -1430,7 +1462,9 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
             if (is_cow(r1)) {
                 ra_set_container_at_index(ra1, pos1, c1, type1);
             }
-            ra_append(ra, s1, c1, type1);
+            abort_if_none (
+                ra_append(ra, s1, c1, type1)
+            );
             pos1++;
             if (pos1 == length1) break;
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
@@ -1444,7 +1478,9 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
             if (is_cow(r2)) {
                 ra_set_container_at_index(ra2, pos2, c2, type2);
             }
-            ra_append(ra, s2, c2, type2);
+            abort_if_none (
+                ra_append(ra, s2, c2, type2)
+            );
             pos2++;
             if (pos2 == length2) break;
             s2 = ra_get_key_at_index(ra2, (uint16_t)pos2);
@@ -1590,7 +1626,9 @@ roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,
             );
 
             if (container_nonzero_cardinality(c, result_type)) {
-                ra_append(ra, s1, c, result_type);
+                abort_if_none (
+                    ra_append(ra, s1, c, result_type)
+                );
             } else {
                 container_free(c, result_type);
             }
@@ -2618,7 +2656,9 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
                                                   &ctype_out)
             );
         }
-        ra_append(ra, (uint16_t)hb, flipped, ctype_out);
+        abort_if_none (
+            ra_append(ra, (uint16_t)hb, flipped, ctype_out)
+        );
     }
     abort_if_none (
         ra_append_copy_range(ra, ra1, i, ra1->size, is_cow(r1))
@@ -2680,7 +2720,9 @@ static void offset_append_with_merge(roaring_array_t *ra, int k, container_t *c,
     int size = ra_get_size(ra);
     if (size == 0 || ra_get_key_at_index(ra, (uint16_t)(size - 1)) != k) {
         // No merge.
-        ra_append(ra, (uint16_t)k, c, t);
+        abort_if_none (
+            ra_append(ra, (uint16_t)k, c, t)
+        );
         return;
     }
 
@@ -2774,7 +2816,9 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
             offset_append_with_merge(ra, (int)k, lo, t);
         }
         if (hi != NULL) {
-            ra_append(ra, (uint16_t)(k + 1), hi, t);
+            abort_if_none (
+                ra_append(ra, (uint16_t)(k + 1), hi, t)
+            );
         }
         // the `lo` and `hi` container type always keep same as container `c`.
         // in the case of `container_add_offset` on bitset container, `lo` and
@@ -2841,7 +2885,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
             // the
             // result here
             // can only be non-empty
-            ra_append(ra, s1, c, result_type);
+            abort_if_none (
+                ra_append(ra, s1, c, result_type)
+            );
             ++pos1;
             ++pos2;
             if (pos1 == length1) break;
@@ -2858,7 +2904,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
             if (is_cow(r1)) {
                 ra_set_container_at_index(ra1, pos1, c1, type1);
             }
-            ra_append(ra, s1, c1, type1);
+            abort_if_none (
+                ra_append(ra, s1, c1, type1)
+            );
             pos1++;
             if (pos1 == length1) break;
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
@@ -2872,7 +2920,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
             if (is_cow(r2)) {
                 ra_set_container_at_index(ra2, pos2, c2, type2);
             }
-            ra_append(ra, s2, c2, type2);
+            abort_if_none (
+                ra_append(ra, s2, c2, type2)
+            );
             pos2++;
             if (pos2 == length2) break;
             s2 = ra_get_key_at_index(ra2, (uint16_t)pos2);
@@ -2984,7 +3034,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,
             );
 
             if (container_nonzero_cardinality(c, result_type)) {
-                ra_append(ra, s1, c, result_type);
+                abort_if_none (
+                    ra_append(ra, s1, c, result_type)
+                );
             } else {
                 container_free(c, result_type);
             }
@@ -3005,7 +3057,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,
             if (is_cow(r1)) {
                 ra_set_container_at_index(ra1, pos1, c1, type1);
             }
-            ra_append(ra, s1, c1, type1);
+            abort_if_none (
+                ra_append(ra, s1, c1, type1)
+            );
             pos1++;
             if (pos1 == length1) break;
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
@@ -3019,7 +3073,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,
             if (is_cow(r2)) {
                 ra_set_container_at_index(ra2, pos2, c2, type2);
             }
-            ra_append(ra, s2, c2, type2);
+            abort_if_none (
+                ra_append(ra, s2, c2, type2)
+            );
             pos2++;
             if (pos2 == length2) break;
             s2 = ra_get_key_at_index(ra2, (uint16_t)pos2);

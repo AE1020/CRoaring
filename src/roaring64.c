@@ -2612,8 +2612,10 @@ size_t roaring64_bitmap_portable_serialize(const roaring64_bitmap_t *r,
         bucket.size = 0;
         do {
             leaf_t leaf = (leaf_t)*it.value;
-            ra_append(&bucket, (uint16_t)(combine_key(it.key, 0) >> 16),
-                      get_container(r, leaf), get_typecode(leaf));
+            abort_if_none (
+                ra_append(&bucket, (uint16_t)(combine_key(it.key, 0) >> 16),
+                          get_container(r, leaf), get_typecode(leaf))
+            );
             art_iterator_next(&it);
         } while (it.value != NULL &&
                  (uint32_t)(combine_key(it.key, 0) >> 32) == current_high32);

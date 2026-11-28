@@ -122,9 +122,12 @@ void ra_insert_new_key_value_at(roaring_array_t *ra, int32_t i, uint16_t key,
 
 /**
  * Append a new key-value pair
+ *
+ * Returns none (false) if an allocation fails, in which case ra is unchanged
+ * and the caller still owns c.
  */
-void ra_append(roaring_array_t *ra, uint16_t key, container_t *c,
-               uint8_t typecode);
+Fallible(bool) ra_append(roaring_array_t *ra, uint16_t key, container_t *c,
+                         uint8_t typecode);
 
 /**
  * Append a new key-value pair to ra, cloning (in COW sense) a value from sa

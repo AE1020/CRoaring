@@ -166,7 +166,9 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
             // since we assume that the initial containers are non-empty, the
             // result here
             // can only be non-empty
-            ra_append(&answer->high_low_container, s1, c, result_type);
+            abort_if_none (
+                ra_append(&answer->high_low_container, s1, c, result_type)
+            );
             ++pos1;
             ++pos2;
             if (pos1 == length1) break;
@@ -177,7 +179,9 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
         } else if (s1 < s2) {  // s1 < s2
             container_t *c1 = ra_get_container_at_index(&x1->high_low_container,
                                                         (uint16_t)pos1, &type1);
-            ra_append(&answer->high_low_container, s1, c1, type1);
+            abort_if_none (
+                ra_append(&answer->high_low_container, s1, c1, type1)
+            );
             pos1++;
             if (pos1 == length1) break;
             s1 = ra_get_key_at_index(&x1->high_low_container, (uint16_t)pos1);
@@ -185,7 +189,9 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
         } else {  // s1 > s2
             container_t *c2 = ra_get_container_at_index(&x2->high_low_container,
                                                         (uint16_t)pos2, &type2);
-            ra_append(&answer->high_low_container, s2, c2, type2);
+            abort_if_none (
+                ra_append(&answer->high_low_container, s2, c2, type2)
+            );
             pos2++;
             if (pos2 == length2) break;
             s2 = ra_get_key_at_index(&x2->high_low_container, (uint16_t)pos2);

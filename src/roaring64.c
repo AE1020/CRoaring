@@ -386,10 +386,16 @@ static Fallible(bool) allocate_index(roaring64_bitmap_t *r, uint64_t *index) {
     return true;
 }
 
-static leaf_t add_container(roaring64_bitmap_t *r, container_t *container,
-                            uint8_t typecode) {
+// Puts the container in the lowest free slot and returns its leaf.
+//
+// Returns none if there is no free slot and the slots can't be extended, in
+// which case nothing changes (the container is not freed).  No leaf is 0,
+// since typecodes start at 1.
+static Fallible(leaf_t)
+    add_container(roaring64_bitmap_t *r, container_t *container,
+                  uint8_t typecode) {
     uint64_t index;
-    abort_if_none (
+    return_if_none (
         allocate_index(r, &index)
     );
     set_container_at(r, index, container, typecode);
@@ -447,7 +453,11 @@ static inline leaf_t copy_leaf_container(const roaring64_bitmap_t *r1,
     abort_if_none (
         container = container_clone(get_container(r1, leaf), typecode)
     );
-    return add_container(r2, container, typecode);
+    leaf_t new_leaf;
+    abort_if_none (
+        new_leaf = add_container(r2, container, typecode)
+    );
+    return new_leaf;
 }
 
 static inline int compare_high48(art_key_chunk_t key1[],
@@ -597,7 +607,10 @@ static void copy_rebuild(roaring64_bitmap_t *dst, const roaring64_bitmap_t *src,
         abort_if_none (
             container = container_clone(get_container(src, leaf), typecode)
         );
-        leaf_t dst_leaf = add_container(dst, container, typecode);
+        leaf_t dst_leaf;
+        abort_if_none (
+            dst_leaf = add_container(dst, container, typecode)
+        );
         abort_if_none (
             art_insert(&dst->art, it.key, (art_val_t)dst_leaf)
         );
@@ -709,7 +722,10 @@ static void move_from_roaring32_offset(roaring64_bitmap_t *r,
         uint8_t high48[ART_KEY_BYTES];
         uint64_t high48_bits = key_base | ((uint64_t)key << 16);
         split_key(high48_bits, high48);
-        leaf_t leaf = add_container(r, container, typecode);
+        leaf_t leaf;
+        abort_if_none (
+            leaf = add_container(r, container, typecode)
+        );
         abort_if_none (
             art_insert(&r->art, high48, (art_val_t)leaf)
         );
@@ -756,7 +772,10 @@ roaring64_bitmap_t *roaring64_bitmap_from_range(uint64_t min, uint64_t max,
 
         uint8_t high48[ART_KEY_BYTES];
         split_key(min, high48);
-        leaf_t leaf = add_container(r, container, typecode);
+        leaf_t leaf;
+        abort_if_none (
+            leaf = add_container(r, container, typecode)
+        );
         abort_if_none (
             art_insert(&r->art, high48, (art_val_t)leaf)
         );
@@ -806,7 +825,10 @@ static inline leaf_t *containerptr_roaring64_bitmap_add(roaring64_bitmap_t *r,
             container = container_add(ac, low16, ARRAY_CONTAINER_TYPE, &typecode)
         );
         assert(ac == container);
-        leaf_t new_leaf = add_container(r, container, typecode);
+        leaf_t new_leaf;
+        abort_if_none (
+            new_leaf = add_container(r, container, typecode)
+        );
         return (leaf_t *)art_insert(&r->art, high48, (art_val_t)new_leaf);
     }
 }
@@ -901,7 +923,10 @@ static inline void add_range_closed_at(roaring64_bitmap_t *r, art_t *art,
     abort_if_none (
         container = container_range_of_ones(min, max + 1, &typecode)
     );
-    leaf_t new_leaf = add_container(r, container, typecode);
+    leaf_t new_leaf;
+    abort_if_none (
+        new_leaf = add_container(r, container, typecode)
+    );
     abort_if_none (
         art_insert(art, high48, (art_val_t)new_leaf)
     );
@@ -1777,8 +1802,11 @@ roaring64_bitmap_t *roaring64_bitmap_and(const roaring64_bitmap_t *r1,
             );
             if (container_nonzero_cardinality(result_container,
                                               result_typecode)) {
-                leaf_t result_leaf =
-                    add_container(result, result_container, result_typecode);
+                leaf_t result_leaf;
+                abort_if_none (
+                    result_leaf = add_container(result, result_container,
+                                                result_typecode)
+                );
                 abort_if_none (
                     art_insert(&result->art, it1.key, (art_val_t)result_leaf)
                 );
@@ -1999,8 +2027,11 @@ roaring64_bitmap_t *roaring64_bitmap_or(const roaring64_bitmap_t *r1,
                             get_typecode(leaf1), get_container(r2, leaf2),
                             get_typecode(leaf2), &result_typecode)
                 );
-                leaf_t result_leaf =
-                    add_container(result, result_container, result_typecode);
+                leaf_t result_leaf;
+                abort_if_none (
+                    result_leaf = add_container(result, result_container,
+                                                result_typecode)
+                );
                 abort_if_none (
                     art_insert(&result->art, it1.key, (art_val_t)result_leaf)
                 );
@@ -2134,8 +2165,11 @@ roaring64_bitmap_t *roaring64_bitmap_xor(const roaring64_bitmap_t *r1,
                 );
                 if (container_nonzero_cardinality(result_container,
                                                   result_typecode)) {
-                    leaf_t result_leaf = add_container(result, result_container,
-                                                       result_typecode);
+                    leaf_t result_leaf;
+                    abort_if_none (
+                        result_leaf = add_container(result, result_container,
+                                                    result_typecode)
+                    );
                     abort_if_none (
                         art_insert(&result->art, it1.key, (art_val_t)result_leaf)
                     );
@@ -2287,8 +2321,11 @@ roaring64_bitmap_t *roaring64_bitmap_andnot(const roaring64_bitmap_t *r1,
 
                 if (container_nonzero_cardinality(result_container,
                                                   result_typecode)) {
-                    leaf_t result_leaf = add_container(result, result_container,
-                                                       result_typecode);
+                    leaf_t result_leaf;
+                    abort_if_none (
+                        result_leaf = add_container(result, result_container,
+                                                    result_typecode)
+                    );
                     abort_if_none (
                         art_insert(&result->art, it1.key, (art_val_t)result_leaf)
                     );
@@ -2413,7 +2450,10 @@ static void roaring64_flip_leaf(const roaring64_bitmap_t *r1,
         );
     }
     if (container_nonzero_cardinality(container2, typecode2)) {
-        leaf_t leaf2 = add_container(r2, container2, typecode2);
+        leaf_t leaf2;
+        abort_if_none (
+            leaf2 = add_container(r2, container2, typecode2)
+        );
         abort_if_none (
             art_insert(&r2->art, high48, (art_val_t)leaf2)
         );
@@ -2436,7 +2476,10 @@ static void roaring64_flip_leaf_inplace(roaring64_bitmap_t *r, uint8_t high48[],
         abort_if_none (
             container2 = container_range_of_ones(min, max, &typecode2)
         );
-        leaf_t new_leaf = add_container(r, container2, typecode2);
+        leaf_t new_leaf;
+        abort_if_none (
+            new_leaf = add_container(r, container2, typecode2)
+        );
         abort_if_none (
             art_insert(&r->art, high48, (art_val_t)new_leaf)
         );
@@ -2501,7 +2544,10 @@ roaring64_bitmap_t *roaring64_bitmap_flip_closed(const roaring64_bitmap_t *r1,
         abort_if_none (
             container2 = container_clone(get_container(r1, leaf1), typecode2)
         );
-        leaf_t leaf2 = add_container(r2, container2, typecode2);
+        leaf_t leaf2;
+        abort_if_none (
+            leaf2 = add_container(r2, container2, typecode2)
+        );
         abort_if_none (
             art_insert(&r2->art, it.key, (art_val_t)leaf2)
         );
@@ -2537,7 +2583,10 @@ roaring64_bitmap_t *roaring64_bitmap_flip_closed(const roaring64_bitmap_t *r1,
         abort_if_none (
             container2 = container_clone(get_container(r1, leaf1), typecode2)
         );
-        leaf_t leaf2 = add_container(r2, container2, typecode2);
+        leaf_t leaf2;
+        abort_if_none (
+            leaf2 = add_container(r2, container2, typecode2)
+        );
         abort_if_none (
             art_insert(&r2->art, it.key, (art_val_t)leaf2)
         );
@@ -2629,7 +2678,10 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
                     container =
                         container_clone(get_container(r, leaf), typecode)
                 );
-                leaf_t new_leaf = add_container(answer, container, typecode);
+                leaf_t new_leaf;
+                abort_if_none (
+                    new_leaf = add_container(answer, container, typecode)
+                );
                 abort_if_none (
                     art_insert(&answer->art, new_high48, (art_val_t)new_leaf)
                 );
@@ -2686,7 +2738,10 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
             } else {
                 uint8_t lo_high48[ART_KEY_BYTES];
                 split_key((uint64_t)k << 16, lo_high48);
-                leaf_t new_leaf = add_container(answer, lo, typecode);
+                leaf_t new_leaf;
+                abort_if_none (
+                    new_leaf = add_container(answer, lo, typecode)
+                );
                 abort_if_none (
                     art_insert(&answer->art, lo_high48, (art_val_t)new_leaf)
                 );
@@ -2697,7 +2752,10 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
         if (hi != NULL) {
             uint8_t hi_high48[ART_KEY_BYTES];
             split_key((uint64_t)(k + 1) << 16, hi_high48);
-            leaf_t new_leaf = add_container(answer, hi, typecode);
+            leaf_t new_leaf;
+            abort_if_none (
+                new_leaf = add_container(answer, hi, typecode)
+            );
             abort_if_none (
                 prev_hi_leaf = (leaf_t *)art_insert(&answer->art, hi_high48,
                                                     (art_val_t)new_leaf)

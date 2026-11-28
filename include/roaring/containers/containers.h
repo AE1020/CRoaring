@@ -2646,7 +2646,9 @@ static inline NeedfulOption(container_t *)
                 return nullptr;
             }
 
-            run_container_remove_range(run, min, max);
+            abort_if_none (
+                run_container_remove_range(run, min, max)
+            );
             return convert_run_to_efficient_container(run, result_type);
         }
         default:

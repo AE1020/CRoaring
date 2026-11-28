@@ -186,26 +186,26 @@ DEFINE_TEST(remove_range_test) {
     _run_container_add_range(run, 300, 350);
 
     // act on left-most run
-    run_container_remove_range(run, 100, 110);
-    run_container_remove_range(run, 140, 150);
-    run_container_remove_range(run, 120, 130);
+    assert_true(run_container_remove_range(run, 100, 110));
+    assert_true(run_container_remove_range(run, 140, 150));
+    assert_true(run_container_remove_range(run, 120, 130));
 
     // act on right-most run
-    run_container_remove_range(run, 300, 310);
-    run_container_remove_range(run, 340, 350);
-    run_container_remove_range(run, 320, 330);
+    assert_true(run_container_remove_range(run, 300, 310));
+    assert_true(run_container_remove_range(run, 340, 350));
+    assert_true(run_container_remove_range(run, 320, 330));
 
     // act on inner run
-    run_container_remove_range(run, 200, 210);
-    run_container_remove_range(run, 240, 250);
-    run_container_remove_range(run, 220, 230);
+    assert_true(run_container_remove_range(run, 200, 210));
+    assert_true(run_container_remove_range(run, 240, 250));
+    assert_true(run_container_remove_range(run, 220, 230));
 
     // [111..119], [131..139], [211..219], [231..239], [311..319], [331..339]
 
     // remove entire runs
-    run_container_remove_range(run, 111, 119);
-    run_container_remove_range(run, 331, 339);
-    run_container_remove_range(run, 231, 239);
+    assert_true(run_container_remove_range(run, 111, 119));
+    assert_true(run_container_remove_range(run, 331, 339));
+    assert_true(run_container_remove_range(run, 231, 239));
 
     // [131..139], [211..219], [311..319]
 

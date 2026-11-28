@@ -753,9 +753,13 @@ static inline Fallible(bool)
 
 /**
  * Remove all elements in range [min, max]
+ *
+ * Returns none (false) if growing the array fails (only possible when the range
+ * splits a run in two), in which case the container is unchanged.
  */
-static inline void run_container_remove_range(run_container_t *run,
-                                              uint32_t min, uint32_t max) {
+static inline Fallible(bool)
+    run_container_remove_range(run_container_t *run, uint32_t min,
+                               uint32_t max) {
     int32_t first = rle16_find_run(run->runs, run->n_runs, (uint16_t)min);
     int32_t last = rle16_find_run(run->runs, run->n_runs, (uint16_t)max);
 
@@ -765,7 +769,7 @@ static inline void run_container_remove_range(run_container_t *run,
         // split this run into two adjacent runs
 
         // right subinterval
-        abort_if_none (
+        return_if_none (
             makeRoomAtIndex(run, (uint16_t)(first + 1))
         );
         run->runs[first + 1].value = (uint16_t)(max + 1);
@@ -777,7 +781,7 @@ static inline void run_container_remove_range(run_container_t *run,
         run->runs[first].length =
             (uint16_t)((min - 1) - run->runs[first].value);
 
-        return;
+        return true;
     }
 
     // update left-most partial run
@@ -810,6 +814,7 @@ static inline void run_container_remove_range(run_container_t *run,
                                      -(last - first + 1))
         );
     }
+    return true;
 }
 
 #ifdef __cplusplus

@@ -403,9 +403,7 @@ static inline Fallible(container_t *)
  */
 static inline container_t *container_repair_after_lazy(container_t *c,
                                                        uint8_t *type) {
-    abort_if_none (  // would need flag to remember if copy made
-        c = get_writable_copy_if_shared(c, type)  // !!! unnecessary cloning
-    );
+    assert(*type != SHARED_CONTAINER_TYPE);
     container_t *result = NULL;
     switch (*type) {
         case BITSET_CONTAINER_TYPE: {
@@ -546,9 +544,7 @@ static inline Fallible(container_t *)
     container_add(container_t *c, uint16_t val,
                   uint8_t typecode,  // !!! should be second argument?
                   uint8_t *new_typecode) {
-    abort_if_none (  // would need flag to remember if copy made
-        c = get_writable_copy_if_shared(c, &typecode)
-    );
+    assert(typecode != SHARED_CONTAINER_TYPE);
     switch (typecode) {
         case BITSET_CONTAINER_TYPE:
             bitset_container_set(downcast c, val);
@@ -596,9 +592,7 @@ static inline Fallible(container_t *)
     container_remove(container_t *c, uint16_t val,
                      uint8_t typecode,  // !!! should be second argument?
                      uint8_t *new_typecode) {
-    abort_if_none (  // would need flag to remember if copy made
-        c = get_writable_copy_if_shared(c, &typecode)
-    );
+    assert(typecode != SHARED_CONTAINER_TYPE);
     switch (typecode) {
         case BITSET_CONTAINER_TYPE:
             if (bitset_container_remove(downcast c, val)) {
@@ -971,9 +965,7 @@ static inline bool container_intersect(const container_t *c1, uint8_t type1,
 static inline Fallible(container_t *)
     container_iand(container_t *c1, uint8_t type1, const container_t *c2,
                    uint8_t type2, uint8_t *result_type) {
-    abort_if_none (  // would need flag to remember if copy made
-        c1 = get_writable_copy_if_shared(c1, &type1)
-    );
+    assert(type1 != SHARED_CONTAINER_TYPE);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     bool result_is_bitset;
@@ -1324,9 +1316,7 @@ static inline Fallible(container_t *)
 static inline Fallible(container_t *)
     container_ior(container_t *c1, uint8_t type1, const container_t *c2,
                   uint8_t type2, uint8_t *result_type) {
-    abort_if_none (  // would need flag to remember if copy made
-        c1 = get_writable_copy_if_shared(c1, &type1)
-    );
+    assert(type1 != SHARED_CONTAINER_TYPE);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     bool result_is_bitset;
@@ -1793,9 +1783,7 @@ static inline Fallible(container_t *)
 static inline Fallible(container_t *)
     container_ixor(container_t *c1, uint8_t type1, const container_t *c2,
                    uint8_t type2, uint8_t *result_type) {
-    abort_if_none (  // would need flag to remember if copy made
-        c1 = get_writable_copy_if_shared(c1, &type1)
-    );
+    assert(type1 != SHARED_CONTAINER_TYPE);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     bool result_is_bitset;
@@ -2059,9 +2047,7 @@ static inline Fallible(container_t *)
 static inline Fallible(container_t *)
     container_iandnot(container_t *c1, uint8_t type1, const container_t *c2,
                       uint8_t type2, uint8_t *result_type) {
-    abort_if_none (  // would need flag to remember if copy made
-        c1 = get_writable_copy_if_shared(c1, &type1)
-    );
+    assert(type1 != SHARED_CONTAINER_TYPE);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
     bool result_is_bitset;
@@ -2258,9 +2244,7 @@ static inline Fallible(container_t *)
 
 static inline Fallible(container_t *)
     container_inot(container_t *c, uint8_t type, uint8_t *result_type) {
-    abort_if_none (  // would need flag to remember if copy made
-        c = get_writable_copy_if_shared(c, &type)
-    );
+    assert(type != SHARED_CONTAINER_TYPE);
     container_t *result = NULL;
     bool result_is_bitset;
     typecode_t typecode;
@@ -2297,9 +2281,7 @@ static inline Fallible(container_t *)
 static inline Fallible(container_t *)
     container_inot_range(container_t *c, uint8_t type, uint32_t range_start,
                          uint32_t range_end, uint8_t *result_type) {
-    abort_if_none (  // would need flag to remember if copy made
-        c = get_writable_copy_if_shared(c, &type)
-    );
+    assert(type != SHARED_CONTAINER_TYPE);
     container_t *result = NULL;
     bool result_is_bitset;
     typecode_t typecode;

@@ -2546,6 +2546,7 @@ static void inplace_flip_container(roaring_array_t *x1_arr, uint16_t hb,
     uint8_t ctype_in, ctype_out;
     container_t *flipped_container = NULL;
     if (i >= 0) {
+        ra_unshare_container_at_index(x1_arr, (uint16_t)i);
         container_t *container_to_flip =
             ra_get_container_at_index(x1_arr, (uint16_t)i, &ctype_in);
         abort_if_none (
@@ -2578,6 +2579,7 @@ static void inplace_fully_flip_container(roaring_array_t *x1_arr, uint16_t hb) {
     uint8_t ctype_in, ctype_out;
     container_t *flipped_container = NULL;
     if (i >= 0) {
+        ra_unshare_container_at_index(x1_arr, (uint16_t)i);
         container_t *container_to_flip =
             ra_get_container_at_index(x1_arr, (uint16_t)i, &ctype_in);
         abort_if_none (
@@ -3176,6 +3178,8 @@ void roaring_bitmap_repair_after_lazy(roaring_bitmap_t *r) {
     roaring_array_t *ra = &r->high_low_container;
 
     for (int i = 0; i < ra->size; ++i) {
+        // !!! unnecessary cloning
+        ra_unshare_container_at_index(ra, (uint16_t)i);
         const uint8_t old_type = ra->typecodes[i];
         container_t *old_c = ra->containers[i];
         uint8_t new_type = old_type;

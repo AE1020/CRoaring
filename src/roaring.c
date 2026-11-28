@@ -1349,8 +1349,11 @@ static Fallible(bool)
 // Union of x2 into x1 when x2 has few containers compared to x1. We find each
 // key of x2 by galloping, and we insert the new containers by moving the
 // containers of x1 once, block by block, from the back.
-static void roaring_inplace_union_few(roaring_bitmap_t *x1,
-                                      const roaring_bitmap_t *x2) {
+//
+// Returns none if an allocation fails, in which case x1 is valid but its
+// value is unspecified (the basic guarantee): it lies between x1 and x1 | x2.
+static Fallible(bool) roaring_inplace_union_few(roaring_bitmap_t *x1,
+                                                const roaring_bitmap_t *x2) {
     roaring_array_t *ra1 = &x1->high_low_container;
     const roaring_array_t *ra2 = &x2->high_low_container;
     const bool cow2 = is_cow(x2);
@@ -1375,7 +1378,7 @@ static void roaring_inplace_union_few(roaring_bitmap_t *x1,
         container_t *c2 = ra2->containers[pos2];
         uint8_t type2 = ra2->typecodes[pos2];
         container_t *c;
-        abort_if_none (
+        return_if_none (
             c = ((type1 == SHARED_CONTAINER_TYPE)
                 ? container_or(c1, type1, c2, type2, &result_type)
                 : container_ior(c1, type1, c2, type2, &result_type))
@@ -1385,11 +1388,11 @@ static void roaring_inplace_union_few(roaring_bitmap_t *x1,
         }
         ra_set_container_at_index(ra1, pos1, c, result_type);
     }
-    if (added == 0) return;
+    if (added == 0) return true;
 
     // Insertion of the other containers, from the back: the containers of x1
     // from index 'end' on are already in place.
-    abort_if_none (
+    return_if_none (
         extend_array(ra1, added)
     );
     int32_t end = length1;
@@ -1399,6 +1402,24 @@ static void roaring_inplace_union_few(roaring_bitmap_t *x1,
         int32_t i = binarySearch(ra1->keys, end, key);
         if (i >= 0) continue;
         i = -i - 1;
+        uint8_t type2 = ra2->typecodes[pos2];
+        container_t *c2;
+        if (is_none(c2 = get_copy_of_container(ra2->containers[pos2], &type2,
+                                               cow2))) {
+            // Close the gap between the containers not yet moved and those
+            // already in place, leaving out the keys not yet inserted.
+            const int32_t n = length1 + added - dst;
+            memmove(ra1->keys + end, ra1->keys + dst, n * sizeof(uint16_t));
+            memmove(ra1->containers + end, ra1->containers + dst,
+                    n * sizeof(container_t *));
+            memmove(ra1->typecodes + end, ra1->typecodes + dst,
+                    n * sizeof(uint8_t));
+            ra1->size = end + n;
+            return false;
+        }
+        if (cow2) {
+            ra_set_container_at_index(ra2, pos2, c2, type2);
+        }
         const int32_t n = end - i;
         dst -= n;
         memmove(ra1->keys + dst, ra1->keys + i, n * sizeof(uint16_t));
@@ -1406,20 +1427,13 @@ static void roaring_inplace_union_few(roaring_bitmap_t *x1,
                 n * sizeof(container_t *));
         memmove(ra1->typecodes + dst, ra1->typecodes + i, n * sizeof(uint8_t));
         dst--;
-        uint8_t type2 = ra2->typecodes[pos2];
-        container_t *c2;
-        abort_if_none (
-            c2 = get_copy_of_container(ra2->containers[pos2], &type2, cow2)
-        );
-        if (cow2) {
-            ra_set_container_at_index(ra2, pos2, c2, type2);
-        }
         ra1->keys[dst] = key;
         ra1->containers[dst] = c2;
         ra1->typecodes[dst] = type2;
         end = i;
     }
     ra1->size = length1 + added;
+    return true;
 }
 
 // inplace or (modifies its first argument).
@@ -1441,7 +1455,9 @@ void roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
     }
     // Merging would visit all the containers of x1.
     if ((int64_t)length2 * 32 < length1) {
-        roaring_inplace_union_few(r1, r2);
+        abort_if_none (
+            roaring_inplace_union_few(r1, r2)
+        );
         return;
     }
     int pos1 = 0, pos2 = 0;

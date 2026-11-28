@@ -938,22 +938,26 @@ static art_ref_t art_node256_insert(art_t *art, art_node256_t *node,
     return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE256_TYPE);
 }
 
-static inline art_ref_t art_node256_erase(art_t *art, art_node256_t *node,
-                                          uint8_t key_chunk) {
-    node->children[key_chunk] = CROARING_ART_NULL_REF;
-    node->count--;
-    if (node->count > 48) {
+// Returns none if the node must shrink and the Node48 to replace it can't be
+// created, in which case the ART is unchanged.
+static inline Fallible(art_ref_t)
+    art_node256_erase(art_t *art, art_node256_t *node, uint8_t key_chunk) {
+    assert(node->children[key_chunk] != CROARING_ART_NULL_REF);
+    if (node->count > 49) {
+        node->children[key_chunk] = CROARING_ART_NULL_REF;
+        node->count--;
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE256_TYPE);
     }
 
+    // Shrink to a Node48, created before this node changes.
     art_node48_t *new_node;
-    abort_if_none (
+    return_if_none (
         new_node =
             art_node48_create(art, node->base.prefix, node->base.prefix_size)
     );
     // The new node has room for the 48 remaining children.
     for (size_t i = 0; i < 256; ++i) {
-        if (node->children[i] != CROARING_ART_NULL_REF) {
+        if (i != key_chunk && node->children[i] != CROARING_ART_NULL_REF) {
             assert_not_none (
                 art_node48_insert(art, new_node, node->children[i], i)
             );

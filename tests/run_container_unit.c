@@ -220,7 +220,8 @@ DEFINE_TEST(shift_tail_right_grows_for_all_runs_test) {
     assert_int_equal(run->n_runs, 4);
     assert_int_equal(run->capacity, 4);
 
-    run_container_shift_tail(run, 1, 2);  // move the last run 2 places right
+    assert_true(
+        run_container_shift_tail(run, 1, 2));  // last run 2 places right
 
     assert_int_equal(run->n_runs, 6);
     assert_true(run->capacity >= run->n_runs);

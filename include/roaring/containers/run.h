@@ -699,14 +699,18 @@ nruns_greater);
 /**
  * Shifts last $count elements either left (distance < 0) or right (distance >
  * 0)
+ *
+ * Returns none (false) if growing the array fails (only possible when distance
+ * > 0), in which case the container is unchanged.
  */
-static inline void run_container_shift_tail(run_container_t *run, int32_t count,
-                                            int32_t distance) {
+static inline Fallible(bool)
+    run_container_shift_tail(run_container_t *run, int32_t count,
+                             int32_t distance) {
     assert(count >= 0 && count <= run->n_runs);   // the tail exists
     assert(run->n_runs - count + distance >= 0);  // left shift stays in bounds
     if (distance > 0) {
         if (run->capacity < run->n_runs + distance) {
-            abort_if_none (
+            return_if_none (
                 run_container_grow(run, run->n_runs + distance, true)
             );
         }
@@ -716,6 +720,7 @@ static inline void run_container_shift_tail(run_container_t *run, int32_t count,
     memmove(&(run->runs[dstpos]), &(run->runs[srcpos]),
             sizeof(rle16_t) * count);
     run->n_runs += distance;
+    return true;
 }
 
 /**
@@ -770,8 +775,10 @@ static inline void run_container_remove_range(run_container_t *run,
 
     // remove intermediate runs
     if (first <= last) {
-        run_container_shift_tail(run, run->n_runs - (last + 1),
-                                 -(last - first + 1));
+        assert_not_none (  // shifting left doesn't grow
+            run_container_shift_tail(run, run->n_runs - (last + 1),
+                                     -(last - first + 1))
+        );
     }
 }
 

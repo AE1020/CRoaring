@@ -351,9 +351,12 @@ Fallible(container_t *)
         *result_is_bitset = true;
         return dst;
     }
-    return_if_none (
-        dst = array_container_from_bitset(src)
-    );
+    if (is_none(dst = array_container_from_bitset(src))) {
+        bitset_flip_range(src->words, (uint32_t)range_start,
+                          (uint32_t)range_end);  // undo, src unchanged
+        src->cardinality = bitset_container_compute_cardinality(src);
+        return nullptr;
+    }
     bitset_container_free(src);
     *result_is_bitset = false;
     return dst;

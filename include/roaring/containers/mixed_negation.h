@@ -123,6 +123,8 @@ Fallible(container_t *)
  * bitset_container_t, then src is modified and no allocation is made.
  * If the output is to be an array_container_t, then caller is responsible
  * to free the container.
+ *
+ * Returns none if an allocation fails, in which case src is unchanged.
  */
 Fallible(container_t *)
     bitset_container_negation_range_inplace(bitset_container_t *src,

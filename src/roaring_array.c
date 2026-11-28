@@ -128,27 +128,34 @@ void ra_init(roaring_array_t *new_ra) {
     new_ra->flags = 0;
 }
 
-bool ra_overwrite(const roaring_array_t *source, roaring_array_t *dest,
-                  bool copy_on_write) {
+Fallible(bool) ra_overwrite(const roaring_array_t *source,
+                            roaring_array_t *dest, bool copy_on_write) {
     ra_clear_containers(dest);  // we are going to overwrite them
-    if (source->size == 0) {    // Note: can't call memcpy(NULL), even w/size
-        dest->size = 0;         // <--- This is important.
-        return true;            // output was just cleared, so they match
+    dest->size = 0;  // so that a failure below leaves it valid and empty
+    if (source->size == 0) {  // Note: can't call memcpy(NULL), even w/size
+        return true;          // output was just cleared, so they match
     }
     if (dest->allocation_size < source->size) {
-        if (is_none(realloc_array(dest, source->size))) {
-            return false;
-        }
+        return_if_none (
+            realloc_array(dest, source->size)
+        );
     }
     dest->size = source->size;
     memcpy(dest->keys, source->keys, dest->size * sizeof(uint16_t));
     // we go through the containers, turning them into shared containers...
     if (copy_on_write) {
         for (int32_t i = 0; i < dest->size; ++i) {
-            abort_if_none (
-                source->containers[i] = get_copy_of_container(
-                    source->containers[i], &source->typecodes[i], copy_on_write)
-            );
+            container_t *c;
+            if (is_none(c = get_copy_of_container(source->containers[i],
+                                                  &source->typecodes[i],
+                                                  copy_on_write))) {
+                for (int32_t j = 0; j < i; j++) {  // drop references taken
+                    container_free(source->containers[j], source->typecodes[j]);
+                }
+                ra_clear_without_containers(dest);
+                return false;
+            }
+            source->containers[i] = c;
         }
         // we do a shallow copy to the other bitmap
         memcpy(dest->containers, source->containers,
@@ -159,11 +166,8 @@ bool ra_overwrite(const roaring_array_t *source, roaring_array_t *dest,
         memcpy(dest->typecodes, source->typecodes,
                dest->size * sizeof(uint8_t));
         for (int32_t i = 0; i < dest->size; i++) {
-            abort_if_none (
-                dest->containers[i] =
-                    container_clone(source->containers[i], source->typecodes[i])
-            );
-            if (dest->containers[i] == NULL) {
+            if (is_none(dest->containers[i] = container_clone(
+                            source->containers[i], source->typecodes[i]))) {
                 for (int32_t j = 0; j < i; j++) {
                     container_free(dest->containers[j], dest->typecodes[j]);
                 }

@@ -565,7 +565,7 @@ roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r1) {
         roaring_free(r);
         return NULL;
     }
-    if (!ra_overwrite(ra1, ra, is_cow(r1))) {  // a container alloc failed
+    if (is_none(ra_overwrite(ra1, ra, is_cow(r1)))) {  // container alloc failed
         roaring_bitmap_free(r);  // overwrite should leave in freeable state
         return NULL;
     }
@@ -583,8 +583,8 @@ bool roaring_bitmap_overwrite(roaring_bitmap_t *dest,
     } else {
         dest->high_low_container.flags &= ~ROARING_FLAG_COW;
     }
-    return ra_overwrite(&src->high_low_container, &dest->high_low_container,
-                        is_cow(src));
+    return !is_none(ra_overwrite(&src->high_low_container,
+                                 &dest->high_low_container, is_cow(src)));
 }
 
 void roaring_bitmap_free(const roaring_bitmap_t *r) {

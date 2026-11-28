@@ -68,9 +68,12 @@ int ra_shrink_to_fit(roaring_array_t *ra);
 
 /**
  * Copies this roaring array, we assume that dest is initialized
+ *
+ * Returns none (false) if an allocation fails, in which case dest is left
+ * valid and empty.
  */
-bool ra_overwrite(const roaring_array_t *source, roaring_array_t *dest,
-                  bool copy_on_write);
+Fallible(bool) ra_overwrite(const roaring_array_t *source,
+                            roaring_array_t *dest, bool copy_on_write);
 
 /**
  * Frees the memory used by a roaring array

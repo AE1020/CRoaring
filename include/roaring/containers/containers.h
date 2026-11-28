@@ -2708,14 +2708,15 @@ static inline Fallible(container_t *)
             }
             *empty = false;
             if (result_cardinality <= DEFAULT_MAX_SIZE) {
-                container_t *result;
-                *result_type = ARRAY_CONTAINER_TYPE;
+                array_container_t *result;  // before modifying the bitset
+                return_if_none (
+                    result = array_container_create_given_capacity(
+                        result_cardinality)
+                );
                 bitset_reset_range(bitset->words, min, max + 1);
                 bitset->cardinality = result_cardinality;
-                if (is_none(result = array_container_from_bitset(bitset))) {
-                    *result_type = BITSET_CONTAINER_TYPE;
-                    return bitset;  // allocation failure, don't compact
-                }
+                array_container_fill_from_bitset(bitset, result);
+                *result_type = ARRAY_CONTAINER_TYPE;
                 return result;
             } else {
                 *result_type = BITSET_CONTAINER_TYPE;

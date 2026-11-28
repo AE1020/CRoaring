@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#define NEEDFUL_FALLIBLE_SHORTHANDS 1  // is_none, abort_if_none
 #include <roaring/art/art.h>
 #include <roaring/memory.h>
 #include <roaring/portability.h>
@@ -91,7 +92,7 @@ class ShadowedART {
 
     void insert(Key key, art_val_t value) {
         shadow_[key] = value;
-        art_insert(&art_, key.data(), shadow_[key]);
+        assert_true(!is_none(art_insert(&art_, key.data(), shadow_[key])));
     }
 
     void erase(Key key) {
@@ -166,7 +167,8 @@ DEFINE_TEST(test_art_simple) {
     art_t art;
     art_init_cleared(&art);
     for (size_t i = 0; i < keys.size(); ++i) {
-        art_insert(&art, (art_key_chunk_t*)keys[i], values[i]);
+        assert_true(
+            !is_none(art_insert(&art, (art_key_chunk_t*)keys[i], values[i])));
     }
     art_val_t found_val = *art_find(&art, (uint8_t*)keys[0]);
     assert_true(found_val == values[0]);
@@ -182,8 +184,8 @@ DEFINE_TEST(test_art_erase_all) {
 
     art_t art;
     art_init_cleared(&art);
-    art_insert(&art, (uint8_t*)keys[0], values[0]);
-    art_insert(&art, (uint8_t*)keys[1], values[1]);
+    assert_true(!is_none(art_insert(&art, (uint8_t*)keys[0], values[0])));
+    assert_true(!is_none(art_insert(&art, (uint8_t*)keys[1], values[1])));
     assert_art_valid(&art);
 
     art_val_t erased_val1;
@@ -208,7 +210,7 @@ DEFINE_TEST(test_art_is_empty) {
     assert_art_valid(&art);
     assert_true(art_is_empty(&art));
     const char* key = "000001";
-    art_insert(&art, (art_key_chunk_t*)key, 1);
+    assert_true(!is_none(art_insert(&art, (art_key_chunk_t*)key, 1)));
     assert_art_valid(&art);
     assert_false(art_is_empty(&art));
     art_free(&art);
@@ -231,7 +233,8 @@ DEFINE_TEST(test_art_iterator_next) {
         art_t art;
         art_init_cleared(&art);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i]);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i])));
             assert_art_valid(&art);
         }
 
@@ -255,7 +258,8 @@ DEFINE_TEST(test_art_iterator_next) {
         art_t art;
         art_init_cleared(&art);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i]);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i])));
             assert_art_valid(&art);
         }
 
@@ -287,7 +291,8 @@ DEFINE_TEST(test_art_iterator_prev) {
         art_t art;
         art_init_cleared(&art);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i]);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i])));
             assert_art_valid(&art);
         }
 
@@ -310,7 +315,8 @@ DEFINE_TEST(test_art_iterator_prev) {
         art_t art;
         art_init_cleared(&art);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i]);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i])));
             assert_art_valid(&art);
         }
 
@@ -345,7 +351,8 @@ DEFINE_TEST(test_art_iterator_lower_bound) {
         art_t art;
         art_init_cleared(&art);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i], values[i]);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i], values[i])));
             assert_art_valid(&art);
         }
 
@@ -366,7 +373,8 @@ DEFINE_TEST(test_art_iterator_lower_bound) {
         art_t art;
         art_init_cleared(&art);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i], values[i]);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i], values[i])));
             assert_art_valid(&art);
         }
         art_iterator_t iterator = art_init_iterator(&art, true);
@@ -392,7 +400,8 @@ DEFINE_TEST(test_art_iterator_lower_bound) {
         art_t art;
         art_init_cleared(&art);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i], values[i]);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i], values[i])));
             assert_art_valid(&art);
         }
         art_iterator_t iterator = art_init_iterator(&art, true);
@@ -441,7 +450,7 @@ DEFINE_TEST(test_art_iterator_lower_bound) {
         art_val_t value{1};
         art_t art;
         art_init_cleared(&art);
-        art_insert(&art, (art_key_chunk_t*)key1, value);
+        assert_true(!is_none(art_insert(&art, (art_key_chunk_t*)key1, value)));
 
         art_iterator_t iterator = art_init_iterator(&art, true);
 
@@ -470,7 +479,8 @@ DEFINE_TEST(test_art_lower_bound) {
     art_t art;
     art_init_cleared(&art);
     for (size_t i = 0; i < keys.size(); ++i) {
-        art_insert(&art, (art_key_chunk_t*)keys[i], values[i]);
+        assert_true(
+            !is_none(art_insert(&art, (art_key_chunk_t*)keys[i], values[i])));
         assert_art_valid(&art);
     }
 
@@ -509,7 +519,8 @@ DEFINE_TEST(test_art_upper_bound) {
     art_t art;
     art_init_cleared(&art);
     for (size_t i = 0; i < keys.size(); ++i) {
-        art_insert(&art, (art_key_chunk_t*)keys[i], values[i]);
+        assert_true(
+            !is_none(art_insert(&art, (art_key_chunk_t*)keys[i], values[i])));
         assert_art_valid(&art);
     }
 
@@ -555,7 +566,8 @@ DEFINE_TEST(test_art_iterator_erase) {
     art_t art;
     art_init_cleared(&art);
     for (size_t i = 0; i < keys.size(); ++i) {
-        art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i]);
+        assert_true(!is_none(
+            art_insert(&art, (art_key_chunk_t*)keys[i].data(), values[i])));
         assert_art_valid(&art);
     }
     art_iterator_t iterator = art_init_iterator(&art, true);
@@ -581,7 +593,8 @@ DEFINE_TEST(test_art_iterator_insert) {
     std::vector<art_val_t> values = {1, 2, 3, 4, 5};
     art_t art;
     art_init_cleared(&art);
-    art_insert(&art, (art_key_chunk_t*)keys[0], values[0]);
+    assert_true(
+        !is_none(art_insert(&art, (art_key_chunk_t*)keys[0], values[0])));
     art_iterator_t iterator = art_init_iterator(&art, true);
     for (size_t i = 1; i < keys.size(); ++i) {
         art_iterator_insert(&iterator, (art_key_chunk_t*)keys[i], values[i]);
@@ -615,7 +628,7 @@ DEFINE_TEST(test_art_shrink_grow_node48) {
     for (int i = 0; i < 48; i++) {
         auto key = Key(i);
         values[i] = i;
-        art_insert(&art, key.data(), values[i]);
+        assert_true(!is_none(art_insert(&art, key.data(), values[i])));
         assert_art_valid(&art);
     }
     // Remove the first several containers
@@ -642,7 +655,7 @@ DEFINE_TEST(test_art_shrink_grow_node48) {
     for (int i = 0; i < 8; i++) {
         auto key = Key(i);
         values[i] = i;
-        art_insert(&art, key.data(), values[i]);
+        assert_true(!is_none(art_insert(&art, key.data(), values[i])));
     }
     {
         art_iterator_t iterator = art_init_iterator(&art, true);
@@ -670,7 +683,8 @@ DEFINE_TEST(test_art_num_leaves_and_reserve) {
         art_init_cleared(&art);
         assert_int_equal(art_num_leaves(&art), 0);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i].data(), i);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i].data(), i)));
             assert_int_equal(art_num_leaves(&art), i + 1);
         }
         // Erase every third key, in an order that scatters the free list.
@@ -684,7 +698,8 @@ DEFINE_TEST(test_art_num_leaves_and_reserve) {
         }
         // Re-insert some, reusing free slots.
         for (size_t i = 0; i < keys.size(); i += 6) {
-            art_insert(&art, (art_key_chunk_t*)keys[i].data(), i);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i].data(), i)));
             --erased;
             assert_int_equal(art_num_leaves(&art), keys.size() - erased);
         }
@@ -702,9 +717,10 @@ DEFINE_TEST(test_art_num_leaves_and_reserve) {
         // Value pointers stay valid only if the leaf array is never
         // reallocated, which is what the reservation guarantees.
         art_val_t* first =
-            art_insert(&art, (art_key_chunk_t*)keys[0].data(), 0);
+            infallible art_insert(&art, (art_key_chunk_t*)keys[0].data(), 0);
         for (size_t i = 1; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i].data(), i);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i].data(), i)));
         }
         assert_true(art_find(&art, (art_key_chunk_t*)keys[0].data()) == first);
         // Reserving less than the current capacity is a no-op.
@@ -750,7 +766,8 @@ DEFINE_TEST(test_art_find_prefixes) {
         art_t art;
         art_init_cleared(&art);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art, (art_key_chunk_t*)keys[i].data(), i);
+            assert_true(!is_none(
+                art_insert(&art, (art_key_chunk_t*)keys[i].data(), i)));
         }
         assert_art_valid(&art);
         // Every key is found, and a key differing from a present key in any
@@ -788,7 +805,8 @@ DEFINE_TEST(test_art_frozen_view) {
         art_t art1;
         art_init_cleared(&art1);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art1, (art_key_chunk_t*)keys[i].data(), values[i]);
+            assert_true(!is_none(art_insert(
+                &art1, (art_key_chunk_t*)keys[i].data(), values[i])));
             assert_art_valid(&art1);
         }
 
@@ -822,7 +840,8 @@ DEFINE_TEST(test_art_frozen_view) {
         art_t art1;
         art_init_cleared(&art1);
         for (size_t i = 0; i < keys.size(); ++i) {
-            art_insert(&art1, (art_key_chunk_t*)keys[i].data(), values[i]);
+            assert_true(!is_none(art_insert(
+                &art1, (art_key_chunk_t*)keys[i].data(), values[i])));
             assert_art_valid(&art1);
         }
 
@@ -860,7 +879,8 @@ DEFINE_TEST(test_art_copy) {
     art_t art1;
     art_init_cleared(&art1);
     for (size_t i = 0; i < keys.size(); ++i) {
-        art_insert(&art1, (art_key_chunk_t*)keys[i].data(), i);
+        assert_true(
+            !is_none(art_insert(&art1, (art_key_chunk_t*)keys[i].data(), i)));
     }
     // Erase every third key, last first, so free nodes sit before used ones.
     std::vector<bool> erased(keys.size());
@@ -888,7 +908,8 @@ DEFINE_TEST(test_art_copy) {
     // The copy reuses its free nodes, then grows.
     for (size_t i = 0; i < keys.size(); ++i) {
         if (erased[i]) {
-            art_insert(&art2, (art_key_chunk_t*)keys[i].data(), i);
+            assert_true(!is_none(
+                art_insert(&art2, (art_key_chunk_t*)keys[i].data(), i)));
         }
     }
     assert_art_valid(&art2);

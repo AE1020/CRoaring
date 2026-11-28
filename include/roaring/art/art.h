@@ -80,8 +80,13 @@ void art_init_cleared(art_t *art);
 /**
  * Inserts the given key and value. Returns a pointer to the value inserted,
  * valid as long as the ART is not modified.
+ *
+ * Returns none if an allocation fails, in which case the ART's contents are
+ * unchanged, but pointers to its values (from `art_insert` and `art_find`)
+ * may have been invalidated.
  */
-art_val_t *art_insert(art_t *art, const art_key_chunk_t *key, art_val_t val);
+Fallible(art_val_t *)
+    art_insert(art_t *art, const art_key_chunk_t *key, art_val_t val);
 
 /**
  * Returns true if a value was erased. Sets `*erased_val` to the value erased,

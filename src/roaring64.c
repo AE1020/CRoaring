@@ -499,7 +499,9 @@ static void copy_rebuild(roaring64_bitmap_t *dst, const roaring64_bitmap_t *src,
             container = container_clone(get_container(src, leaf), typecode)
         );
         leaf_t dst_leaf = add_container(dst, container, typecode);
-        art_insert(&dst->art, it.key, (art_val_t)dst_leaf);
+        abort_if_none (
+            art_insert(&dst->art, it.key, (art_val_t)dst_leaf)
+        );
         art_iterator_next(&it);
     }
 }
@@ -601,7 +603,9 @@ static void move_from_roaring32_offset(roaring64_bitmap_t *r,
         uint64_t high48_bits = key_base | ((uint64_t)key << 16);
         split_key(high48_bits, high48);
         leaf_t leaf = add_container(r, container, typecode);
-        art_insert(&r->art, high48, (art_val_t)leaf);
+        abort_if_none (
+            art_insert(&r->art, high48, (art_val_t)leaf)
+        );
     }
     ra32->size = 0;  // all containers were stolen, 32-bit bitmap now empty
 }
@@ -646,7 +650,9 @@ roaring64_bitmap_t *roaring64_bitmap_from_range(uint64_t min, uint64_t max,
         uint8_t high48[ART_KEY_BYTES];
         split_key(min, high48);
         leaf_t leaf = add_container(r, container, typecode);
-        art_insert(&r->art, high48, (art_val_t)leaf);
+        abort_if_none (
+            art_insert(&r->art, high48, (art_val_t)leaf)
+        );
 
         uint64_t gap = container_max - container_min + step - 1;
         uint64_t increment = gap - (gap % step);
@@ -789,7 +795,9 @@ static inline void add_range_closed_at(roaring64_bitmap_t *r, art_t *art,
         container = container_range_of_ones(min, max + 1, &typecode)
     );
     leaf_t new_leaf = add_container(r, container, typecode);
-    art_insert(art, high48, (art_val_t)new_leaf);
+    abort_if_none (
+        art_insert(art, high48, (art_val_t)new_leaf)
+    );
 }
 
 void roaring64_bitmap_add_range(roaring64_bitmap_t *r, uint64_t min,
@@ -1645,7 +1653,9 @@ roaring64_bitmap_t *roaring64_bitmap_and(const roaring64_bitmap_t *r1,
                                               result_typecode)) {
                 leaf_t result_leaf =
                     add_container(result, result_container, result_typecode);
-                art_insert(&result->art, it1.key, (art_val_t)result_leaf);
+                abort_if_none (
+                    art_insert(&result->art, it1.key, (art_val_t)result_leaf)
+                );
             } else {
                 container_free(result_container, result_typecode);
             }
@@ -1855,7 +1865,9 @@ roaring64_bitmap_t *roaring64_bitmap_or(const roaring64_bitmap_t *r1,
                 );
                 leaf_t result_leaf =
                     add_container(result, result_container, result_typecode);
-                art_insert(&result->art, it1.key, (art_val_t)result_leaf);
+                abort_if_none (
+                    art_insert(&result->art, it1.key, (art_val_t)result_leaf)
+                );
                 art_iterator_next(&it1);
                 art_iterator_next(&it2);
             }
@@ -1864,13 +1876,17 @@ roaring64_bitmap_t *roaring64_bitmap_or(const roaring64_bitmap_t *r1,
             // Cases 1 and 3a: it1 is the only iterator or is before it2.
             leaf_t result_leaf =
                 copy_leaf_container(r1, result, (leaf_t)*it1.value);
-            art_insert(&result->art, it1.key, (art_val_t)result_leaf);
+            abort_if_none (
+                art_insert(&result->art, it1.key, (art_val_t)result_leaf)
+            );
             art_iterator_next(&it1);
         } else if ((!it1_present && it2_present) || compare_result > 0) {
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
             leaf_t result_leaf =
                 copy_leaf_container(r2, result, (leaf_t)*it2.value);
-            art_insert(&result->art, it2.key, (art_val_t)result_leaf);
+            abort_if_none (
+                art_insert(&result->art, it2.key, (art_val_t)result_leaf)
+            );
             art_iterator_next(&it2);
         }
     }
@@ -1982,7 +1998,9 @@ roaring64_bitmap_t *roaring64_bitmap_xor(const roaring64_bitmap_t *r1,
                                                   result_typecode)) {
                     leaf_t result_leaf = add_container(result, result_container,
                                                        result_typecode);
-                    art_insert(&result->art, it1.key, (art_val_t)result_leaf);
+                    abort_if_none (
+                        art_insert(&result->art, it1.key, (art_val_t)result_leaf)
+                    );
                 } else {
                     container_free(result_container, result_typecode);
                 }
@@ -1994,13 +2012,17 @@ roaring64_bitmap_t *roaring64_bitmap_xor(const roaring64_bitmap_t *r1,
             // Cases 1 and 3a: it1 is the only iterator or is before it2.
             leaf_t result_leaf =
                 copy_leaf_container(r1, result, (leaf_t)*it1.value);
-            art_insert(&result->art, it1.key, (art_val_t)result_leaf);
+            abort_if_none (
+                art_insert(&result->art, it1.key, (art_val_t)result_leaf)
+            );
             art_iterator_next(&it1);
         } else if ((!it1_present && it2_present) || compare_result > 0) {
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
             leaf_t result_leaf =
                 copy_leaf_container(r2, result, (leaf_t)*it2.value);
-            art_insert(&result->art, it2.key, (art_val_t)result_leaf);
+            abort_if_none (
+                art_insert(&result->art, it2.key, (art_val_t)result_leaf)
+            );
             art_iterator_next(&it2);
         }
     }
@@ -2080,7 +2102,9 @@ void roaring64_bitmap_xor_inplace(roaring64_bitmap_t *r1,
                 art_iterator_insert(&it1, it2.key, (art_val_t)result_leaf);
                 art_iterator_next(&it1);
             } else {
-                art_insert(&r1->art, it2.key, (art_val_t)result_leaf);
+                abort_if_none (
+                    art_insert(&r1->art, it2.key, (art_val_t)result_leaf)
+                );
             }
             art_iterator_next(&it2);
         }
@@ -2122,7 +2146,9 @@ roaring64_bitmap_t *roaring64_bitmap_andnot(const roaring64_bitmap_t *r1,
                                                   result_typecode)) {
                     leaf_t result_leaf = add_container(result, result_container,
                                                        result_typecode);
-                    art_insert(&result->art, it1.key, (art_val_t)result_leaf);
+                    abort_if_none (
+                        art_insert(&result->art, it1.key, (art_val_t)result_leaf)
+                    );
                 } else {
                     container_free(result_container, result_typecode);
                 }
@@ -2134,7 +2160,9 @@ roaring64_bitmap_t *roaring64_bitmap_andnot(const roaring64_bitmap_t *r1,
             // Cases 1 and 2a: it1 is the only iterator or is before it2.
             leaf_t result_leaf =
                 copy_leaf_container(r1, result, (leaf_t)*it1.value);
-            art_insert(&result->art, it1.key, (art_val_t)result_leaf);
+            abort_if_none (
+                art_insert(&result->art, it1.key, (art_val_t)result_leaf)
+            );
             art_iterator_next(&it1);
         } else if (compare_result > 0) {
             // Case 2c: it1 is after it2.
@@ -2240,7 +2268,9 @@ static void roaring64_flip_leaf(const roaring64_bitmap_t *r1,
     }
     if (container_nonzero_cardinality(container2, typecode2)) {
         leaf_t leaf2 = add_container(r2, container2, typecode2);
-        art_insert(&r2->art, high48, (art_val_t)leaf2);
+        abort_if_none (
+            art_insert(&r2->art, high48, (art_val_t)leaf2)
+        );
     } else {
         container_free(container2, typecode2);
     }
@@ -2261,7 +2291,9 @@ static void roaring64_flip_leaf_inplace(roaring64_bitmap_t *r, uint8_t high48[],
             container2 = container_range_of_ones(min, max, &typecode2)
         );
         leaf_t new_leaf = add_container(r, container2, typecode2);
-        art_insert(&r->art, high48, (art_val_t)new_leaf);
+        abort_if_none (
+            art_insert(&r->art, high48, (art_val_t)new_leaf)
+        );
         return;
     }
 
@@ -2321,7 +2353,9 @@ roaring64_bitmap_t *roaring64_bitmap_flip_closed(const roaring64_bitmap_t *r1,
             container2 = container_clone(get_container(r1, leaf1), typecode2)
         );
         leaf_t leaf2 = add_container(r2, container2, typecode2);
-        art_insert(&r2->art, it.key, (art_val_t)leaf2);
+        abort_if_none (
+            art_insert(&r2->art, it.key, (art_val_t)leaf2)
+        );
         art_iterator_next(&it);
     }
 
@@ -2355,7 +2389,9 @@ roaring64_bitmap_t *roaring64_bitmap_flip_closed(const roaring64_bitmap_t *r1,
             container2 = container_clone(get_container(r1, leaf1), typecode2)
         );
         leaf_t leaf2 = add_container(r2, container2, typecode2);
-        art_insert(&r2->art, it.key, (art_val_t)leaf2);
+        abort_if_none (
+            art_insert(&r2->art, it.key, (art_val_t)leaf2)
+        );
         art_iterator_next(&it);
     }
 
@@ -2445,7 +2481,9 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
                         container_clone(get_container(r, leaf), typecode)
                 );
                 leaf_t new_leaf = add_container(answer, container, typecode);
-                art_insert(&answer->art, new_high48, (art_val_t)new_leaf);
+                abort_if_none (
+                    art_insert(&answer->art, new_high48, (art_val_t)new_leaf)
+                );
             }
             art_iterator_next(&it);
         }
@@ -2500,7 +2538,9 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
                 uint8_t lo_high48[ART_KEY_BYTES];
                 split_key((uint64_t)k << 16, lo_high48);
                 leaf_t new_leaf = add_container(answer, lo, typecode);
-                art_insert(&answer->art, lo_high48, (art_val_t)new_leaf);
+                abort_if_none (
+                    art_insert(&answer->art, lo_high48, (art_val_t)new_leaf)
+                );
             }
         }
 
@@ -2509,8 +2549,10 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
             uint8_t hi_high48[ART_KEY_BYTES];
             split_key((uint64_t)(k + 1) << 16, hi_high48);
             leaf_t new_leaf = add_container(answer, hi, typecode);
-            prev_hi_leaf = (leaf_t *)art_insert(&answer->art, hi_high48,
-                                                (art_val_t)new_leaf);
+            abort_if_none (
+                prev_hi_leaf = (leaf_t *)art_insert(&answer->art, hi_high48,
+                                                    (art_val_t)new_leaf)
+            );
             prev_hi_k = k + 1;
         }
 
@@ -3369,7 +3411,9 @@ static bool view_one_portable32(roaring64_bitmap_t *r,
         uint8_t high48[ART_KEY_BYTES];
         uint64_t high48_bits = key_base | ((uint64_t)key << 16);
         split_key(high48_bits, high48);
-        art_insert(&r->art, high48, (art_val_t)create_leaf(index, typecode));
+        abort_if_none (
+            art_insert(&r->art, high48, (art_val_t)create_leaf(index, typecode))
+        );
 
         if (offset_bytes == NULL) {
             buf += payload_size;

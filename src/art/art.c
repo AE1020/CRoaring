@@ -1965,18 +1965,22 @@ bool art_is_shrunken(const art_t *art) {
     return true;
 }
 
-art_val_t *art_insert(art_t *art, const art_key_chunk_t *key, art_val_t val) {
+Fallible(art_val_t *)
+    art_insert(art_t *art, const art_key_chunk_t *key, art_val_t val) {
     art_ref_t leaf;
-    abort_if_none (
+    return_if_none (
         leaf = art_leaf_create(art, key, val)
     );
     if (art->root == CROARING_ART_NULL_REF) {
         art->root = leaf;
         return &((art_leaf_t *)art_deref(art, leaf))->val;
     }
-    abort_if_none (
-        art->root = art_insert_at(art, art->root, key, 0, leaf)
-    );
+    art_ref_t root;
+    if (is_none(root = art_insert_at(art, art->root, key, 0, leaf))) {
+        art_node_free(art, art_deref(art, leaf), CROARING_ART_LEAF_TYPE);
+        return nullptr;
+    }
+    art->root = root;
     return &((art_leaf_t *)art_deref(art, leaf))->val;
 }
 
@@ -2352,7 +2356,9 @@ art_iterator_t art_upper_bound(art_t *art, const art_key_chunk_t *key) {
 void art_iterator_insert(art_iterator_t *iterator, const art_key_chunk_t *key,
                          art_val_t val) {
     // TODO: This can likely be faster.
-    art_insert(iterator->art, key, val);
+    abort_if_none (
+        art_insert(iterator->art, key, val)
+    );
     assert(iterator->art->root != CROARING_ART_NULL_REF);
     iterator->frame = 0;
     iterator->depth = 0;

@@ -424,10 +424,8 @@ static inline container_t *container_repair_after_lazy(container_t *c,
         case ARRAY_CONTAINER_TYPE:
             return c;  // nothing to do
         case RUN_CONTAINER_TYPE:
-            abort_if_none (
-                result = convert_run_to_efficient_container_and_free(
-                    downcast c, type)
-            );
+            result =
+                convert_run_to_efficient_container_and_free(downcast c, type);
             return result;
         default:
             needful_unreachable;
@@ -1135,10 +1133,8 @@ static inline Fallible(container_t *)
             }
             *result_type = RUN_CONTAINER_TYPE;
             // todo: could be optimized since will never convert to array
-            abort_if_none (  // a return must free run container
-                result = convert_run_to_efficient_container_and_free(
-                    downcast result, result_type)
-            );
+            result = convert_run_to_efficient_container_and_free(
+                downcast result, result_type);
             return result;
 
         case CONTAINER_PAIR(BITSET, ARRAY):
@@ -1208,10 +1204,8 @@ static inline Fallible(container_t *)
                 run_container_free(downcast result);
                 return nullptr;
             }
-            abort_if_none (  // a return must free run container
-                result = convert_run_to_efficient_container_and_free(
-                    downcast result, result_type)
-            );
+            result = convert_run_to_efficient_container_and_free(
+                downcast result, result_type);
             return result;
 
         case CONTAINER_PAIR(RUN, ARRAY):
@@ -1223,10 +1217,8 @@ static inline Fallible(container_t *)
                 run_container_free(downcast result);
                 return nullptr;
             }
-            abort_if_none (  // a return must free run container
-                result = convert_run_to_efficient_container_and_free(
-                    downcast result, result_type)
-            );
+            result = convert_run_to_efficient_container_and_free(
+                downcast result, result_type);
             return result;
 
         default:

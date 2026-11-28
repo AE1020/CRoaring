@@ -64,7 +64,9 @@ Fallible(container_t *)
  */
 /* If a conversion occurs, the caller is responsible to free the original
  * container and
- * he becomes reponsible to free the new one. */
+ * he becomes reponsible to free the new one.
+ * This never fails: if allocating the new container fails, c is returned
+ * unconverted (and *typecode_after is RUN_CONTAINER_TYPE). */
 container_t *convert_run_to_efficient_container(run_container_t *c,
                                                 uint8_t *typecode_after);
 

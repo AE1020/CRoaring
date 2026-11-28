@@ -1431,9 +1431,12 @@ static Fallible(bool)
 
 // Returns a pointer to the rootmost node where the value was inserted, may
 // not be equal to `node`.
-static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
-                               const art_key_chunk_t key[], uint8_t depth,
-                               art_ref_t new_leaf) {
+//
+// Returns none if an allocation fails, in which case the ART is unchanged:
+// the one node an insertion may need is created before anything changes.
+static Fallible(art_ref_t)
+    art_insert_at(art_t *art, art_ref_t ref, const art_key_chunk_t key[],
+                  uint8_t depth, art_ref_t new_leaf) {
     if (art_is_leaf(ref)) {
         art_leaf_t *leaf = (art_leaf_t *)art_deref(art, ref);
         uint8_t common_prefix = art_common_prefix(
@@ -1442,7 +1445,7 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
         // Previously this was a leaf, create an inner node instead and add
         // both the existing and new leaf to it.
         art_node4_t *new_node;
-        abort_if_none (
+        return_if_none (
             new_node = art_node4_create(art, key + depth, common_prefix)
         );
 
@@ -1476,7 +1479,7 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
         memcpy(prefix_copy, inner_node->prefix,
                common_prefix * sizeof(art_key_chunk_t));
         art_node4_t *node4;
-        abort_if_none (
+        return_if_none (
             node4 = art_node4_create(art, prefix_copy, common_prefix)
         );
 
@@ -1515,8 +1518,11 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
     art_ref_t child =
         art_find_child(inner_node, art_ref_typecode(ref), key_chunk);
     if (child != CROARING_ART_NULL_REF) {
-        art_ref_t new_child =
-            art_insert_at(art, child, key, depth + common_prefix + 1, new_leaf);
+        art_ref_t new_child;
+        return_if_none (
+            new_child = art_insert_at(art, child, key,
+                                      depth + common_prefix + 1, new_leaf)
+        );
         if (new_child != child) {
             // Deref again as a new node may have been created.
             inner_node = (art_inner_node_t *)art_deref(art, ref);
@@ -1526,12 +1532,8 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
         }
         return ref;
     }
-    art_ref_t new_ref;
-    abort_if_none (
-        new_ref = art_node_insert_leaf(art, inner_node, art_ref_typecode(ref),
-                                       key_chunk, new_leaf)
-    );
-    return new_ref;
+    return art_node_insert_leaf(art, inner_node, art_ref_typecode(ref),
+                                key_chunk, new_leaf);
 }
 
 // Erase helper struct.
@@ -1959,7 +1961,9 @@ art_val_t *art_insert(art_t *art, const art_key_chunk_t *key, art_val_t val) {
         art->root = leaf;
         return &((art_leaf_t *)art_deref(art, leaf))->val;
     }
-    art->root = art_insert_at(art, art->root, key, 0, leaf);
+    abort_if_none (
+        art->root = art_insert_at(art, art->root, key, 0, leaf)
+    );
     return &((art_leaf_t *)art_deref(art, leaf))->val;
 }
 

@@ -1227,37 +1227,66 @@ bool roaring64_bitmap_get_index(const roaring64_bitmap_t *r, uint64_t val,
 }
 
 // Returns true if a container was removed.
-static inline bool containerptr_roaring64_bitmap_remove(roaring64_bitmap_t *r,
-                                                        uint8_t *high48,
-                                                        uint16_t low16,
-                                                        leaf_t *leaf) {
+// Whether `value` is the only value in the container.  A bitset always holds
+// more than DEFAULT_MAX_SIZE values, and roaring64 has no shared containers.
+static inline bool container_holds_only(const container_t *c, uint8_t typecode,
+                                        uint16_t value) {
+    switch (typecode) {
+        case ARRAY_CONTAINER_TYPE: {
+            const array_container_t *ac = downcast c;
+            return ac->cardinality == 1 && ac->array[0] == value;
+        }
+        case RUN_CONTAINER_TYPE: {
+            const run_container_t *rc = downcast c;
+            return rc->n_runs == 1 && rc->runs[0].length == 0 &&
+                   rc->runs[0].value == value;
+        }
+        default:
+            assert(typecode == BITSET_CONTAINER_TYPE);
+            return false;
+    }
+}
+
+// Sets `*emptied` if the container became empty and was removed.
+//
+// Returns none if an allocation fails, in which case r is unchanged.
+static inline Fallible(bool)
+    containerptr_roaring64_bitmap_remove(roaring64_bitmap_t *r, uint8_t *high48,
+                                         uint16_t low16, leaf_t *leaf,
+                                         bool *emptied) {
+    *emptied = false;
     if (leaf == NULL) {
-        return false;
+        return true;
     }
 
     uint8_t typecode = get_typecode(*leaf);
     container_t *container = get_container(r, *leaf);
+    if (container_holds_only(container, typecode, low16)) {
+        // Unlink the container first: erasing from the ART can fail, and
+        // until it succeeds nothing has changed.
+        leaf_t erased_leaf = *leaf;
+        bool erased;
+        return_if_none (
+            art_erase(&r->art, high48, NULL, &erased)
+        );
+        assert(erased);
+        NEEDFUL_UNUSED(erased);
+        container_free(container, typecode);
+        remove_container(r, erased_leaf);
+        *emptied = true;
+        return true;
+    }
     uint8_t typecode2;
     container_t *container2;
-    abort_if_none (
+    return_if_none (
         container2 = container_remove(container, low16, typecode, &typecode2)
     );
+    assert(container_nonzero_cardinality(container2, typecode2));
     if (container2 != container) {
         container_free(container, typecode);
         replace_container(r, leaf, container2, typecode2);
     }
-    if (!container_nonzero_cardinality(container2, typecode2)) {
-        container_free(container2, typecode2);
-        bool erased;
-        abort_if_none (
-            art_erase(&r->art, high48, (art_val_t *)leaf, &erased)
-        );
-        assert(erased);
-        NEEDFUL_UNUSED(erased);
-        remove_container(r, *leaf);
-        return true;
-    }
-    return false;
+    return true;
 }
 
 void roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val) {
@@ -1266,7 +1295,10 @@ void roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val) {
     uint16_t low16 = split_key(val, high48);
 
     leaf_t *leaf = (leaf_t *)art_find(art, high48);
-    containerptr_roaring64_bitmap_remove(r, high48, low16, leaf);
+    bool emptied;
+    abort_if_none (
+        containerptr_roaring64_bitmap_remove(r, high48, low16, leaf, &emptied)
+    );
 }
 
 bool roaring64_bitmap_remove_checked(roaring64_bitmap_t *r, uint64_t val) {
@@ -1280,7 +1312,11 @@ bool roaring64_bitmap_remove_checked(roaring64_bitmap_t *r, uint64_t val) {
     }
     int old_cardinality =
         container_get_cardinality(get_container(r, *leaf), get_typecode(*leaf));
-    if (containerptr_roaring64_bitmap_remove(r, high48, low16, leaf)) {
+    bool emptied;
+    abort_if_none (
+        containerptr_roaring64_bitmap_remove(r, high48, low16, leaf, &emptied)
+    );
+    if (emptied) {
         return true;
     }
     int new_cardinality =
@@ -1324,7 +1360,12 @@ void roaring64_bitmap_remove_bulk(roaring64_bitmap_t *r,
         // We're not positioned anywhere yet or the high bits of the key
         // differ.
         leaf_t *leaf = (leaf_t *)art_find(art, high48);
-        if (containerptr_roaring64_bitmap_remove(r, high48, low16, leaf)) {
+        bool emptied;
+        abort_if_none (
+            containerptr_roaring64_bitmap_remove(r, high48, low16, leaf,
+                                                 &emptied)
+        );
+        if (emptied) {
             context->leaf = NULL;
         } else {
             context->leaf = leaf;

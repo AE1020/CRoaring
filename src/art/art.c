@@ -249,8 +249,9 @@ static Fallible(art_ref_t)
     return art_to_ref(index, CROARING_ART_LEAF_TYPE);
 }
 
-static art_node4_t *art_node4_create(art_t *art, const art_key_chunk_t prefix[],
-                                     uint8_t prefix_size);
+static Fallible(art_node4_t *)
+    art_node4_create(art_t *art, const art_key_chunk_t prefix[],
+                     uint8_t prefix_size);
 static art_node16_t *art_node16_create(art_t *art,
                                        const art_key_chunk_t prefix[],
                                        uint8_t prefix_size);
@@ -270,10 +271,12 @@ static art_ref_t art_node48_insert(art_t *art, art_node48_t *node,
 static art_ref_t art_node256_insert(art_t *art, art_node256_t *node,
                                     art_ref_t child, uint8_t key);
 
-static art_node4_t *art_node4_create(art_t *art, const art_key_chunk_t prefix[],
-                                     uint8_t prefix_size) {
+// Returns none if the allocation fails, in which case the ART is unchanged.
+static Fallible(art_node4_t *)
+    art_node4_create(art_t *art, const art_key_chunk_t prefix[],
+                     uint8_t prefix_size) {
     uint64_t index;
-    abort_if_none (
+    return_if_none (
         art_allocate_index(art, CROARING_ART_NODE4_TYPE, &index)
     );
     art_node4_t *node =
@@ -545,8 +548,11 @@ static inline art_ref_t art_node16_erase(art_t *art, art_node16_t *node,
     if (node->count > 4) {
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE16_TYPE);
     }
-    art_node4_t *new_node =
-        art_node4_create(art, node->base.prefix, node->base.prefix_size);
+    art_node4_t *new_node;
+    abort_if_none (
+        new_node =
+            art_node4_create(art, node->base.prefix, node->base.prefix_size)
+    );
     // Instead of calling insert, this could be specialized to 2x memcpy and
     // setting the count.
     for (size_t i = 0; i < 4; ++i) {
@@ -1369,8 +1375,10 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
 
         // Previously this was a leaf, create an inner node instead and add
         // both the existing and new leaf to it.
-        art_node_t *new_node =
-            (art_node_t *)art_node4_create(art, key + depth, common_prefix);
+        art_node4_t *new_node;
+        abort_if_none (
+            new_node = art_node4_create(art, key + depth, common_prefix)
+        );
 
         art_ref_t new_ref = art_node_insert_leaf(
             art, (art_inner_node_t *)new_node, CROARING_ART_NODE4_TYPE,
@@ -1395,7 +1403,10 @@ static art_ref_t art_insert_at(art_t *art, art_ref_t ref,
         art_key_chunk_t prefix_copy[ART_KEY_BYTES - 1];
         memcpy(prefix_copy, inner_node->prefix,
                common_prefix * sizeof(art_key_chunk_t));
-        art_node4_t *node4 = art_node4_create(art, prefix_copy, common_prefix);
+        art_node4_t *node4;
+        abort_if_none (
+            node4 = art_node4_create(art, prefix_copy, common_prefix)
+        );
 
         // Deref as a new node was created.
         inner_node = (art_inner_node_t *)art_deref(art, ref);

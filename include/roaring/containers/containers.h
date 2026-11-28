@@ -1100,7 +1100,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            run_container_union(downcast c1, downcast c2, downcast result);
+            if (is_none(run_container_union(downcast c1, downcast c2,
+                                            downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = RUN_CONTAINER_TYPE;
             // todo: could be optimized since will never convert to array
             abort_if_none (  // a return must free run container
@@ -1236,7 +1240,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            run_container_union(downcast c1, downcast c2, downcast result);
+            if (is_none(run_container_union(downcast c1, downcast c2,
+                                            downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = RUN_CONTAINER_TYPE;
             // we are being lazy
             result = convert_run_to_efficient_container_and_free(

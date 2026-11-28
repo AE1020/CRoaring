@@ -272,8 +272,9 @@ Fallible(bool)
 /* Compute the union of `src_1' and `src_2' and write the result to `dst'
  * It is assumed that `dst' is distinct from both `src_1' and `src_2'. */
 CROARING_ALLOW_UNALIGNED
-void run_container_union(const run_container_t *src_1,
-                         const run_container_t *src_2, run_container_t *dst) {
+Fallible(bool)
+    run_container_union(const run_container_t *src_1,
+                        const run_container_t *src_2, run_container_t *dst) {
     // TODO: this could be a lot more efficient
 
     // we start out with inexpensive checks
@@ -281,21 +282,21 @@ void run_container_union(const run_container_t *src_1,
     const bool if2 = run_container_is_full(src_2);
     if (if1 || if2) {
         if (if1) {
-            abort_if_none (
+            return_if_none (
                 run_container_copy(src_1, dst)
             );
-            return;
+            return true;
         }
         if (if2) {
-            abort_if_none (
+            return_if_none (
                 run_container_copy(src_2, dst)
             );
-            return;
+            return true;
         }
     }
     const int32_t neededcapacity = src_1->n_runs + src_2->n_runs;
     if (dst->capacity < neededcapacity)
-        abort_if_none (
+        return_if_none (
             run_container_grow(dst, neededcapacity, false)
         );
     dst->n_runs = 0;
@@ -330,6 +331,7 @@ void run_container_union(const run_container_t *src_1,
         run_container_append(dst, src_1->runs[rlepos], &previousrle);
         rlepos++;
     }
+    return true;
 }
 
 /* Compute the union of `src_1' and `src_2' and write the result to `src_1'

@@ -1316,7 +1316,9 @@ void register_run_container(std::vector<Entry> &out) {
             e.setup = build;
             e.run = [](void *sv) -> int64_t {
                 auto *s = static_cast<S *>(sv);
-                run_container_union(s->B1, s->B2, s->BO);
+                abort_if_none (
+                    run_container_union(s->B1, s->B2, s->BO)
+                );
                 return run_container_cardinality(s->BO);
             };
             e.teardown = td;

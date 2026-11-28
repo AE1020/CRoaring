@@ -33,8 +33,8 @@
       (ptrdiff_t)(~((alignment)-1))) -                                  \
      (ptrdiff_t)((buf_cur) - (buf_start)))
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {  // no BEGIN_ROARING_EXPORTS (art.h doesn't include portability.h)
 namespace roaring {
 namespace internal {
 #endif
@@ -2624,5 +2624,5 @@ size_t art_frozen_view(const char *buf, size_t maxbytes, art_t *art) {
 #ifdef __cplusplus
 }  // namespace internal {
 }  // namespace roaring {
-}  // extern "C" {
 #endif
+END_ROARING_EXPORTS

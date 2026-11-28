@@ -5,6 +5,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <roaring/portability.h>  // Fallible(), BEGIN_ROARING_EXPORTS
+
 /*
  * This file contains an implementation of an Adaptive Radix Tree as described
  * in https://db.in.tum.de/~leis/papers/ART.pdf.
@@ -26,8 +28,8 @@
 // Fixed length of keys in the ART. All keys are assumed to be of this length.
 #define ART_KEY_BYTES 6
 
+BEGIN_ROARING_EXPORTS
 #ifdef __cplusplus
-extern "C" {  // no BEGIN_ROARING_EXPORTS (art.h doesn't include portability.h)
 namespace roaring {
 namespace internal {
 #endif
@@ -262,9 +264,9 @@ size_t art_serialize(const art_t *art, char *buf);
 size_t art_frozen_view(const char *buf, size_t maxbytes, art_t *art);
 
 #ifdef __cplusplus
-}  // extern "C"
-}  // namespace roaring
 }  // namespace internal
+}  // namespace roaring
 #endif
+END_ROARING_EXPORTS
 
 #endif

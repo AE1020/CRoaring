@@ -489,8 +489,12 @@ inline void roaring_bitmap_add_range(roaring_bitmap_t *r, uint64_t min,
 
 /**
  * Remove value x
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * roaring_bitmap_set_fallible()) is left as it was and false is returned;
+ * otherwise the program aborts.
  */
-void roaring_bitmap_remove(roaring_bitmap_t *r, uint32_t x);
+bool roaring_bitmap_remove(roaring_bitmap_t *r, uint32_t x);
 
 /**
  * Remove all values in range [min, max]

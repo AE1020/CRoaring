@@ -756,33 +756,36 @@ bool roaring_bitmap_insert(roaring_bitmap_t *r, uint32_t val, bool *inserted) {
     return true;
 }
 
-void roaring_bitmap_remove(roaring_bitmap_t *r, uint32_t val) {
+bool roaring_bitmap_remove(roaring_bitmap_t *r, uint32_t val) {
     roaring_array_t *ra = &r->high_low_container;
 
     const uint16_t hb = val >> 16;
     const int i = ra_get_index(ra, hb);
-    uint8_t typecode;
-    if (i >= 0) {
-        abort_if_none (
-            ra_unshare_container_at_index(ra, (uint16_t)i)
-        );
-        container_t *container =
-            ra_get_container_at_index(ra, (uint16_t)i, &typecode);
-        uint8_t newtypecode = typecode;
-        container_t *container2;
-        abort_if_none (
-            container2 = container_remove(container, val & 0xFFFF, typecode, &newtypecode)
-        );
-        if (container2 != container) {
-            container_free(container, typecode);
-            ra_set_container_at_index(ra, i, container2, newtypecode);
-        }
-        if (container_nonzero_cardinality(container2, newtypecode)) {
-            ra_set_container_at_index(ra, i, container2, newtypecode);
-        } else {
-            ra_remove_at_index_and_free(ra, i);
-        }
+    if (i < 0) {
+        return true;
     }
+    report_or_abort_if_none (is_fallible(r),
+        ra_unshare_container_at_index(ra, (uint16_t)i)
+    );
+    uint8_t typecode;
+    container_t *container =
+        ra_get_container_at_index(ra, (uint16_t)i, &typecode);
+    uint8_t newtypecode = typecode;
+    container_t *container2;
+    report_or_abort_if_none (is_fallible(r),
+        container2 = container_remove(container, val & 0xFFFF, typecode,
+                                      &newtypecode)
+    );
+    if (container2 != container) {
+        container_free(container, typecode);
+        ra_set_container_at_index(ra, i, container2, newtypecode);
+    }
+    if (container_nonzero_cardinality(container2, newtypecode)) {
+        ra_set_container_at_index(ra, i, container2, newtypecode);
+    } else {
+        ra_remove_at_index_and_free(ra, i);
+    }
+    return true;
 }
 
 bool roaring_bitmap_remove_checked(roaring_bitmap_t *r, uint32_t val) {

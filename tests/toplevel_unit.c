@@ -8808,6 +8808,16 @@ DEFINE_TEST(test_add_fails_cleanly) {
     }
 }
 
+static bool op_remove(roaring_bitmap_t *r, uint32_t x) {
+    return roaring_bitmap_remove(r, x);
+}
+
+DEFINE_TEST(test_remove_fails_cleanly) {
+    for (size_t i = 0; i < sizeof(test_values) / sizeof(test_values[0]); i++) {
+        check_value_op_fails_cleanly(op_remove, test_values[i]);
+    }
+}
+
 static bool op_insert(roaring_bitmap_t *r, uint32_t x) {
     bool absent = !roaring_bitmap_contains(r, x);
     bool inserted = !absent;  // as a failure must leave it
@@ -9210,6 +9220,8 @@ int main() {
         cmocka_unit_test_teardown(test_add_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_insert_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_remove_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),

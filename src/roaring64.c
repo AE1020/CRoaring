@@ -247,14 +247,16 @@ static Fallible(bool) extend_containers(roaring64_bitmap_t *r) {
  * Reserves room for `num_containers` containers in the ART and in the
  * container array, so that a result of known maximum size can be built
  * without repeatedly reallocating both. Intended for freshly created bitmaps.
+ *
+ * Returns none if an allocation fails, in which case the contents are
+ * unchanged (the reservation may be partly made).
  */
-static void reserve_containers(roaring64_bitmap_t *r, uint64_t num_containers) {
-    abort_if_none (
+static Fallible(bool)
+    reserve_containers(roaring64_bitmap_t *r, uint64_t num_containers) {
+    return_if_none (
         art_reserve(&r->art, num_containers)
     );
-    abort_if_none (
-        grow_containers_to(r, num_containers)
-    );
+    return grow_containers_to(r, num_containers);
 }
 
 // The heap of holes: holes[0] is the smallest index, and every index is
@@ -576,7 +578,9 @@ static void copy_rebuild(roaring64_bitmap_t *dst, const roaring64_bitmap_t *src,
     dst->first_free = 0;
     dst->end = 0;
     holes_clear(dst);
-    reserve_containers(dst, live);
+    abort_if_none (
+        reserve_containers(dst, live)
+    );
     art_iterator_t it = art_init_iterator((art_t *)&src->art, /*first=*/true);
     while (it.value != NULL) {
         leaf_t leaf = (leaf_t)*it.value;
@@ -1951,8 +1955,10 @@ roaring64_bitmap_t *roaring64_bitmap_or(const roaring64_bitmap_t *r1,
     roaring64_bitmap_t *result = roaring64_bitmap_create();
     // The result has at least max(n1, n2) containers and at most n1 + n2, so
     // reserving the upper bound is at most a 2x overestimate.
-    reserve_containers(result,
-                       art_num_leaves(&r1->art) + art_num_leaves(&r2->art));
+    abort_if_none (
+        reserve_containers(result,
+                           art_num_leaves(&r1->art) + art_num_leaves(&r2->art))
+    );
 
     art_iterator_t it1 = art_init_iterator((art_t *)&r1->art, /*first=*/true);
     art_iterator_t it2 = art_init_iterator((art_t *)&r2->art, /*first=*/true);

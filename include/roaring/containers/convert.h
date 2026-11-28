@@ -43,6 +43,12 @@ Fallible(array_container_t *)
 Fallible(array_container_t *)
     array_container_from_bitset(const bitset_container_t *bits);
 
+/* Replace the contents of the array `result' with the values of `bits'.  The
+ * array must already have room for them.  This never allocates, so a caller
+ * that has to modify the bitset first can allocate the array beforehand. */
+void array_container_fill_from_bitset(const bitset_container_t *bits,
+                                      array_container_t *result);
+
 /* Convert an array into a run. The input container is not freed or modified.
  */
 Fallible(run_container_t *)

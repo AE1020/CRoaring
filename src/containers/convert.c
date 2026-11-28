@@ -66,12 +66,9 @@ Fallible(array_container_t *)
     return answer;
 }
 
-Fallible(array_container_t *)
-    array_container_from_bitset(const bitset_container_t *bits) {
-    array_container_t *result;
-    return_if_none (
-        result = array_container_create_given_capacity(bits->cardinality)
-    );
+void array_container_fill_from_bitset(const bitset_container_t *bits,
+                                      array_container_t *result) {
+    assert(result->capacity >= bits->cardinality);
     result->cardinality = bits->cardinality;
 #if CROARING_IS_X64
 #if CROARING_COMPILER_SUPPORTS_AVX512
@@ -100,7 +97,15 @@ Fallible(array_container_t *)
     bitset_extract_setbits_uint16(bits->words, BITSET_CONTAINER_SIZE_IN_WORDS,
                                   result->array, 0);
 #endif
+}
 
+Fallible(array_container_t *)
+    array_container_from_bitset(const bitset_container_t *bits) {
+    array_container_t *result;
+    return_if_none (
+        result = array_container_create_given_capacity(bits->cardinality)
+    );
+    array_container_fill_from_bitset(bits, result);
     return result;
 }
 

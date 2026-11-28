@@ -2048,20 +2048,27 @@ static uint64_t art_trimmed_capacity(const art_t *art,
     return trimmed;
 }
 
-void art_copy(const art_t *src, art_t *dst) {
+Fallible(bool) art_copy(const art_t *src, art_t *dst) {
     art_init_cleared(dst);
-    dst->root = src->root;
     for (art_typecode_t t = CROARING_ART_MIN_TYPE; t <= CROARING_ART_MAX_TYPE;
          ++t) {
         uint64_t capacity = art_trimmed_capacity(src, t);
-        dst->first_free[t] = src->first_free[t];
-        dst->capacities[t] = capacity;
         size_t size = capacity * ART_NODE_SIZES[t];
         if (size > 0) {
-            dst->nodes[t] = roaring_malloc(size);
-            memcpy(dst->nodes[t], src->nodes[t], size);
+            void *nodes = roaring_malloc(size);
+            if (nodes == NULL) {
+                art_free(dst);
+                art_init_cleared(dst);
+                return false;
+            }
+            memcpy(nodes, src->nodes[t], size);
+            dst->nodes[t] = nodes;
         }
+        dst->first_free[t] = src->first_free[t];
+        dst->capacities[t] = capacity;
     }
+    dst->root = src->root;
+    return true;
 }
 
 uint64_t art_leaf_capacity(const art_t *art) {

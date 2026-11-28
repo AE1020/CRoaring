@@ -901,7 +901,7 @@ DEFINE_TEST(test_art_copy) {
     }
 
     art_t art2;
-    art_copy(&art1, &art2);
+    assert_true(art_copy(&art1, &art2));
     art_free(&art1);
     assert_art_valid(&art2);
     art_iterator_t iterator = art_init_iterator(&art2, true);

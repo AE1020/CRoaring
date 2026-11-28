@@ -120,8 +120,10 @@ void art_free(art_t *art);
  * in `dst`. The copy also keeps the free nodes of `src`, except for a run of
  * free nodes at the end of each node array, which is dropped. Does not free
  * any nodes `dst` held before.
+ *
+ * Returns none if an allocation fails, in which case `dst` is left empty.
  */
-void art_copy(const art_t *src, art_t *dst);
+Fallible(bool) art_copy(const art_t *src, art_t *dst);
 
 /**
  * Returns the number of leaves the ART has room for, used or free.

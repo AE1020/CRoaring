@@ -518,7 +518,9 @@ static void copy_into_empty(roaring64_bitmap_t *dst,
         copy_rebuild(dst, src, live);
         return;
     }
-    art_copy(&src->art, &dst->art);
+    abort_if_none (
+        art_copy(&src->art, &dst->art)
+    );
     // A frozen view marks all its slots as taken, so the slot bookkeeping is
     // derived from the slots rather than copied.
     uint64_t end = 0;

@@ -555,34 +555,43 @@ static Fallible(art_ref_t) art_node16_insert(art_t *art, art_node16_t *node,
     return new_ref;
 }
 
-static inline art_ref_t art_node16_erase(art_t *art, art_node16_t *node,
-                                         uint8_t key_chunk) {
-    for (size_t i = 0; i < node->count; ++i) {
-        if (node->keys[i] == key_chunk) {
-            // Shift other keys to maintain sorted order.
-            size_t after_next = node->count - i - 1;
-            memmove(node->keys + i, node->keys + i + 1,
-                    after_next * sizeof(key_chunk));
-            memmove(node->children + i, node->children + i + 1,
-                    after_next * sizeof(art_ref_t));
-            node->count--;
-            break;
-        }
+// Returns none if the node must shrink and the Node4 to replace it can't be
+// created, in which case the ART is unchanged.
+static inline Fallible(art_ref_t)
+    art_node16_erase(art_t *art, art_node16_t *node, uint8_t key_chunk) {
+    size_t idx = 0;
+    while (idx < node->count && node->keys[idx] != key_chunk) {
+        ++idx;
     }
-    if (node->count > 4) {
+    if (idx == node->count) {
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE16_TYPE);
     }
+    if (node->count > 5) {
+        // Shift other keys to maintain sorted order.
+        size_t after_next = node->count - idx - 1;
+        memmove(node->keys + idx, node->keys + idx + 1,
+                after_next * sizeof(key_chunk));
+        memmove(node->children + idx, node->children + idx + 1,
+                after_next * sizeof(art_ref_t));
+        node->count--;
+        return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE16_TYPE);
+    }
+
+    // Shrink to a Node4, created before this node changes.
     art_node4_t *new_node;
-    abort_if_none (
+    return_if_none (
         new_node =
             art_node4_create(art, node->base.prefix, node->base.prefix_size)
     );
     // The new node has room for the 4 remaining children. Instead of calling
     // insert, this could be specialized to 2x memcpy and setting the count.
-    for (size_t i = 0; i < 4; ++i) {
-        assert_not_none (
-            art_node4_insert(art, new_node, node->children[i], node->keys[i])
-        );
+    for (size_t i = 0; i < node->count; ++i) {
+        if (i != idx) {
+            assert_not_none (
+                art_node4_insert(art, new_node, node->children[i],
+                                 node->keys[i])
+            );
+        }
     }
     art_node_free(art, (art_node_t *)node, CROARING_ART_NODE16_TYPE);
     return art_get_ref(art, (art_node_t *)new_node, CROARING_ART_NODE4_TYPE);

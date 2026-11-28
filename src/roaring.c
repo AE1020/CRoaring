@@ -1019,9 +1019,13 @@ roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,
         }
     }
     if (pos1 == length1) {
-        ra_append_copy_range(ra, ra2, pos2, length2, is_cow(r2));
+        abort_if_none (
+            ra_append_copy_range(ra, ra2, pos2, length2, is_cow(r2))
+        );
     } else if (pos2 == length2) {
-        ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1));
+        abort_if_none (
+            ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1))
+        );
     }
     return r;
 }
@@ -1363,7 +1367,9 @@ void roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
         }
     }
     if (pos1 == length1) {
-        ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2));
+        abort_if_none (
+            ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2))
+        );
     }
 }
 
@@ -1443,9 +1449,13 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
         }
     }
     if (pos1 == length1) {
-        ra_append_copy_range(ra, ra2, pos2, length2, is_cow(r2));
+        abort_if_none (
+            ra_append_copy_range(ra, ra2, pos2, length2, is_cow(r2))
+        );
     } else if (pos2 == length2) {
-        ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1));
+        abort_if_none (
+            ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1))
+        );
     }
     return r;
 }
@@ -1532,7 +1542,9 @@ void roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
         }
     }
     if (pos1 == length1) {
-        ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2));
+        abort_if_none (
+            ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2))
+        );
     }
 }
 
@@ -1586,7 +1598,9 @@ roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,
             if (pos2 == length2) break;
         } else if (s1 < s2) {  // s1 < s2
             const int next_pos1 = ra_advance_until(ra1, s2, pos1);
-            ra_append_copy_range(ra, ra1, pos1, next_pos1, is_cow(r1));
+            abort_if_none (
+                ra_append_copy_range(ra, ra1, pos1, next_pos1, is_cow(r1))
+            );
 
             // TODO : perhaps some of the copy_on_write should be based on
             // answer rather than x1 (more stringent?).  Many similar cases
@@ -1598,7 +1612,9 @@ roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,
         }
     }
     if (pos2 == length2) {
-        ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1));
+        abort_if_none (
+            ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1))
+        );
     }
     return r;
 }
@@ -2562,7 +2578,9 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
     const uint32_t hb_start = range_start >> 16;
     const uint32_t hb_end = range_end >> 16;
 
-    ra_append_copies_until(ra, ra1, (uint16_t)hb_start, is_cow(r1));
+    abort_if_none (
+        ra_append_copies_until(ra, ra1, (uint16_t)hb_start, is_cow(r1))
+    );
     // We visit the keys of the range and the containers of r1 together, in
     // order, appending the flipped containers to r. Index i is that of the
     // first container of r1 not visited yet.
@@ -2600,7 +2618,9 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
         }
         ra_append(ra, (uint16_t)hb, flipped, ctype_out);
     }
-    ra_append_copy_range(ra, ra1, i, ra1->size, is_cow(r1));
+    abort_if_none (
+        ra_append_copy_range(ra, ra1, i, ra1->size, is_cow(r1))
+    );
     return r;
 }
 
@@ -2715,7 +2735,9 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
             if (key < 0 || key >= (1 << 16)) {
                 continue;
             }
-            ra_append_copy(ra, ra1, (uint16_t)i, is_cow(r1));
+            abort_if_none (
+                ra_append_copy(ra, ra1, (uint16_t)i, is_cow(r1))
+            );
             ra->keys[j++] = (uint16_t)key;
         }
         return r;
@@ -2855,9 +2877,13 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
         }
     }
     if (pos1 == length1) {
-        ra_append_copy_range(ra, ra2, pos2, length2, is_cow(r2));
+        abort_if_none (
+            ra_append_copy_range(ra, ra2, pos2, length2, is_cow(r2))
+        );
     } else if (pos2 == length2) {
-        ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1));
+        abort_if_none (
+            ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1))
+        );
     }
     return r;
 }
@@ -2915,7 +2941,9 @@ void roaring_bitmap_lazy_or_inplace(roaring_bitmap_t *r1,
         }
     }
     if (pos1 == length1) {
-        ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2));
+        abort_if_none (
+            ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2))
+        );
     }
 }
 
@@ -2996,9 +3024,13 @@ roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,
         }
     }
     if (pos1 == length1) {
-        ra_append_copy_range(ra, ra2, pos2, length2, is_cow(r2));
+        abort_if_none (
+            ra_append_copy_range(ra, ra2, pos2, length2, is_cow(r2))
+        );
     } else if (pos2 == length2) {
-        ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1));
+        abort_if_none (
+            ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1))
+        );
     }
     return r;
 }
@@ -3062,7 +3094,9 @@ void roaring_bitmap_lazy_xor_inplace(roaring_bitmap_t *r1,
         }
     }
     if (pos1 == length1) {
-        ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2));
+        abort_if_none (
+            ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2))
+        );
     }
 }
 

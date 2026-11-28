@@ -391,9 +391,10 @@ Fallible(container_t *)
     container_t *dst;
     int card = bitset_container_xor(src_1, src_2, src_1);
     if (card <= DEFAULT_MAX_SIZE) {
-        return_if_none (
-            dst = array_container_from_bitset(src_1)
-        );
+        if (is_none(dst = array_container_from_bitset(src_1))) {
+            bitset_container_xor(src_1, src_2, src_1);  // undo, src_1 unchanged
+            return nullptr;
+        }
         bitset_container_free(src_1);
         *result_is_bitset = false;
     } else {

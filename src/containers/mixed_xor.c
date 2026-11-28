@@ -184,7 +184,9 @@ Fallible(container_t *) array_run_container_xor(const array_container_t *src_1,
 void array_run_container_lazy_xor(const array_container_t *src_1,
                                   const run_container_t *src_2,
                                   run_container_t *dst) {
-    run_container_grow(dst, src_1->cardinality + src_2->n_runs, false);
+    abort_if_none (
+        run_container_grow(dst, src_1->cardinality + src_2->n_runs, false)
+    );
     int32_t rlepos = 0;
     int32_t arraypos = 0;
     dst->n_runs = 0;

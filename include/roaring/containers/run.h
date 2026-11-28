@@ -194,8 +194,11 @@ static inline int32_t rle16_count_greater(const rle16_t *array,
  * increase capacity to at least min. Whether the
  * existing data needs to be copied over depends on copy. If "copy" is false,
  * then the new content will be uninitialized, otherwise a copy is made.
+ *
+ * Returns none (false) if the allocation fails, in which case the container is
+ * unchanged.
  */
-void run_container_grow(run_container_t *run, int32_t min, bool copy);
+Fallible(bool) run_container_grow(run_container_t *run, int32_t min, bool copy);
 
 /**
  * Moves the data so that we can write data at index
@@ -205,7 +208,9 @@ static inline void makeRoomAtIndex(run_container_t *run, uint16_t index) {
      * Potentially copying twice the array.
      */
     if (run->n_runs + 1 > run->capacity)
-        run_container_grow(run, run->n_runs + 1, true);
+        abort_if_none (
+            run_container_grow(run, run->n_runs + 1, true)
+        );
     memmove(run->runs + 1 + index, run->runs + index,
             (run->n_runs - index) * sizeof(rle16_t));
     run->n_runs++;
@@ -701,7 +706,9 @@ static inline void run_container_shift_tail(run_container_t *run, int32_t count,
     assert(run->n_runs - count + distance >= 0);  // left shift stays in bounds
     if (distance > 0) {
         if (run->capacity < run->n_runs + distance) {
-            run_container_grow(run, run->n_runs + distance, true);
+            abort_if_none (
+                run_container_grow(run, run->n_runs + distance, true)
+            );
         }
     }
     int32_t srcpos = run->n_runs - count;

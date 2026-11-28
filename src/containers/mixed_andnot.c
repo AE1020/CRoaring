@@ -27,7 +27,9 @@ void array_bitset_container_andnot(const array_container_t *src_1,
                                    array_container_t *dst) {
     // follows Java implementation as of June 2016
     if (dst->capacity < src_1->cardinality) {
-        array_container_grow(dst, src_1->cardinality, false);
+        abort_if_none (
+            array_container_grow(dst, src_1->cardinality, false)
+        );
     }
     int32_t newcard = 0;
     const int32_t origcard = src_1->cardinality;
@@ -445,7 +447,9 @@ void array_run_container_andnot(const array_container_t *src_1,
                                 array_container_t *dst) {
     // basically following Java impl as of June 2016
     if (src_1->cardinality > dst->capacity) {
-        array_container_grow(dst, src_1->cardinality, false);
+        abort_if_none (
+            array_container_grow(dst, src_1->cardinality, false)
+        );
     }
 
     if (src_2->n_runs == 0) {

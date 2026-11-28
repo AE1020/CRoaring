@@ -175,24 +175,26 @@ static inline int32_t clamp(int32_t val, int32_t min, int32_t max) {
     return ((val < min) ? min : (val > max) ? max : val);
 }
 
-void array_container_grow(array_container_t *container, int32_t min,
-                          bool preserve) {
+Fallible(bool) array_container_grow(array_container_t *container, int32_t min,
+                                    bool preserve) {
     int32_t max = (min <= DEFAULT_MAX_SIZE ? DEFAULT_MAX_SIZE : 65536);
     int32_t new_capacity = clamp(grow_capacity(container->capacity), min, max);
 
-    container->capacity = new_capacity;
-    uint16_t *array = container->array;
-
+    uint16_t *array;
     if (preserve) {
-        container->array =
-            roaring_typed_realloc_n(uint16_t, array, new_capacity);
-        if (container->array == NULL) roaring_free(array);
+        return_if_none (
+            array = roaring_typed_realloc_n(uint16_t, container->array,
+                                            new_capacity)
+        );
     } else {
-        roaring_free(array);
-        container->array = roaring_typed_malloc_n(uint16_t, new_capacity);
+        return_if_none (
+            array = roaring_typed_malloc_n(uint16_t, new_capacity)
+        );
+        roaring_free(container->array);
     }
-
-    // if realloc fails, we have container->array == NULL.
+    container->array = array;
+    container->capacity = new_capacity;
+    return true;
 }
 
 /* Copy one container into another. We assume that they are distinct. */
@@ -200,7 +202,9 @@ void array_container_copy(const array_container_t *src,
                           array_container_t *dst) {
     const int32_t cardinality = src->cardinality;
     if (cardinality > dst->capacity) {
-        array_container_grow(dst, cardinality, false);
+        abort_if_none (
+            array_container_grow(dst, cardinality, false)
+        );
     }
 
     dst->cardinality = cardinality;
@@ -224,7 +228,9 @@ void array_container_union(const array_container_t *array_1,
     const int32_t max_cardinality = card_1 + card_2;
 
     if (out->capacity < max_cardinality) {
-        array_container_grow(out, max_cardinality, false);
+        abort_if_none (
+            array_container_grow(out, max_cardinality, false)
+        );
     }
     out->cardinality = (int32_t)fast_union_uint16(
         array_1->array, card_1, array_2->array, card_2, out->array);
@@ -238,7 +244,9 @@ void array_container_andnot(const array_container_t *array_1,
                             const array_container_t *array_2,
                             array_container_t *out) {
     if (out->capacity < array_1->cardinality)
-        array_container_grow(out, array_1->cardinality, false);
+        abort_if_none (
+            array_container_grow(out, array_1->cardinality, false)
+        );
 #if CROARING_IS_X64
     // difference_vector16 only vectorizes while 8 values remain on each
     // side, and loses to the galloping scalar code when one side is
@@ -275,7 +283,9 @@ void array_container_xor(const array_container_t *array_1,
     const int32_t card_1 = array_1->cardinality, card_2 = array_2->cardinality;
     const int32_t max_cardinality = card_1 + card_2;
     if (out->capacity < max_cardinality) {
-        array_container_grow(out, max_cardinality, false);
+        abort_if_none (
+            array_container_grow(out, max_cardinality, false)
+        );
     }
 
 #if CROARING_IS_X64
@@ -313,12 +323,16 @@ void array_container_intersection(const array_container_t *array1,
     const int threshold = 64;  // subject to tuning
 #if CROARING_IS_X64
     if (out->capacity < min_card) {
-        array_container_grow(out, min_card + sizeof(__m128i) / sizeof(uint16_t),
-                             false);
+        abort_if_none (
+            array_container_grow(
+                out, min_card + sizeof(__m128i) / sizeof(uint16_t), false)
+        );
     }
 #else
     if (out->capacity < min_card) {
-        array_container_grow(out, min_card, false);
+        abort_if_none (
+            array_container_grow(out, min_card, false)
+        );
     }
 #endif
 
@@ -607,7 +621,9 @@ bool array_container_is_subset(const array_container_t *container1,
 int32_t array_container_read(int32_t cardinality, array_container_t *container,
                              const char *buf) {
     if (container->capacity < cardinality) {
-        array_container_grow(container, cardinality, false);
+        abort_if_none (
+            array_container_grow(container, cardinality, false)
+        );
     }
     container->cardinality = cardinality;
 #if CROARING_IS_BIG_ENDIAN

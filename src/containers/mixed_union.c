@@ -72,7 +72,9 @@ void array_run_container_union(const array_container_t *src_1,
         return;
     }
     // TODO: see whether the "2*" is spurious
-    run_container_grow(dst, 2 * (src_1->cardinality + src_2->n_runs), false);
+    abort_if_none (
+        run_container_grow(dst, 2 * (src_1->cardinality + src_2->n_runs), false)
+    );
     int32_t rlepos = 0;
     int32_t arraypos = 0;
     rle16_t previousrle;
@@ -116,7 +118,9 @@ void array_run_container_inplace_union(const array_container_t *src_1,
     const int32_t maxoutput = src_1->cardinality + src_2->n_runs;
     const int32_t neededcapacity = maxoutput + src_2->n_runs;
     if (src_2->capacity < neededcapacity)
-        run_container_grow(src_2, neededcapacity, true);
+        abort_if_none (
+            run_container_grow(src_2, neededcapacity, true)
+        );
     memmove(src_2->runs + maxoutput, src_2->runs,
             src_2->n_runs * sizeof(rle16_t));
     rle16_t *inputsrc2 = src_2->runs + maxoutput;
@@ -249,7 +253,9 @@ Fallible(container_t *)
         if (ourbitset->cardinality <= DEFAULT_MAX_SIZE) {
             // need to convert!
             if (src_1->capacity < ourbitset->cardinality) {
-                array_container_grow(src_1, ourbitset->cardinality, false);
+                abort_if_none (
+                    array_container_grow(src_1, ourbitset->cardinality, false)
+                );
             }
 
             bitset_extract_setbits_uint16(ourbitset->words,

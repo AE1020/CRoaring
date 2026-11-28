@@ -215,30 +215,37 @@ void run_container_free(run_container_t *run) {
     roaring_free(run);
 }
 
-void run_container_grow(run_container_t *run, int32_t min, bool copy) {
+Fallible(bool)
+    run_container_grow(run_container_t *run, int32_t min, bool copy) {
     int32_t newCapacity = (run->capacity == 0)   ? RUN_DEFAULT_INIT_SIZE
                           : run->capacity < 64   ? run->capacity * 2
                           : run->capacity < 1024 ? run->capacity * 3 / 2
                                                  : run->capacity * 5 / 4;
     if (newCapacity < min) newCapacity = min;
-    run->capacity = newCapacity;
-    assert(run->capacity >= min);
+    assert(newCapacity >= min);
+    rle16_t *runs;
     if (copy) {
-        rle16_t *oldruns = run->runs;
-        run->runs = roaring_typed_realloc_n(rle16_t, oldruns, run->capacity);
-        if (run->runs == NULL) roaring_free(oldruns);
+        return_if_none (
+            runs = roaring_typed_realloc_n(rle16_t, run->runs, newCapacity)
+        );
     } else {
+        return_if_none (
+            runs = roaring_typed_malloc_n(rle16_t, newCapacity)
+        );
         roaring_free(run->runs);
-        run->runs = roaring_typed_malloc_n(rle16_t, run->capacity);
     }
-    needful_possibly(run->runs == NULL);  // !!! callers do not check!
+    run->runs = runs;
+    run->capacity = newCapacity;
+    return true;
 }
 
 /* copy one container into another */
 void run_container_copy(const run_container_t *src, run_container_t *dst) {
     const int32_t n_runs = src->n_runs;
     if (src->n_runs > dst->capacity) {
-        run_container_grow(dst, n_runs, false);
+        abort_if_none (
+            run_container_grow(dst, n_runs, false)
+        );
     }
     dst->n_runs = n_runs;
     memcpy(dst->runs, src->runs, sizeof(rle16_t) * n_runs);
@@ -266,7 +273,9 @@ void run_container_union(const run_container_t *src_1,
     }
     const int32_t neededcapacity = src_1->n_runs + src_2->n_runs;
     if (dst->capacity < neededcapacity)
-        run_container_grow(dst, neededcapacity, false);
+        abort_if_none (
+            run_container_grow(dst, neededcapacity, false)
+        );
     dst->n_runs = 0;
     int32_t rlepos = 0;
     int32_t xrlepos = 0;
@@ -324,7 +333,9 @@ void run_container_union_inplace(run_container_t *src_1,
     const int32_t maxoutput = src_1->n_runs + src_2->n_runs;
     const int32_t neededcapacity = maxoutput + src_1->n_runs;
     if (src_1->capacity < neededcapacity)
-        run_container_grow(src_1, neededcapacity, true);
+        abort_if_none (
+            run_container_grow(src_1, neededcapacity, true)
+        );
     memmove(src_1->runs + maxoutput, src_1->runs,
             src_1->n_runs * sizeof(rle16_t));
     rle16_t *inputsrc1 = src_1->runs + maxoutput;
@@ -373,7 +384,9 @@ void run_container_xor(const run_container_t *src_1,
 
     const int32_t neededcapacity = src_1->n_runs + src_2->n_runs;
     if (dst->capacity < neededcapacity)
-        run_container_grow(dst, neededcapacity, false);
+        abort_if_none (
+            run_container_grow(dst, neededcapacity, false)
+        );
 
     rle16_t *out = dst->runs;
     int32_t n_out = 0;
@@ -426,7 +439,9 @@ void run_container_intersection(const run_container_t *src_1,
     // TODO: this could be a lot more efficient, could use SIMD optimizations
     const int32_t neededcapacity = src_1->n_runs + src_2->n_runs;
     if (dst->capacity < neededcapacity)
-        run_container_grow(dst, neededcapacity, false);
+        abort_if_none (
+            run_container_grow(dst, neededcapacity, false)
+        );
     dst->n_runs = 0;
     int32_t rlepos = 0;
     int32_t xrlepos = 0;
@@ -604,7 +619,9 @@ void run_container_andnot(const run_container_t *src_1,
     // following Java implementation as of June 2016
 
     if (dst->capacity < src_1->n_runs + src_2->n_runs)
-        run_container_grow(dst, src_1->n_runs + src_2->n_runs, false);
+        abort_if_none (
+            run_container_grow(dst, src_1->n_runs + src_2->n_runs, false)
+        );
 
     int32_t n_out = 0;
 
@@ -771,7 +788,9 @@ int32_t run_container_read(int32_t cardinality, run_container_t *container,
     memcpy(&cast_16, buf, sizeof(uint16_t));
     container->n_runs = croaring_letoh16(cast_16);
     if (container->n_runs > container->capacity)
-        run_container_grow(container, container->n_runs, false);
+        abort_if_none (
+            run_container_grow(container, container->n_runs, false)
+        );
     if (container->n_runs > 0) {
 #if CROARING_IS_BIG_ENDIAN
         const char *in = buf + sizeof(uint16_t);

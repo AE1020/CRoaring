@@ -176,9 +176,12 @@ static inline int32_t array_container_serialized_size_in_bytes(int32_t card) {
  * Whether the existing data needs to be copied over depends on the "preserve"
  * parameter. If preserve is false, then the new content will be uninitialized,
  * otherwise the old content is copied.
+ *
+ * Returns none (false) if the allocation fails, in which case the container is
+ * unchanged.
  */
-void array_container_grow(array_container_t *container, int32_t min,
-                          bool preserve);
+Fallible(bool) array_container_grow(array_container_t *container, int32_t min,
+                                    bool preserve);
 
 bool array_container_iterate(const array_container_t *cont, uint32_t base,
                              roaring_iterator iterator, void *ptr);
@@ -273,7 +276,9 @@ static inline void array_container_append(array_container_t *arr,
     const int32_t capacity = arr->capacity;
 
     if (array_container_full(arr)) {
-        array_container_grow(arr, capacity + 1, true);
+        abort_if_none (
+            array_container_grow(arr, capacity + 1, true)
+        );
     }
 
     arr->array[arr->cardinality++] = pos;
@@ -304,7 +309,9 @@ static inline int array_container_try_add(array_container_t *arr,
         return 0;
     } else if (cardinality < max_cardinality) {
         if (array_container_full(arr)) {
-            array_container_grow(arr, arr->capacity + 1, true);
+            abort_if_none (
+                array_container_grow(arr, arr->capacity + 1, true)
+            );
         }
         const int32_t insert_idx = -loc - 1;
         memmove(arr->array + insert_idx + 1, arr->array + insert_idx,
@@ -535,7 +542,9 @@ static inline void array_container_add_range_nvals(array_container_t *array,
                                                    int32_t nvals_greater) {
     int32_t union_cardinality = nvals_less + (max - min + 1) + nvals_greater;
     if (union_cardinality > array->capacity) {
-        array_container_grow(array, union_cardinality, true);
+        abort_if_none (
+            array_container_grow(array, union_cardinality, true)
+        );
     }
     memmove(&(array->array[union_cardinality - nvals_greater]),
             &(array->array[array->cardinality - nvals_greater]),

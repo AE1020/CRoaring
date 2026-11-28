@@ -22,12 +22,12 @@ namespace internal {
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * dst, a valid array container that could be the same as dst.*/
-void array_bitset_container_andnot(const array_container_t *src_1,
-                                   const bitset_container_t *src_2,
-                                   array_container_t *dst) {
+Fallible(bool) array_bitset_container_andnot(const array_container_t *src_1,
+                                             const bitset_container_t *src_2,
+                                             array_container_t *dst) {
     // follows Java implementation as of June 2016
     if (dst->capacity < src_1->cardinality) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(dst, src_1->cardinality, false)
         );
     }
@@ -42,6 +42,7 @@ void array_bitset_container_andnot(const array_container_t *src_1,
         newcard += 1 - ((words[key >> 6] >> (key & 63)) & 1);
     }
     dst->cardinality = newcard;
+    return true;
 }
 
 /* Compute the andnot of src_1 and src_2 and write the result to
@@ -49,7 +50,9 @@ void array_bitset_container_andnot(const array_container_t *src_1,
 
 void array_bitset_container_iandnot(array_container_t *src_1,
                                     const bitset_container_t *src_2) {
-    array_bitset_container_andnot(src_1, src_2, src_1);
+    assert_not_none (  // writing into src_1 never needs to grow it
+        array_bitset_container_andnot(src_1, src_2, src_1)
+    );
 }
 
 /* Compute the andnot of src_1 and src_2 and return the result.

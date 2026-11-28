@@ -25,10 +25,14 @@ namespace internal {
 #endif
 
 /* Compute the andnot of src_1 and src_2 and write the result to
- * dst, a valid array container that could be the same as dst.*/
-void array_bitset_container_andnot(const array_container_t *src_1,
-                                   const bitset_container_t *src_2,
-                                   array_container_t *dst);
+ * dst, a valid array container that could be the same as dst.
+ *
+ * Returns none (false) if growing dst fails, in which case dst is unchanged.
+ * (When dst is src_1, it never needs to grow.)
+ */
+Fallible(bool) array_bitset_container_andnot(const array_container_t *src_1,
+                                             const bitset_container_t *src_2,
+                                             array_container_t *dst);
 
 /* Compute the andnot of src_1 and src_2 and write the result to
  * src_1 */

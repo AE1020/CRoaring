@@ -1604,7 +1604,9 @@ void register_store_loops(std::vector<Entry> &out) {
         "array_bitset_container_andnot() of a 4096-value array and a bitset "
         "holding every third value, into a preallocated array.",
         [](S *s) -> int64_t {
-            array_bitset_container_andnot(s->array, s->bitset, s->array_out);
+            abort_if_none (
+                array_bitset_container_andnot(s->array, s->bitset, s->array_out)
+            );
             return s->array_out->cardinality;
         });
     add("mixed/run_bitset_intersection",

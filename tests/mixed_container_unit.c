@@ -172,10 +172,10 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
     array_container_free(downcast C);
     C = NULL;
 
-    array_bitset_container_andnot(A1, B2, AM);
+    assert_true(array_bitset_container_andnot(A1, B2, AM));
     assert_int_equal(cm, array_container_cardinality(AM));
 
-    array_bitset_container_andnot(A2, B1, AM1);
+    assert_true(array_bitset_container_andnot(A2, B1, AM1));
     assert_int_equal(cm1, array_container_cardinality(AM1));
 
     assert_true(array_array_container_andnot(A2, A1, AM1));
@@ -213,7 +213,7 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
     C = NULL;
 
     // subtracting something with itself, getting array
-    array_bitset_container_andnot(A2, B2, AM1);
+    assert_true(array_bitset_container_andnot(A2, B2, AM1));
     assert_int_equal(0, array_container_cardinality(AM1));
 
     // subtracting something with itself, getting array

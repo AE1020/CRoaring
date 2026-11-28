@@ -230,13 +230,17 @@ static inline void art_init_inner_node(art_inner_node_t *node,
 static void art_node_free(art_t *art, art_node_t *node,
                           art_typecode_t typecode);
 
-static uint64_t art_allocate_index(art_t *art, art_typecode_t typecode);
+static Fallible(bool)
+    art_allocate_index(art_t *art, art_typecode_t typecode, uint64_t *index);
 
 // ===================== Start of node-specific functions ======================
 
 static art_ref_t art_leaf_create(art_t *art, const art_key_chunk_t key[],
                                  art_val_t val) {
-    uint64_t index = art_allocate_index(art, CROARING_ART_LEAF_TYPE);
+    uint64_t index;
+    abort_if_none (
+        art_allocate_index(art, CROARING_ART_LEAF_TYPE, &index)
+    );
     art_leaf_t *leaf =
         ((art_leaf_t *)art->nodes[CROARING_ART_LEAF_TYPE]) + index;
     memcpy(leaf->key, key, ART_KEY_BYTES);
@@ -267,7 +271,10 @@ static art_ref_t art_node256_insert(art_t *art, art_node256_t *node,
 
 static art_node4_t *art_node4_create(art_t *art, const art_key_chunk_t prefix[],
                                      uint8_t prefix_size) {
-    uint64_t index = art_allocate_index(art, CROARING_ART_NODE4_TYPE);
+    uint64_t index;
+    abort_if_none (
+        art_allocate_index(art, CROARING_ART_NODE4_TYPE, &index)
+    );
     art_node4_t *node =
         ((art_node4_t *)art->nodes[CROARING_ART_NODE4_TYPE]) + index;
     art_init_inner_node(&node->base, prefix, prefix_size);
@@ -469,7 +476,10 @@ static bool art_node4_internal_validate(const art_t *art,
 static art_node16_t *art_node16_create(art_t *art,
                                        const art_key_chunk_t prefix[],
                                        uint8_t prefix_size) {
-    uint64_t index = art_allocate_index(art, CROARING_ART_NODE16_TYPE);
+    uint64_t index;
+    abort_if_none (
+        art_allocate_index(art, CROARING_ART_NODE16_TYPE, &index)
+    );
     art_node16_t *node =
         ((art_node16_t *)art->nodes[CROARING_ART_NODE16_TYPE]) + index;
     art_init_inner_node(&node->base, prefix, prefix_size);
@@ -649,7 +659,10 @@ static bool art_node16_internal_validate(const art_t *art,
 static art_node48_t *art_node48_create(art_t *art,
                                        const art_key_chunk_t prefix[],
                                        uint8_t prefix_size) {
-    uint64_t index = art_allocate_index(art, CROARING_ART_NODE48_TYPE);
+    uint64_t index;
+    abort_if_none (
+        art_allocate_index(art, CROARING_ART_NODE48_TYPE, &index)
+    );
     art_node48_t *node =
         ((art_node48_t *)art->nodes[CROARING_ART_NODE48_TYPE]) + index;
     art_init_inner_node(&node->base, prefix, prefix_size);
@@ -853,7 +866,10 @@ static bool art_node48_internal_validate(const art_t *art,
 static art_node256_t *art_node256_create(art_t *art,
                                          const art_key_chunk_t prefix[],
                                          uint8_t prefix_size) {
-    uint64_t index = art_allocate_index(art, CROARING_ART_NODE256_TYPE);
+    uint64_t index;
+    abort_if_none (
+        art_allocate_index(art, CROARING_ART_NODE256_TYPE, &index)
+    );
     art_node256_t *node =
         ((art_node256_t *)art->nodes[CROARING_ART_NODE256_TYPE]) + index;
     art_init_inner_node(&node->base, prefix, prefix_size);
@@ -1320,19 +1336,24 @@ static uint64_t art_next_free(const art_t *art, art_typecode_t typecode) {
 
 /**
  * Marks an index for the given typecode as used, expanding the relevant node
- * array if necessary.
+ * array if necessary, and returns it in `index`.
+ *
+ * Returns none if the allocation fails, in which case the ART is unchanged.
  */
-static uint64_t art_allocate_index(art_t *art, art_typecode_t typecode) {
+static Fallible(bool)
+    art_allocate_index(art_t *art, art_typecode_t typecode, uint64_t *index) {
     uint64_t first_free = art->first_free[typecode];
     if (first_free == art->capacities[typecode]) {
-        abort_if_none (
+        return_if_none (
             art_extend(art, typecode)
         );
         art->first_free[typecode]++;
-        return first_free;
+        *index = first_free;
+        return true;
     }
     art->first_free[typecode] = art_next_free(art, typecode);
-    return first_free;
+    *index = first_free;
+    return true;
 }
 
 // Returns a pointer to the rootmost node where the value was inserted, may

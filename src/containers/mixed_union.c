@@ -64,17 +64,17 @@ void run_bitset_container_lazy_union(const run_container_t *src_1,
 }
 
 // why do we leave the result as a run container??
-void array_run_container_union(const array_container_t *src_1,
-                               const run_container_t *src_2,
-                               run_container_t *dst) {
+Fallible(bool) array_run_container_union(const array_container_t *src_1,
+                                         const run_container_t *src_2,
+                                         run_container_t *dst) {
     if (run_container_is_full(src_2)) {
-        abort_if_none (
+        return_if_none (
             run_container_copy(src_2, dst)
         );
-        return;
+        return true;
     }
     // TODO: see whether the "2*" is spurious
-    abort_if_none (
+    return_if_none (
         run_container_grow(dst, 2 * (src_1->cardinality + src_2->n_runs), false)
     );
     int32_t rlepos = 0;
@@ -110,6 +110,7 @@ void array_run_container_union(const array_container_t *src_1,
             rlepos++;
         }
     }
+    return true;
 }
 
 void array_run_container_inplace_union(const array_container_t *src_1,

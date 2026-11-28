@@ -84,10 +84,13 @@ Fallible(container_t *)
  * dst. We assume that dst is a
  * valid container. The result might need to be further converted to array or
  * bitset container,
- * the caller is responsible for the eventual conversion. */
-void array_run_container_union(const array_container_t *src_1,
-                               const run_container_t *src_2,
-                               run_container_t *dst);
+ * the caller is responsible for the eventual conversion.
+ *
+ * Returns none (false) if an allocation fails, in which case dst is unchanged.
+ */
+Fallible(bool) array_run_container_union(const array_container_t *src_1,
+                                         const run_container_t *src_2,
+                                         run_container_t *dst);
 
 /* Compute the union of src_1 and src_2 and write the result to
  * src2. The result might need to be further converted to array or

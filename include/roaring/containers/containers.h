@@ -1203,8 +1203,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            array_run_container_union(downcast c1, downcast c2,
-                                      downcast result);
+            if (is_none(array_run_container_union(downcast c1, downcast c2,
+                                                  downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             abort_if_none (  // a return must free run container
                 result = convert_run_to_efficient_container_and_free(
                     downcast result, result_type)
@@ -1215,8 +1218,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            array_run_container_union(downcast c2, downcast c1,
-                                      downcast result);
+            if (is_none(array_run_container_union(downcast c2, downcast c1,
+                                                  downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             abort_if_none (  // a return must free run container
                 result = convert_run_to_efficient_container_and_free(
                     downcast result, result_type)
@@ -1342,8 +1348,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            array_run_container_union(downcast c1, downcast c2,
-                                      downcast result);
+            if (is_none(array_run_container_union(downcast c1, downcast c2,
+                                                  downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = RUN_CONTAINER_TYPE;
             // next line skipped since we are lazy
             // result = convert_run_to_efficient_container(result, result_type);
@@ -1353,8 +1362,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            array_run_container_union(downcast c2, downcast c1,
-                                      downcast result);  // TODO make lazy
+            if (is_none(array_run_container_union(  // TODO make lazy
+                    downcast c2, downcast c1, downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = RUN_CONTAINER_TYPE;
             // next line skipped since we are lazy
             // result = convert_run_to_efficient_container(result, result_type);
@@ -1461,8 +1473,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            array_run_container_union(downcast c1, downcast c2,
-                                      downcast result);
+            if (is_none(array_run_container_union(downcast c1, downcast c2,
+                                                  downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             result = convert_run_to_efficient_container_and_free(
                 downcast result, result_type);
             return result;
@@ -1583,8 +1598,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            array_run_container_union(downcast c1, downcast c2,
-                                      downcast result);
+            if (is_none(array_run_container_union(downcast c1, downcast c2,
+                                                  downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = RUN_CONTAINER_TYPE;
             // next line skipped since we are lazy
             // result = convert_run_to_efficient_container_and_free(result,

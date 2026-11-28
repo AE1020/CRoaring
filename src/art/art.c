@@ -2075,10 +2075,8 @@ uint64_t art_leaf_capacity(const art_t *art) {
     return art->capacities[CROARING_ART_LEAF_TYPE];
 }
 
-void art_reserve(art_t *art, uint64_t num_leaves) {
-    abort_if_none (
-        art_grow_to(art, CROARING_ART_LEAF_TYPE, num_leaves)
-    );
+Fallible(bool) art_reserve(art_t *art, uint64_t num_leaves) {
+    return art_grow_to(art, CROARING_ART_LEAF_TYPE, num_leaves);
 }
 
 uint64_t art_num_leaves(const art_t *art) {

@@ -227,7 +227,9 @@ static void extend_containers(roaring64_bitmap_t *r) {
  * without repeatedly reallocating both. Intended for freshly created bitmaps.
  */
 static void reserve_containers(roaring64_bitmap_t *r, uint64_t num_containers) {
-    art_reserve(&r->art, num_containers);
+    abort_if_none (
+        art_reserve(&r->art, num_containers)
+    );
     grow_containers_to(r, num_containers);
 }
 

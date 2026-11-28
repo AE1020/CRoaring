@@ -238,8 +238,10 @@ Fallible(bool) art_iterator_erase(art_iterator_t *iterator,
  * further leaf allocations are needed. Only leaf storage is reserved; inner
  * nodes keep growing on demand. Invalidates pointers to values previously
  * returned by `art_insert` and `art_find`.
+ *
+ * Returns none if the allocation fails, in which case the ART is unchanged.
  */
-void art_reserve(art_t *art, uint64_t num_leaves);
+Fallible(bool) art_reserve(art_t *art, uint64_t num_leaves);
 
 /**
  * Returns the number of leaves (key/value pairs) in the ART. This walks the

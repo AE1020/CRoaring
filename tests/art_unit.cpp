@@ -722,7 +722,7 @@ DEFINE_TEST(test_art_num_leaves_and_reserve) {
         // Reserving up front leaves the count unchanged and the ART usable.
         art_t art;
         art_init_cleared(&art);
-        art_reserve(&art, keys.size());
+        assert_true(art_reserve(&art, keys.size()));
         assert_int_equal(art_num_leaves(&art), 0);
         // Value pointers stay valid only if the leaf array is never
         // reallocated, which is what the reservation guarantees.
@@ -734,7 +734,7 @@ DEFINE_TEST(test_art_num_leaves_and_reserve) {
         }
         assert_true(art_find(&art, (art_key_chunk_t*)keys[0].data()) == first);
         // Reserving less than the current capacity is a no-op.
-        art_reserve(&art, 1);
+        assert_true(art_reserve(&art, 1));
         assert_true(art_find(&art, (art_key_chunk_t*)keys[0].data()) == first);
         assert_int_equal(art_num_leaves(&art), keys.size());
         assert_art_valid(&art);

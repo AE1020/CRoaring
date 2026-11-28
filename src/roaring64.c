@@ -611,32 +611,42 @@ static void clear_contents(roaring64_bitmap_t *r) {
 // Makes `dst`, whose ART holds no nodes and whose container slots are all
 // NULL, a copy of `src` by inserting every key into a new ART. The result is
 // compact.
-static void copy_rebuild(roaring64_bitmap_t *dst, const roaring64_bitmap_t *src,
-                         uint64_t live) {
+//
+// Returns none if an allocation fails, in which case `dst` is left empty.
+static Fallible(bool)
+    copy_rebuild(roaring64_bitmap_t *dst, const roaring64_bitmap_t *src,
+                 uint64_t live) {
     art_init_cleared(&dst->art);
     dst->first_free = 0;
     dst->end = 0;
     holes_clear(dst);
-    abort_if_none (
-        reserve_containers(dst, live)
-    );
+    if (is_none(reserve_containers(dst, live))) {
+        clear_contents(dst);
+        return false;
+    }
     art_iterator_t it = art_init_iterator((art_t *)&src->art, /*first=*/true);
     while (it.value != NULL) {
         leaf_t leaf = (leaf_t)*it.value;
         uint8_t typecode = get_typecode(leaf);
         container_t *container;
-        abort_if_none (
-            container = container_clone(get_container(src, leaf), typecode)
-        );
         leaf_t dst_leaf;
-        abort_if_none (
-            dst_leaf = add_container(dst, container, typecode)
-        );
-        abort_if_none (
-            art_insert(&dst->art, it.key, (art_val_t)dst_leaf)
-        );
+        if (is_none(container =
+                        container_clone(get_container(src, leaf), typecode))) {
+            clear_contents(dst);
+            return false;
+        }
+        if (is_none(dst_leaf = add_container(dst, container, typecode))) {
+            container_free(container, typecode);
+            clear_contents(dst);
+            return false;
+        }
+        if (is_none(art_insert(&dst->art, it.key, (art_val_t)dst_leaf))) {
+            clear_contents(dst);  // frees the container in its slot too
+            return false;
+        }
         art_iterator_next(&it);
     }
+    return true;
 }
 
 // Makes `dst`, whose ART holds no nodes and whose container slots are all
@@ -648,7 +658,9 @@ static void copy_into_empty(roaring64_bitmap_t *dst,
     // Every slot below end that isn't a hole holds a container.
     uint64_t live = src->end - src->num_holes - src->untracked_holes;
     if (live < src->end / 2 || live < art_leaf_capacity(&src->art) / 2) {
-        copy_rebuild(dst, src, live);
+        abort_if_none (
+            copy_rebuild(dst, src, live)
+        );
         return;
     }
     abort_if_none (

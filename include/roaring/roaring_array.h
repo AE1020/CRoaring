@@ -173,9 +173,11 @@ Fallible(bool)
  * Move the key-value pairs to ra from sa at indexes
  * [start_index, end_index), old array should not be freed
  * (use ra_clear_without_containers)
+ *
+ * Returns none (false) if an allocation fails, in which case nothing is moved.
  **/
-void ra_append_move_range(roaring_array_t *ra, roaring_array_t *sa,
-                          int32_t start_index, int32_t end_index);
+Fallible(bool) ra_append_move_range(roaring_array_t *ra, roaring_array_t *sa,
+                                    int32_t start_index, int32_t end_index);
 /**
  * Append new key-value pairs to ra,  from sa at indexes
  * [start_index, end_index)

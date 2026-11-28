@@ -321,9 +321,9 @@ Fallible(bool)
                                 copy_on_write);
 }
 
-void ra_append_move_range(roaring_array_t *ra, roaring_array_t *sa,
-                          int32_t start_index, int32_t end_index) {
-    abort_if_none (
+Fallible(bool) ra_append_move_range(roaring_array_t *ra, roaring_array_t *sa,
+                                    int32_t start_index, int32_t end_index) {
+    return_if_none (
         extend_array(ra, end_index - start_index)
     );
 
@@ -335,6 +335,7 @@ void ra_append_move_range(roaring_array_t *ra, roaring_array_t *sa,
         ra->typecodes[pos] = sa->typecodes[i];
         ra->size++;
     }
+    return true;
 }
 
 Fallible(bool) ra_append_range(roaring_array_t *ra, roaring_array_t *sa,

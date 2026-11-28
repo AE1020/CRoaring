@@ -2579,39 +2579,44 @@ void roaring64_bitmap_andnot_inplace(roaring64_bitmap_t *r1,
  * Flips the leaf at high48 in the range [min, max), adding the result to
  * `r2`. If the high48 key is not found in `r1`, a new container is created.
  */
-static void roaring64_flip_leaf(const roaring64_bitmap_t *r1,
-                                roaring64_bitmap_t *r2, uint8_t high48[],
-                                uint32_t min, uint32_t max) {
+// Returns none if an allocation fails, in which case r2 is unchanged.
+static Fallible(bool)
+    roaring64_flip_leaf(const roaring64_bitmap_t *r1, roaring64_bitmap_t *r2,
+                        uint8_t high48[], uint32_t min, uint32_t max) {
     leaf_t *leaf1 = (leaf_t *)art_find(&r1->art, high48);
     uint8_t typecode2;
     container_t *container2;
     if (leaf1 == NULL) {  // No container at this key, create a full container
-        abort_if_none (
+        return_if_none (
             container2 = container_range_of_ones(min, max, &typecode2)
         );
     } else if (min == 0 && max > 0xFFFF) {  // Flip whole container
-        abort_if_none (
+        return_if_none (
             container2 = container_not(get_container(r1, *leaf1),
-                                    get_typecode(*leaf1), &typecode2)
+                                       get_typecode(*leaf1), &typecode2)
         );
     } else {  // Partially flip a container
-        abort_if_none (
-            container2 = container_not_range(
-                    get_container(r1, *leaf1), get_typecode(*leaf1),
-                    min, max, &typecode2)
+        return_if_none (
+            container2 = container_not_range(get_container(r1, *leaf1),
+                                             get_typecode(*leaf1), min, max,
+                                             &typecode2)
         );
     }
-    if (container_nonzero_cardinality(container2, typecode2)) {
-        leaf_t leaf2;
-        abort_if_none (
-            leaf2 = add_container(r2, container2, typecode2)
-        );
-        abort_if_none (
-            art_insert(&r2->art, high48, (art_val_t)leaf2)
-        );
-    } else {
+    if (!container_nonzero_cardinality(container2, typecode2)) {
         container_free(container2, typecode2);
+        return true;
     }
+    leaf_t leaf2;
+    if (is_none(leaf2 = add_container(r2, container2, typecode2))) {
+        container_free(container2, typecode2);
+        return false;
+    }
+    if (is_none(art_insert(&r2->art, high48, (art_val_t)leaf2))) {
+        remove_container(r2, leaf2);
+        container_free(container2, typecode2);
+        return false;
+    }
+    return true;
 }
 
 /**
@@ -2722,8 +2727,10 @@ roaring64_bitmap_t *roaring64_bitmap_flip_closed(const roaring64_bitmap_t *r1,
             max_container = max_low16 + 1;  // Exclusive.
         }
 
-        roaring64_flip_leaf(r1, r2, current_high48_key, min_container,
-                            max_container);
+        abort_if_none (
+            roaring64_flip_leaf(r1, r2, current_high48_key, min_container,
+                                max_container)
+        );
     }
 
     // Copy the containers after max unchanged.

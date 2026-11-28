@@ -4324,6 +4324,31 @@ DEFINE_TEST(test_iteration_order_unsigned) {
     roaring64_bitmap_free(r);
 }
 
+DEFINE_TEST(test_fallible_flag) {
+    roaring64_bitmap_t* r = roaring64_bitmap_create();
+    assert_false(roaring64_bitmap_get_fallible(r));  // aborting is the default
+    roaring64_bitmap_set_fallible(r, true);
+    assert_true(roaring64_bitmap_get_fallible(r));
+    roaring64_bitmap_add(r, 1);
+    roaring64_bitmap_add(r, 1ULL << 40);
+    assert_r64_valid(r);
+
+    // The flag belongs to the bitmap's owner and is not serialized.
+    roaring64_bitmap_shrink_to_fit(r);
+    size_t size = roaring64_bitmap_frozen_size_in_bytes(r);
+    char* buf = (char*)roaring_aligned_malloc(64, size);
+    assert_int_equal(roaring64_bitmap_frozen_serialize(r, buf), size);
+    roaring64_bitmap_t* view = roaring64_bitmap_frozen_view(buf, size);
+    assert_non_null(view);
+    assert_false(roaring64_bitmap_get_fallible(view));
+    roaring64_bitmap_free(view);
+    roaring_aligned_free(buf);
+
+    roaring64_bitmap_set_fallible(r, false);
+    assert_false(roaring64_bitmap_get_fallible(r));
+    roaring64_bitmap_free(r);
+}
+
 // Adding isolated values to a run container must not fragment it into more
 // runs than a bitset is worth: it converts on its own, so the bitmap stays
 // compact. run_optimize then returns false and preserves equality.
@@ -4455,6 +4480,7 @@ int main() {
         cmocka_unit_test(test_iterator_move_across_2_63),
         cmocka_unit_test(test_iterator_move_to_uint64_max),
         cmocka_unit_test(test_iteration_order_unsigned),
+        cmocka_unit_test(test_fallible_flag),
         cmocka_unit_test(test_run_optimize_recovers_space),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);

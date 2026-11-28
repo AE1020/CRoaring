@@ -123,6 +123,32 @@ inline void roaring_bitmap_set_copy_on_write(roaring_bitmap_t *r, bool cow) {
     }
 }
 
+/*
+ * Whether a failed allocation in an operation on this bitmap is reported to
+ * the caller instead of aborting the program.  Off by default, so that out of
+ * memory aborts unless you ask otherwise.
+ *
+ * When it is on, a function that reports failure says so in its
+ * documentation, along with what it then leaves behind: either the bitmap as
+ * it was, or a valid bitmap with unspecified contents (and what, if anything,
+ * can still be said of them).  A function that modifies a bitmap reads the
+ * setting from that bitmap; a function that returns a new bitmap reads it
+ * from its first argument, and the new bitmap gets the same setting.
+ *
+ * The setting can be changed at any time, for instance around a single call.
+ * Like any change to a bitmap, it must not race with other uses of it.
+ */
+inline bool roaring_bitmap_get_fallible(const roaring_bitmap_t *r) {
+    return r->high_low_container.flags & ROARING_FLAG_FALLIBLE;
+}
+inline void roaring_bitmap_set_fallible(roaring_bitmap_t *r, bool fallible) {
+    if (fallible) {
+        r->high_low_container.flags |= ROARING_FLAG_FALLIBLE;
+    } else {
+        r->high_low_container.flags &= ~ROARING_FLAG_FALLIBLE;
+    }
+}
+
 /**
  * Return a copy of the bitmap with all values shifted by offset.
  * The returned pointer may be NULL in case of errors. The caller is responsible
@@ -185,8 +211,10 @@ CROARING_DEPRECATED roaring_bitmap_t *roaring_bitmap_of(size_t n, ...);
 
 /**
  * Copies a bitmap (this does memory allocation).
- * The caller is responsible for memory management.
- * The returned pointer may be NULL in case of errors.
+ * Free the result with `roaring_bitmap_free()`.
+ *
+ * Returns NULL if an allocation fails, whether or not r is fallible (see
+ * roaring_bitmap_set_fallible()).
  */
 roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r);
 
@@ -198,9 +226,9 @@ roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r);
  * It might be preferable and simpler to call roaring_bitmap_copy except
  * that roaring_bitmap_overwrite can save on memory allocations.
  *
- * Returns true if successful, or false if there was an error. On failure,
- * the dest bitmap is left in a valid, empty state (even if it was not empty
- * before).
+ * Returns true on success.  If an allocation fails, false is returned whether
+ * or not dest is fallible (see roaring_bitmap_set_fallible()), and dest is left
+ * valid and empty (even if it was not empty before).
  */
 bool roaring_bitmap_overwrite(roaring_bitmap_t *dest,
                               const roaring_bitmap_t *src);

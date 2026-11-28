@@ -592,6 +592,18 @@ void roaring64_bitmap_free(roaring64_bitmap_t *r) {
     roaring_free(r);
 }
 
+bool roaring64_bitmap_get_fallible(const roaring64_bitmap_t *r) {
+    return r->flags & ROARING_FLAG_FALLIBLE;
+}
+
+void roaring64_bitmap_set_fallible(roaring64_bitmap_t *r, bool fallible) {
+    if (fallible) {
+        r->flags |= ROARING_FLAG_FALLIBLE;
+    } else {
+        r->flags &= ~ROARING_FLAG_FALLIBLE;
+    }
+}
+
 // Frees every container of `r` and its ART, leaving `r` empty but keeping its
 // slot arrays.  Goes by the slots, so a container that has a slot but no leaf
 // yet is freed too.

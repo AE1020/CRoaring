@@ -8664,6 +8664,23 @@ DEFINE_TEST(test_copy_on_write_clear_and_overwrite) {
 /* ---- statistics ---- */
 
 // Go TestStats, Java BitmapAnalyserTest
+DEFINE_TEST(test_fallible_flag) {
+    roaring_bitmap_t *r = roaring_bitmap_create();
+    assert_false(roaring_bitmap_get_fallible(r));  // aborting is the default
+    roaring_bitmap_set_fallible(r, true);
+    assert_true(roaring_bitmap_get_fallible(r));
+    roaring_bitmap_add(r, 1);
+    roaring_bitmap_add(r, 1u << 20);
+    assert_true(roaring_bitmap_internal_validate(r, NULL));
+    // Independent of copy-on-write.
+    roaring_bitmap_set_copy_on_write(r, true);
+    roaring_bitmap_set_copy_on_write(r, false);
+    assert_true(roaring_bitmap_get_fallible(r));
+    roaring_bitmap_set_fallible(r, false);
+    assert_false(roaring_bitmap_get_fallible(r));
+    roaring_bitmap_free(r);
+}
+
 DEFINE_TEST(test_stats_per_container_type) {
     roaring_statistics_t stats;
     roaring_bitmap_t *r = roaring_bitmap_create();
@@ -9047,6 +9064,7 @@ int main() {
         cmocka_unit_test(test_read_ranges_multi_container_merges),
         cmocka_unit_test(test_copy_on_write_writes_after_index_shift),
         cmocka_unit_test(test_copy_on_write_clear_and_overwrite),
+        cmocka_unit_test(test_fallible_flag),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),
         cmocka_unit_test(test_run_container_too_many_runs_remove),

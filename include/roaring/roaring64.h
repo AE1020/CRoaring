@@ -69,6 +69,24 @@ roaring64_bitmap_t *roaring64_bitmap_create(void);
 void roaring64_bitmap_free(roaring64_bitmap_t *r);
 
 /**
+ * Whether a failed allocation in an operation on this bitmap is reported to
+ * the caller instead of aborting the program.  Off by default, so that out of
+ * memory aborts unless you ask otherwise.
+ *
+ * When it is on, a function that reports failure says so in its
+ * documentation, along with what it then leaves behind: either the bitmap as
+ * it was, or a valid bitmap with unspecified contents (and what, if anything,
+ * can still be said of them).  A function that modifies a bitmap reads the
+ * setting from that bitmap; a function that returns a new bitmap reads it
+ * from its first argument, and the new bitmap gets the same setting.
+ *
+ * The setting can be changed at any time, for instance around a single call.
+ * Like any change to a bitmap, it must not race with other uses of it.
+ */
+bool roaring64_bitmap_get_fallible(const roaring64_bitmap_t *r);
+void roaring64_bitmap_set_fallible(roaring64_bitmap_t *r, bool fallible);
+
+/**
  * Returns a copy of a bitmap.
  * The returned pointer may be NULL in case of errors.
  *

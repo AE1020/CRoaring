@@ -965,38 +965,44 @@ void roaring64_bitmap_add_many(roaring64_bitmap_t *r, size_t n_args,
     }
 }
 
-static inline void add_range_closed_at(roaring64_bitmap_t *r, art_t *art,
-                                       uint8_t *high48, uint16_t min,
-                                       uint16_t max) {
+// Returns none if an allocation fails, in which case r is unchanged.
+static inline Fallible(bool)
+    add_range_closed_at(roaring64_bitmap_t *r, art_t *art, uint8_t *high48,
+                        uint16_t min, uint16_t max) {
     leaf_t *leaf = (leaf_t *)art_find(art, high48);
     if (leaf != NULL) {
         uint8_t typecode1 = get_typecode(*leaf);
         container_t *container1 = get_container(r, *leaf);
         uint8_t typecode2;
         container_t *container2;
-        abort_if_none (
-            container2 = container_add_range(container1, typecode1, min, max, &typecode2)
+        return_if_none (
+            container2 = container_add_range(container1, typecode1, min, max,
+                                             &typecode2)
         );
         if (container2 != container1) {
             container_free(container1, typecode1);
             replace_container(r, leaf, container2, typecode2);
         }
-        return;
+        return true;
     }
     uint8_t typecode;
     // container_add_range is inclusive, but `container_range_of_ones` is
     // exclusive.
     container_t *container;
-    abort_if_none (
+    return_if_none (
         container = container_range_of_ones(min, max + 1, &typecode)
     );
     leaf_t new_leaf;
-    abort_if_none (
-        new_leaf = add_container(r, container, typecode)
-    );
-    abort_if_none (
-        art_insert(art, high48, (art_val_t)new_leaf)
-    );
+    if (is_none(new_leaf = add_container(r, container, typecode))) {
+        container_free(container, typecode);
+        return false;
+    }
+    if (is_none(art_insert(art, high48, (art_val_t)new_leaf))) {
+        remove_container(r, new_leaf);
+        container_free(container, typecode);
+        return false;
+    }
+    return true;
 }
 
 void roaring64_bitmap_add_range(roaring64_bitmap_t *r, uint64_t min,
@@ -1020,22 +1026,30 @@ void roaring64_bitmap_add_range_closed(roaring64_bitmap_t *r, uint64_t min,
     uint16_t max_low16 = split_key(max, max_high48);
     if (compare_high48(min_high48, max_high48) == 0) {
         // Only populate range within one container.
-        add_range_closed_at(r, art, min_high48, min_low16, max_low16);
+        abort_if_none (
+            add_range_closed_at(r, art, min_high48, min_low16, max_low16)
+        );
         return;
     }
 
     // Populate a range across containers. Fill intermediate containers
     // entirely.
-    add_range_closed_at(r, art, min_high48, min_low16, 0xffff);
+    abort_if_none (
+        add_range_closed_at(r, art, min_high48, min_low16, 0xffff)
+    );
     uint64_t min_high_bits = min >> 16;
     uint64_t max_high_bits = max >> 16;
     for (uint64_t current = min_high_bits + 1; current < max_high_bits;
          ++current) {
         uint8_t current_high48[ART_KEY_BYTES];
         split_key(current << 16, current_high48);
-        add_range_closed_at(r, art, current_high48, 0, 0xffff);
+        abort_if_none (
+            add_range_closed_at(r, art, current_high48, 0, 0xffff)
+        );
     }
-    add_range_closed_at(r, art, max_high48, 0, max_low16);
+    abort_if_none (
+        add_range_closed_at(r, art, max_high48, 0, max_low16)
+    );
 }
 
 bool roaring64_bitmap_contains(const roaring64_bitmap_t *r, uint64_t val) {

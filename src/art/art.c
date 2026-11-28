@@ -264,8 +264,8 @@ static Fallible(art_node256_t *)
 
 static art_ref_t art_node4_insert(art_t *art, art_node4_t *node,
                                   art_ref_t child, uint8_t key);
-static art_ref_t art_node16_insert(art_t *art, art_node16_t *node,
-                                   art_ref_t child, uint8_t key);
+static Fallible(art_ref_t) art_node16_insert(art_t *art, art_node16_t *node,
+                                             art_ref_t child, uint8_t key);
 static Fallible(art_ref_t) art_node48_insert(art_t *art, art_node48_t *node,
                                              art_ref_t child, uint8_t key);
 static art_ref_t art_node256_insert(art_t *art, art_node256_t *node,
@@ -322,13 +322,19 @@ static art_ref_t art_node4_insert(art_t *art, art_node4_t *node,
         new_node =
             art_node16_create(art, node->base.prefix, node->base.prefix_size)
     );
-    // Instead of calling insert, this could be specialized to 2x memcpy and
-    // setting the count.
+    // The new node has room for all 5 children. Instead of calling insert,
+    // this could be specialized to 2x memcpy and setting the count.
     for (size_t i = 0; i < 4; ++i) {
-        art_node16_insert(art, new_node, node->children[i], node->keys[i]);
+        assert_not_none (
+            art_node16_insert(art, new_node, node->children[i], node->keys[i])
+        );
     }
     art_node_free(art, (art_node_t *)node, CROARING_ART_NODE4_TYPE);
-    return art_node16_insert(art, new_node, child, key);
+    art_ref_t new_ref;
+    assert_not_none (
+        new_ref = art_node16_insert(art, new_node, child, key)
+    );
+    return new_ref;
 }
 
 static inline art_ref_t art_node4_erase(art_t *art, art_node4_t *node,
@@ -505,8 +511,10 @@ static inline art_ref_t art_node16_find_child(const art_node16_t *node,
     return CROARING_ART_NULL_REF;
 }
 
-static art_ref_t art_node16_insert(art_t *art, art_node16_t *node,
-                                   art_ref_t child, uint8_t key) {
+// Returns none if the node is full and can't be expanded, in which case the
+// ART is unchanged.
+static Fallible(art_ref_t) art_node16_insert(art_t *art, art_node16_t *node,
+                                             art_ref_t child, uint8_t key) {
     if (node->count < 16) {
         size_t idx = 0;
         for (; idx < node->count; ++idx) {
@@ -527,7 +535,7 @@ static art_ref_t art_node16_insert(art_t *art, art_node16_t *node,
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE16_TYPE);
     }
     art_node48_t *new_node;
-    abort_if_none (
+    return_if_none (
         new_node =
             art_node48_create(art, node->base.prefix, node->base.prefix_size)
     );
@@ -752,10 +760,13 @@ static inline art_ref_t art_node48_erase(art_t *art, art_node48_t *node,
         new_node =
             art_node16_create(art, node->base.prefix, node->base.prefix_size)
     );
+    // The new node has room for the 16 remaining children.
     for (size_t i = 0; i < 256; ++i) {
         val_idx = node->keys[i];
         if (val_idx != CROARING_ART_NODE48_EMPTY_VAL) {
-            art_node16_insert(art, new_node, node->children[val_idx], i);
+            assert_not_none (
+                art_node16_insert(art, new_node, node->children[val_idx], i)
+            );
         }
     }
     art_node_free(art, (art_node_t *)node, CROARING_ART_NODE48_TYPE);

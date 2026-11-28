@@ -382,7 +382,9 @@ static inline Fallible(container_t *)
         return_if_none (
             array = array_container_create_given_capacity(size)
         );
-        array_container_add_from_range(array, min, max, step);
+        assert_not_none (  // capacity is enough, so the array never grows
+            array_container_add_from_range(array, min, max, step)
+        );
         assert(array->cardinality == size);
         *type = ARRAY_CONTAINER_TYPE;
         return array;

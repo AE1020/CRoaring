@@ -1435,6 +1435,7 @@ END_ROARING_EXPORTS
 #undef return_if_none
 #undef abort_if_none
 #undef tolerate_none
+#undef assert_not_none
 #undef CROARING_UNDEF_FALLIBLE_SHORTHANDS
 #endif
 

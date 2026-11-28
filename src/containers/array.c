@@ -211,13 +211,15 @@ void array_container_copy(const array_container_t *src,
     memcpy(dst->array, src->array, cardinality * sizeof(uint16_t));
 }
 
-void array_container_add_from_range(array_container_t *arr, uint32_t min,
-                                    uint32_t max, uint16_t step) {
+Fallible(bool)
+    array_container_add_from_range(array_container_t *arr, uint32_t min,
+                                   uint32_t max, uint16_t step) {
     for (uint32_t value = min; value < max; value += step) {
-        abort_if_none (
+        return_if_none (
             array_container_append(arr, value)
         );
     }
+    return true;
 }
 
 /* Computes the union of array1 and array2 and write the result to arrayout.

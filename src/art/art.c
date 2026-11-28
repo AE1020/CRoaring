@@ -258,9 +258,9 @@ static Fallible(art_node16_t *)
 static Fallible(art_node48_t *)
     art_node48_create(art_t *art, const art_key_chunk_t prefix[],
                       uint8_t prefix_size);
-static art_node256_t *art_node256_create(art_t *art,
-                                         const art_key_chunk_t prefix[],
-                                         uint8_t prefix_size);
+static Fallible(art_node256_t *)
+    art_node256_create(art_t *art, const art_key_chunk_t prefix[],
+                       uint8_t prefix_size);
 
 static art_ref_t art_node4_insert(art_t *art, art_node4_t *node,
                                   art_ref_t child, uint8_t key);
@@ -710,8 +710,11 @@ static art_ref_t art_node48_insert(art_t *art, art_node48_t *node,
         node->available_children &= ~(UINT64_C(1) << val_idx);
         return art_get_ref(art, (art_node_t *)node, CROARING_ART_NODE48_TYPE);
     }
-    art_node256_t *new_node =
-        art_node256_create(art, node->base.prefix, node->base.prefix_size);
+    art_node256_t *new_node;
+    abort_if_none (
+        new_node =
+            art_node256_create(art, node->base.prefix, node->base.prefix_size)
+    );
     for (size_t i = 0; i < 256; ++i) {
         uint8_t val_idx = node->keys[i];
         if (val_idx != CROARING_ART_NODE48_EMPTY_VAL) {
@@ -881,11 +884,12 @@ static bool art_node48_internal_validate(const art_t *art,
     return true;
 }
 
-static art_node256_t *art_node256_create(art_t *art,
-                                         const art_key_chunk_t prefix[],
-                                         uint8_t prefix_size) {
+// Returns none if the allocation fails, in which case the ART is unchanged.
+static Fallible(art_node256_t *)
+    art_node256_create(art_t *art, const art_key_chunk_t prefix[],
+                       uint8_t prefix_size) {
     uint64_t index;
-    abort_if_none (
+    return_if_none (
         art_allocate_index(art, CROARING_ART_NODE256_TYPE, &index)
     );
     art_node256_t *node =

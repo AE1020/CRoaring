@@ -653,34 +653,36 @@ static Fallible(bool)
 // NULL, a copy of `src`. Unless `src` is mostly free space, the nodes are
 // copied as they are and each container goes to the same slot, so the leaves
 // stay valid without rebuilding the ART.
-static void copy_into_empty(roaring64_bitmap_t *dst,
-                            const roaring64_bitmap_t *src) {
+//
+// Returns none if an allocation fails, in which case `dst` is left empty.
+static Fallible(bool)
+    copy_into_empty(roaring64_bitmap_t *dst, const roaring64_bitmap_t *src) {
     // Every slot below end that isn't a hole holds a container.
     uint64_t live = src->end - src->num_holes - src->untracked_holes;
     if (live < src->end / 2 || live < art_leaf_capacity(&src->art) / 2) {
-        abort_if_none (
-            copy_rebuild(dst, src, live)
-        );
-        return;
+        return copy_rebuild(dst, src, live);
     }
-    abort_if_none (
+    return_if_none (  // art_copy() leaves the ART empty on failure
         art_copy(&src->art, &dst->art)
     );
     // A frozen view marks all its slots as taken, so the slot bookkeeping is
     // derived from the slots rather than copied.
     uint64_t end = 0;
     uint64_t num_containers = 0;
-    abort_if_none (
-        grow_containers_to(dst, src->end)
-    );
+    if (is_none(grow_containers_to(dst, src->end))) {
+        clear_contents(dst);
+        return false;
+    }
     for (uint64_t i = 0; i < src->end; ++i) {
         container_t *container = src->containers[i];
         if (container != NULL) {
             uint8_t typecode = src->typecodes[i];
             container_t *copy;
-            abort_if_none (
-                copy = container_clone(container, typecode)
-            );
+            if (is_none(copy = container_clone(container, typecode))) {
+                dst->end = end;  // so clear_contents() frees the copies so far
+                clear_contents(dst);
+                return false;
+            }
             set_container_at(dst, i, copy, typecode);
             end = i + 1;
             num_containers++;
@@ -704,11 +706,14 @@ static void copy_into_empty(roaring64_bitmap_t *dst,
         }
     }
     update_first_free(dst);
+    return true;
 }
 
 roaring64_bitmap_t *roaring64_bitmap_copy(const roaring64_bitmap_t *r) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
-    copy_into_empty(result, r);
+    abort_if_none (
+        copy_into_empty(result, r)
+    );
     return result;
 }
 
@@ -720,7 +725,9 @@ void roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
 
     clear_contents(dest);
     dest->flags = 0;
-    copy_into_empty(dest, src);
+    abort_if_none (
+        copy_into_empty(dest, src)
+    );
 }
 
 /**

@@ -261,9 +261,11 @@ Fallible(container_t *)
         if (ourbitset->cardinality <= DEFAULT_MAX_SIZE) {
             // need to convert!
             if (src_1->capacity < ourbitset->cardinality) {
-                abort_if_none (
-                    array_container_grow(src_1, ourbitset->cardinality, false)
-                );
+                if (is_none(array_container_grow(src_1, ourbitset->cardinality,
+                                                 false))) {
+                    bitset_container_free(ourbitset);
+                    return nullptr;
+                }
             }
 
             bitset_extract_setbits_uint16(ourbitset->words,

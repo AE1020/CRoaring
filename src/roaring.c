@@ -536,7 +536,8 @@ bool roaring_bitmap_internal_validate(const roaring_bitmap_t *r,
         *reason = "more containers than allocated space";
         return false;
     }
-    if (ra->flags & ~(ROARING_FLAG_COW | ROARING_FLAG_FROZEN)) {
+    if (ra->flags &
+        ~(ROARING_FLAG_COW | ROARING_FLAG_FROZEN | ROARING_FLAG_FALLIBLE)) {
         *reason = "invalid flags";
         return false;
     }

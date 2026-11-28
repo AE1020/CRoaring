@@ -40,6 +40,10 @@ typedef croaring_container_t container_t;  // namespaced in C++
 #define ROARING_FLAG_FROZEN UINT8_C(0x2)
 // 64-bit only: ART node arrays alias a frozen buffer (do not art_free).
 #define ROARING_FLAG_FROZEN_ART UINT8_C(0x4)
+// A failed allocation is reported to the caller instead of aborting (see
+// roaring_bitmap_set_fallible()).  A setting of the bitmap's owner, not part
+// of its contents: it is never serialized.
+#define ROARING_FLAG_FALLIBLE UINT8_C(0x8)
 
 #ifdef __cplusplus
 }  // end namespace internal (but still in namespace roaring)

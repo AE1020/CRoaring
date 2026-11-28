@@ -3336,9 +3336,11 @@ size_t roaring64_bitmap_frozen_serialize(const roaring64_bitmap_t *r,
     }
     const char *initial_buf = buf;
 
-    // Flags.
-    memcpy(buf, &r->flags, sizeof(r->flags));
-    buf += sizeof(r->flags);
+    // Flags.  ROARING_FLAG_FALLIBLE is a setting of the bitmap's owner, not
+    // part of the format.
+    uint8_t flags = (uint8_t)(r->flags & ~ROARING_FLAG_FALLIBLE);
+    memcpy(buf, &flags, sizeof(flags));
+    buf += sizeof(flags);
 
     // Container count.
     memcpy(buf, &r->capacity, sizeof(r->capacity));

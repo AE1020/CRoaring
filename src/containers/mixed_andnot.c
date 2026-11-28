@@ -445,12 +445,12 @@ Fallible(container_t *)
 
 /* dst must be a valid array container, allowed to be src_1 */
 
-void array_run_container_andnot(const array_container_t *src_1,
-                                const run_container_t *src_2,
-                                array_container_t *dst) {
+Fallible(bool) array_run_container_andnot(const array_container_t *src_1,
+                                          const run_container_t *src_2,
+                                          array_container_t *dst) {
     // basically following Java impl as of June 2016
     if (src_1->cardinality > dst->capacity) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(dst, src_1->cardinality, false)
         );
     }
@@ -459,7 +459,7 @@ void array_run_container_andnot(const array_container_t *src_1,
         memmove(dst->array, src_1->array,
                 sizeof(uint16_t) * src_1->cardinality);
         dst->cardinality = src_1->cardinality;
-        return;
+        return true;
     }
     int32_t run_start = src_2->runs[0].value;
     int32_t run_end = run_start + src_2->runs[0].length;
@@ -487,6 +487,7 @@ void array_run_container_andnot(const array_container_t *src_1,
         }
     }
     dst->cardinality = dest_card;
+    return true;
 }
 
 /* dst does not indicate a valid container initially.  Eventually it
@@ -495,7 +496,9 @@ void array_run_container_andnot(const array_container_t *src_1,
 
 void array_run_container_iandnot(array_container_t *src_1,
                                  const run_container_t *src_2) {
-    array_run_container_andnot(src_1, src_2, src_1);
+    assert_not_none (  // writing into src_1 never needs to grow it
+        array_run_container_andnot(src_1, src_2, src_1)
+    );
 }
 
 /* The result can be any kind of container (*result_type says which).

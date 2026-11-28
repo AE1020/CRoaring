@@ -788,7 +788,7 @@ DEFINE_TEST(run_andnot_test) {
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    array_run_container_andnot(A1, R1, AM);
+    assert_true(array_run_container_andnot(A1, R1, AM));
     assert_int_equal(0, array_container_cardinality(AM));
 
     // even though it should never exist, an array container would take less
@@ -811,7 +811,7 @@ DEFINE_TEST(run_andnot_test) {
     array_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    array_run_container_andnot(A1, R3, AM);
+    assert_true(array_run_container_andnot(A1, R3, AM));
     assert_int_equal(2000, array_container_cardinality(AM));
 
     BM_1 = infallible run_array_container_andnot(R1, A3, &result_type);
@@ -832,7 +832,7 @@ DEFINE_TEST(run_andnot_test) {
     bitset_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    array_run_container_andnot(A1, R2, AM);
+    assert_true(array_run_container_andnot(A1, R2, AM));
     assert_int_equal(cm12, array_container_cardinality(AM));
 
     array_container_t* A_small = infallible array_container_create();
@@ -843,7 +843,7 @@ DEFINE_TEST(run_andnot_test) {
     for (int i = 990; i < 1000; ++i)
         assert_true(run_container_add(R_small, i, NULL));
 
-    array_run_container_andnot(A_small, R2, AM);
+    assert_true(array_run_container_andnot(A_small, R2, AM));
     assert_int_equal(2,                                 // something like that
                      array_container_cardinality(AM));  // hopefully right...
 
@@ -914,7 +914,7 @@ DEFINE_TEST(run_andnot_test) {
     bitset_container_free(downcast BM_1);
     BM_1 = NULL;
 
-    array_run_container_andnot(A4, R3, AM);
+    assert_true(array_run_container_andnot(A4, R3, AM));
     // if this fails, either this bitset is wrong or the previous one...
     assert_int_equal(card_4_3, array_container_cardinality(AM));
 

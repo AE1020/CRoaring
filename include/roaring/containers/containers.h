@@ -2071,8 +2071,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = array_container_create()
             );
-            array_run_container_andnot(downcast c1, downcast c2,
-                                       downcast result);
+            if (is_none(array_run_container_andnot(downcast c1, downcast c2,
+                                                   downcast result))) {
+                array_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = ARRAY_CONTAINER_TYPE;
             return result;
 

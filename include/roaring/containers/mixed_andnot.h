@@ -117,11 +117,15 @@ Fallible(container_t *)
                                 const array_container_t *src_2,
                                 typecode_t *result_type);
 
-/* dst must be a valid array container, allowed to be src_1 */
+/* dst must be a valid array container, allowed to be src_1
+ *
+ * Returns none (false) if growing dst fails, in which case dst is unchanged.
+ * (When dst is src_1, it never needs to grow.)
+ */
 
-void array_run_container_andnot(const array_container_t *src_1,
-                                const run_container_t *src_2,
-                                array_container_t *dst);
+Fallible(bool) array_run_container_andnot(const array_container_t *src_1,
+                                          const run_container_t *src_2,
+                                          array_container_t *dst);
 
 /* dst does not indicate a valid container initially.  Eventually it
  * can become any kind of container.

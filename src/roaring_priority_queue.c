@@ -105,9 +105,21 @@ static roaring_pq_element_t pq_poll(roaring_pq_t *pq) {
     return ans;
 }
 
-// this function consumes and frees the inputs
-static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
-                                                  roaring_bitmap_t *x2) {
+// Frees the containers of x from index pos on, then x itself (the containers
+// before pos have been moved elsewhere).
+static void free_bitmap_from(roaring_bitmap_t *x, int pos) {
+    roaring_array_t *ra = &x->high_low_container;
+    for (int i = pos; i < ra->size; i++) {
+        container_free(ra->containers[i], ra->typecodes[i]);
+    }
+    ra_clear_without_containers(ra);
+    roaring_free(x);
+}
+
+// This function consumes and frees the inputs, whether or not it succeeds.
+// Returns none if an allocation fails.
+static Fallible(roaring_bitmap_t *)
+    lazy_or_from_lazy_inputs(roaring_bitmap_t *x1, roaring_bitmap_t *x2) {
     uint8_t result_type = 0;
     const int length1 = ra_get_size(&x1->high_low_container),
               length2 = ra_get_size(&x2->high_low_container);
@@ -119,8 +131,14 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
         roaring_bitmap_free(x2);
         return x1;
     }
-    uint32_t neededcap = length1 > length2 ? length2 : length1;
-    roaring_bitmap_t *answer = roaring_bitmap_create_with_capacity(neededcap);
+    // Room for every key, so that no ra_append() below can fail.
+    roaring_bitmap_t *answer =
+        roaring_bitmap_create_with_capacity((uint32_t)(length1 + length2));
+    if (answer == NULL) {
+        roaring_bitmap_free(x1);
+        roaring_bitmap_free(x2);
+        return nullptr;
+    }
     int pos1 = 0, pos2 = 0;
     uint8_t type1, type2;
     uint16_t s1 = ra_get_key_at_index(&x1->high_low_container, (uint16_t)pos1);
@@ -131,18 +149,19 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
             // none
             // is needed, but it has the benefit of being easy to reason about.
 
-            abort_if_none (
-                ra_unshare_container_at_index(&x1->high_low_container,
-                                              (uint16_t)pos1)
-            );
+            if (is_none(ra_unshare_container_at_index(&x1->high_low_container,
+                                                      (uint16_t)pos1)) ||
+                is_none(ra_unshare_container_at_index(&x2->high_low_container,
+                                                      (uint16_t)pos2))) {
+                roaring_bitmap_free(answer);
+                free_bitmap_from(x1, pos1);
+                free_bitmap_from(x2, pos2);
+                return nullptr;
+            }
             container_t *c1 = ra_get_container_at_index(&x1->high_low_container,
                                                         (uint16_t)pos1, &type1);
             assert(type1 != SHARED_CONTAINER_TYPE);
 
-            abort_if_none (
-                ra_unshare_container_at_index(&x2->high_low_container,
-                                              (uint16_t)pos2)
-            );
             container_t *c2 = ra_get_container_at_index(&x2->high_low_container,
                                                         (uint16_t)pos2, &type2);
             assert(type2 != SHARED_CONTAINER_TYPE);
@@ -151,17 +170,25 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
 
             if ((type2 == BITSET_CONTAINER_TYPE) &&
                 (type1 != BITSET_CONTAINER_TYPE)) {
-                abort_if_none (
-                    c = container_lazy_ior(c2, type2, c1, type1, &result_type)
-                );
+                if (is_none(c = container_lazy_ior(c2, type2, c1, type1,
+                                                   &result_type))) {
+                    roaring_bitmap_free(answer);
+                    free_bitmap_from(x1, pos1);
+                    free_bitmap_from(x2, pos2);
+                    return nullptr;
+                }
                 container_free(c1, type1);
                 if (c != c2) {
                     container_free(c2, type2);
                 }
             } else {
-                abort_if_none (
-                    c = container_lazy_ior(c1, type1, c2, type2, &result_type)
-                );
+                if (is_none(c = container_lazy_ior(c1, type1, c2, type2,
+                                                   &result_type))) {
+                    roaring_bitmap_free(answer);
+                    free_bitmap_from(x1, pos1);
+                    free_bitmap_from(x2, pos2);
+                    return nullptr;
+                }
                 container_free(c2, type2);
                 if (c != c1) {
                     container_free(c1, type1);
@@ -170,7 +197,7 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
             // since we assume that the initial containers are non-empty, the
             // result here
             // can only be non-empty
-            abort_if_none (
+            assert_not_none (
                 ra_append(&answer->high_low_container, s1, c, result_type)
             );
             ++pos1;
@@ -183,7 +210,7 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
         } else if (s1 < s2) {  // s1 < s2
             container_t *c1 = ra_get_container_at_index(&x1->high_low_container,
                                                         (uint16_t)pos1, &type1);
-            abort_if_none (
+            assert_not_none (
                 ra_append(&answer->high_low_container, s1, c1, type1)
             );
             pos1++;
@@ -193,7 +220,7 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
         } else {  // s1 > s2
             container_t *c2 = ra_get_container_at_index(&x2->high_low_container,
                                                         (uint16_t)pos2, &type2);
-            abort_if_none (
+            assert_not_none (
                 ra_append(&answer->high_low_container, s2, c2, type2)
             );
             pos2++;
@@ -202,12 +229,12 @@ static roaring_bitmap_t *lazy_or_from_lazy_inputs(roaring_bitmap_t *x1,
         }
     }
     if (pos1 == length1) {
-        abort_if_none (
+        assert_not_none (
             ra_append_move_range(&answer->high_low_container,
                                  &x2->high_low_container, pos2, length2)
         );
     } else if (pos2 == length2) {
-        abort_if_none (
+        assert_not_none (
             ra_append_move_range(&answer->high_low_container,
                                  &x1->high_low_container, pos1, length1)
         );
@@ -239,8 +266,10 @@ roaring_bitmap_t *roaring_bitmap_or_many_heap(uint32_t number,
         roaring_pq_element_t x2 = pq_poll(pq);
 
         if (x1.is_temporary && x2.is_temporary) {
-            roaring_bitmap_t *newb =
-                lazy_or_from_lazy_inputs(x1.bitmap, x2.bitmap);
+            roaring_bitmap_t *newb;
+            abort_if_none (
+                newb = lazy_or_from_lazy_inputs(x1.bitmap, x2.bitmap)
+            );
             // should normally return a fresh new bitmap *except* that
             // it can return x1.bitmap or x2.bitmap in degenerate cases
             bool temporary = !((newb == x1.bitmap) && (newb == x2.bitmap));

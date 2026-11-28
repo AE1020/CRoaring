@@ -1387,36 +1387,41 @@ void roaring64_bitmap_remove_many(roaring64_bitmap_t *r, size_t n_args,
     }
 }
 
-static inline void remove_range_closed_at(roaring64_bitmap_t *r, art_t *art,
-                                          uint8_t *high48, uint16_t min,
-                                          uint16_t max) {
+// Returns none if an allocation fails, in which case r is unchanged.
+static inline Fallible(bool)
+    remove_range_closed_at(roaring64_bitmap_t *r, art_t *art, uint8_t *high48,
+                           uint16_t min, uint16_t max) {
     leaf_t *leaf = (leaf_t *)art_find(art, high48);
     if (leaf == NULL) {
-        return;
+        return true;
     }
     uint8_t typecode = get_typecode(*leaf);
     container_t *container = get_container(r, *leaf);
     uint8_t typecode2;
     bool empty;
     container_t *container2;
-    abort_if_none (
+    return_if_none (
         container2 = container_remove_range(container, typecode, min, max,
                                             &typecode2, &empty)
     );
 
     if (empty) {
-        container_free(container, typecode);
+        // The container is untouched.  Unlink it first: erasing from the ART
+        // can fail, and until it succeeds nothing has changed.
+        leaf_t erased_leaf = *leaf;
         bool erased;
-        abort_if_none (
+        return_if_none (
             art_erase(art, high48, NULL, &erased)
         );
         assert(erased);
         NEEDFUL_UNUSED(erased);
-        remove_container(r, *leaf);
+        container_free(container, typecode);
+        remove_container(r, erased_leaf);
     } else if (container2 != container) {
         container_free(container, typecode);
         replace_container(r, leaf, container2, typecode2);
     }
+    return true;
 }
 
 void roaring64_bitmap_remove_range(roaring64_bitmap_t *r, uint64_t min,
@@ -1440,13 +1445,17 @@ void roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
     uint16_t max_low16 = split_key(max, max_high48);
     if (compare_high48(min_high48, max_high48) == 0) {
         // Only remove a range within one container.
-        remove_range_closed_at(r, art, min_high48, min_low16, max_low16);
+        abort_if_none (
+            remove_range_closed_at(r, art, min_high48, min_low16, max_low16)
+        );
         return;
     }
 
     // Remove a range across containers. Remove intermediate containers
     // entirely.
-    remove_range_closed_at(r, art, min_high48, min_low16, 0xffff);
+    abort_if_none (
+        remove_range_closed_at(r, art, min_high48, min_low16, 0xffff)
+    );
 
     art_iterator_t it = art_upper_bound(art, min_high48);
     while (it.value != NULL && art_compare_keys(it.key, max_high48) < 0) {
@@ -1460,7 +1469,9 @@ void roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
         container_free(get_container(r, leaf), get_typecode(leaf));
         remove_container(r, leaf);
     }
-    remove_range_closed_at(r, art, max_high48, 0, max_low16);
+    abort_if_none (
+        remove_range_closed_at(r, art, max_high48, 0, max_low16)
+    );
 }
 
 void roaring64_bitmap_clear(roaring64_bitmap_t *r) {

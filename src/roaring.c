@@ -2786,15 +2786,17 @@ void roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
     }
 }
 
-static void offset_append_with_merge(roaring_array_t *ra, int k, container_t *c,
-                                     uint8_t t) {
+// Takes ownership of c.  Returns none if an allocation fails, in which case
+// ra is unchanged and c is not freed.
+static Fallible(bool) offset_append_with_merge(roaring_array_t *ra, int k,
+                                               container_t *c, uint8_t t) {
     int size = ra_get_size(ra);
     if (size == 0 || ra_get_key_at_index(ra, (uint16_t)(size - 1)) != k) {
         // No merge.
-        abort_if_none (
+        return_if_none (
             ra_append(ra, (uint16_t)k, c, t)
         );
-        return;
+        return true;
     }
 
     uint8_t last_t, new_t;
@@ -2804,7 +2806,7 @@ static void offset_append_with_merge(roaring_array_t *ra, int k, container_t *c,
     // we have the certainty it's not a shared container.
     // The same applies to c, as it's the result of calling container_offset.
     last_c = ra_get_container_at_index(ra, (uint16_t)(size - 1), &last_t);
-    abort_if_none (
+    return_if_none (
         new_c = container_ior(last_c, last_t, c, t, &new_t)
     );
 
@@ -2816,6 +2818,7 @@ static void offset_append_with_merge(roaring_array_t *ra, int k, container_t *c,
         container_free(last_c, last_t);
     }
     container_free(c, t);
+    return true;
 }
 
 // roaring_bitmap_add_offset adds the value 'offset' to each and every value in
@@ -2884,7 +2887,9 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
             container_add_offset(c, t, lo_ptr, hi_ptr, in_offset)
         );
         if (lo != NULL) {
-            offset_append_with_merge(ra, (int)k, lo, t);
+            abort_if_none (
+                offset_append_with_merge(ra, (int)k, lo, t)
+            );
         }
         if (hi != NULL) {
             abort_if_none (

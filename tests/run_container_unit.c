@@ -168,7 +168,8 @@ static inline void _run_container_add_range(run_container_t* run, uint32_t min,
     int32_t nruns_greater = rle16_count_greater(run->runs, run->n_runs, max);
     int32_t nruns_less =
         rle16_count_less(run->runs, run->n_runs - nruns_greater, min);
-    run_container_add_range_nruns(run, min, max, nruns_less, nruns_greater);
+    assert_true(run_container_add_range_nruns(run, min, max, nruns_less,
+                                              nruns_greater));
 }
 
 DEFINE_TEST(remove_range_test) {

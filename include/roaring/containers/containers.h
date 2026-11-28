@@ -2556,8 +2556,10 @@ static inline Fallible(container_t *)
             int32_t nruns_after = nruns_less + 1 + nruns_greater;
 
             if (nruns_after <= RUN_CONTAINER_MAX_EFFICIENT_RUNS) {
-                run_container_add_range_nruns(run, min, max, nruns_less,
-                                              nruns_greater);
+                return_if_none (
+                    run_container_add_range_nruns(run, min, max, nruns_less,
+                                                  nruns_greater)
+                );
                 *result_type = RUN_CONTAINER_TYPE;
                 return run;
             } else {

@@ -664,14 +664,17 @@ inline int run_container_index_equalorlarger(const run_container_t *arr,
 
 /*
  * Add all values in range [min, max] using hint.
+ *
+ * Returns none (false) if growing the array fails, in which case the container
+ * is unchanged.
  */
-static inline void run_container_add_range_nruns(run_container_t *run,
-                                                 uint32_t min, uint32_t max,
-                                                 int32_t nruns_less,
-                                                 int32_t nruns_greater) {
+static inline Fallible(bool)
+    run_container_add_range_nruns(run_container_t *run, uint32_t min,
+                                  uint32_t max, int32_t nruns_less,
+                                  int32_t nruns_greater) {
     int32_t nruns_common = run->n_runs - nruns_less - nruns_greater;
     if (nruns_common == 0) {
-        abort_if_none (
+        return_if_none (
             makeRoomAtIndex(run, (uint16_t)nruns_less)
         );
         run->runs[nruns_less].value = (uint16_t)min;
@@ -691,6 +694,7 @@ static inline void run_container_add_range_nruns(run_container_t *run,
                 nruns_greater * sizeof(rle16_t));
         run->n_runs = nruns_less + 1 + nruns_greater;
     }
+    return true;
 }
 
 /**

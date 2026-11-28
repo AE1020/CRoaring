@@ -2575,18 +2575,20 @@ bool roaring_bitmap_is_subset(const roaring_bitmap_t *r1,
         return false;
 }
 
-static void inplace_flip_container(roaring_array_t *x1_arr, uint16_t hb,
-                                   uint16_t lb_start, uint16_t lb_end) {
+// Returns none if an allocation fails, in which case x1_arr is unchanged.
+static Fallible(bool)
+    inplace_flip_container(roaring_array_t *x1_arr, uint16_t hb,
+                           uint16_t lb_start, uint16_t lb_end) {
     const int i = ra_get_index(x1_arr, hb);
     uint8_t ctype_in, ctype_out;
-    container_t *flipped_container = NULL;
+    container_t *flipped_container;
     if (i >= 0) {
-        abort_if_none (
+        return_if_none (
             ra_unshare_container_at_index(x1_arr, (uint16_t)i)
         );
         container_t *container_to_flip =
             ra_get_container_at_index(x1_arr, (uint16_t)i, &ctype_in);
-        abort_if_none (
+        return_if_none (
             flipped_container = container_inot_range(
                 container_to_flip, ctype_in, (uint32_t)lb_start,
                 (uint32_t)(lb_end + 1), &ctype_out)
@@ -2600,15 +2602,17 @@ static void inplace_flip_container(roaring_array_t *x1_arr, uint16_t hb,
         }
 
     } else {
-        abort_if_none (
+        return_if_none (
             flipped_container = container_range_of_ones(
                 (uint32_t)lb_start, (uint32_t)(lb_end + 1), &ctype_out)
         );
-        abort_if_none (
-            ra_insert_new_key_value_at(x1_arr, -i - 1, hb, flipped_container,
-                                       ctype_out)
-        );
+        if (is_none(ra_insert_new_key_value_at(x1_arr, -i - 1, hb,
+                                               flipped_container, ctype_out))) {
+            container_free(flipped_container, ctype_out);
+            return false;
+        }
     }
+    return true;
 }
 
 static void inplace_fully_flip_container(roaring_array_t *x1_arr, uint16_t hb) {
@@ -2748,12 +2752,16 @@ void roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
     const uint16_t lb_end = (uint16_t)range_end;
 
     if (hb_start == hb_end) {
-        inplace_flip_container(ra1, hb_start, lb_start, lb_end);
+        abort_if_none (
+            inplace_flip_container(ra1, hb_start, lb_start, lb_end)
+        );
     } else {
         // start and end containers are distinct
         if (lb_start > 0) {
             // handle first (partial) container
-            inplace_flip_container(ra1, hb_start, lb_start, 0xFFFF);
+            abort_if_none (
+                inplace_flip_container(ra1, hb_start, lb_start, 0xFFFF)
+            );
             ++hb_start;  // for the full containers.  Can't wrap.
         }
 
@@ -2764,7 +2772,9 @@ void roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
         }
         // handle a partial final container
         if (lb_end != 0xFFFF) {
-            inplace_flip_container(ra1, hb_end + 1, 0, lb_end);
+            abort_if_none (
+                inplace_flip_container(ra1, hb_end + 1, 0, lb_end)
+            );
             ++hb_end;
         }
     }

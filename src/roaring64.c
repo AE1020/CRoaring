@@ -359,14 +359,18 @@ static void retrack_holes(roaring64_bitmap_t *r) {
     update_first_free(r);
 }
 
-// Takes the lowest free slot and returns its index. The caller fills it.
-static uint64_t allocate_index(roaring64_bitmap_t *r) {
+// Takes the lowest free slot and returns its index in `index`. The caller
+// fills it.
+//
+// Returns none if the slots are all taken and can't be extended, in which
+// case nothing changes.  It never fails when first_free < capacity.
+static Fallible(bool) allocate_index(roaring64_bitmap_t *r, uint64_t *index) {
     if (r->untracked_holes > 0) {
         retrack_holes(r);
     }
     uint64_t first_free = r->first_free;
     if (first_free == r->capacity) {
-        abort_if_none (
+        return_if_none (
             extend_containers(r)
         );
     }
@@ -378,12 +382,16 @@ static uint64_t allocate_index(roaring64_bitmap_t *r) {
         r->end = first_free + 1;  // first_free == end
     }
     update_first_free_from(r, first_free + 1);  // the caller fills first_free
-    return first_free;
+    *index = first_free;
+    return true;
 }
 
 static leaf_t add_container(roaring64_bitmap_t *r, container_t *container,
                             uint8_t typecode) {
-    uint64_t index = allocate_index(r);
+    uint64_t index;
+    abort_if_none (
+        allocate_index(r, &index)
+    );
     set_container_at(r, index, container, typecode);
     return create_leaf(index, typecode);
 }
@@ -1454,7 +1462,10 @@ static void move_to_shrink(roaring64_bitmap_t *r, leaf_t *leaf) {
     }
     uint8_t typecode = get_typecode(*leaf);
     container_t *c = get_container(r, *leaf);
-    uint64_t new_idx = allocate_index(r);
+    uint64_t new_idx;
+    assert_not_none (  // first_free < idx < capacity: a slot is free
+        allocate_index(r, &new_idx)
+    );
     set_container_at(r, new_idx, c, typecode);
     free_index(r, idx);
     *leaf = create_leaf(new_idx, typecode);
@@ -3515,7 +3526,10 @@ static bool view_one_portable32(roaring64_bitmap_t *r,
         if (r->first_free >= r->capacity) {
             return false;
         }
-        uint64_t index = allocate_index(r);
+        uint64_t index;
+        assert_not_none (  // first_free < capacity: a slot is free
+            allocate_index(r, &index)
+        );
         frozen_container_header_t *header = headers + index;
         container_t *c;
         if (isbitmap) {

@@ -53,22 +53,23 @@ static inline bool is_frozen(const roaring_bitmap_t *r) {
 // that we can recover the container touched, which, in turn can be used to
 // accelerate some functions (when you repeatedly need to add to the same
 // container)
-static inline container_t *containerptr_roaring_bitmap_add(roaring_bitmap_t *r,
-                                                           uint32_t val,
-                                                           uint8_t *type,
-                                                           int *index) {
+//
+// Returns none if an allocation fails, in which case r is unchanged.
+static inline Fallible(container_t *)
+    containerptr_roaring_bitmap_add(roaring_bitmap_t *r, uint32_t val,
+                                    uint8_t *type, int *index) {
     roaring_array_t *ra = &r->high_low_container;
 
     uint16_t hb = val >> 16;
     const int i = ra_get_index(ra, hb);
     if (i >= 0) {
-        abort_if_none (
+        return_if_none (
             ra_unshare_container_at_index(ra, (uint16_t)i)
         );
         container_t *c = ra_get_container_at_index(ra, (uint16_t)i, type);
         uint8_t new_type = *type;
         container_t *c2;
-        abort_if_none (
+        return_if_none (
             c2 = container_add(c, val & 0xFFFF, *type, &new_type)
         );
         *index = i;
@@ -82,17 +83,20 @@ static inline container_t *containerptr_roaring_bitmap_add(roaring_bitmap_t *r,
         }
     } else {
         array_container_t *new_ac;
-        abort_if_none (
+        return_if_none (
             new_ac = array_container_create()
         );
         container_t *c;
-        abort_if_none (
-            c = container_add(new_ac, val & 0xFFFF, ARRAY_CONTAINER_TYPE, type)
-        );
+        if (is_none(c = container_add(new_ac, val & 0xFFFF,
+                                      ARRAY_CONTAINER_TYPE, type))) {
+            array_container_free(new_ac);
+            return nullptr;
+        }
         // we could just assume that it stays an array container
-        abort_if_none (
-            ra_insert_new_key_value_at(ra, -i - 1, hb, c, *type)
-        );
+        if (is_none(ra_insert_new_key_value_at(ra, -i - 1, hb, c, *type))) {
+            container_free(c, *type);
+            return nullptr;
+        }
         *index = -i - 1;
         return c;
     }
@@ -122,8 +126,10 @@ static inline void add_bulk_impl(roaring_bitmap_t *r,
     if (context->container == NULL || context->key != key) {
         uint8_t typecode;
         int idx;
-        context->container =
-            containerptr_roaring_bitmap_add(r, val, &typecode, &idx);
+        abort_if_none (
+            context->container =
+                containerptr_roaring_bitmap_add(r, val, &typecode, &idx)
+        );
         context->typecode = typecode;
         context->idx = idx;
         context->key = key;
@@ -164,7 +170,9 @@ void roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
     int idx;
     container_t *container;
     val = *current_val;
-    container = containerptr_roaring_bitmap_add(r, val, &typecode, &idx);
+    abort_if_none (
+        container = containerptr_roaring_bitmap_add(r, val, &typecode, &idx)
+    );
     roaring_bulk_context_t context = {container, idx, (uint16_t)(val >> 16),
                                       typecode};
 

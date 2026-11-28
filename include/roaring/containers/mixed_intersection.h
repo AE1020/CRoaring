@@ -32,10 +32,15 @@ namespace internal {
 
 /* Compute the intersection of src_1 and src_2 and write the result to
  * dst. It is allowed for dst to be equal to src_1. We assume that dst is a
- * valid container. */
-void array_bitset_container_intersection(const array_container_t *src_1,
-                                         const bitset_container_t *src_2,
-                                         array_container_t *dst);
+ * valid container.
+ *
+ * Returns none (false) if growing dst fails, in which case dst is unchanged.
+ * (When dst is src_1, it never needs to grow.)
+ */
+Fallible(bool)
+    array_bitset_container_intersection(const array_container_t *src_1,
+                                        const bitset_container_t *src_2,
+                                        array_container_t *dst);
 
 /* Compute the size of the intersection of src_1 and src_2. */
 int array_bitset_container_intersection_cardinality(

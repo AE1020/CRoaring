@@ -822,8 +822,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = array_container_create()
             );
-            array_bitset_container_intersection(downcast c2, downcast c1,
-                                                downcast result);
+            if (is_none(array_bitset_container_intersection(
+                    downcast c2, downcast c1, downcast result))) {
+                array_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
             return result;
 
@@ -832,8 +835,11 @@ static inline Fallible(container_t *)
                 result = array_container_create()
             );
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
-            array_bitset_container_intersection(downcast c1, downcast c2,
-                                                downcast result);
+            if (is_none(array_bitset_container_intersection(
+                    downcast c1, downcast c2, downcast result))) {
+                array_container_free(downcast result);
+                return nullptr;
+            }
             return result;
 
         case CONTAINER_PAIR(BITSET, RUN):
@@ -1018,16 +1024,20 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = array_container_create()
             );
-            array_bitset_container_intersection(downcast c2, downcast c1,
-                                                downcast result);
+            if (is_none(array_bitset_container_intersection(
+                    downcast c2, downcast c1, downcast result))) {
+                array_container_free(downcast result);
+                return nullptr;
+            }
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
             return result;
 
         case CONTAINER_PAIR(ARRAY, BITSET):
             *result_type = ARRAY_CONTAINER_TYPE;  // never bitset
-            array_bitset_container_intersection(
-                downcast c1, downcast c2,
-                downcast c1);  // result is allowed to be same as c1
+            assert_not_none (  // result is c1, which never needs to grow
+                array_bitset_container_intersection(downcast c1, downcast c2,
+                                                    downcast c1)
+            );
             return c1;
 
         case CONTAINER_PAIR(BITSET, RUN):

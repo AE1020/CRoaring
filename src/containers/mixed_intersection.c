@@ -17,11 +17,12 @@ namespace internal {
 
 /* Compute the intersection of src_1 and src_2 and write the result to
  * dst.  */
-void array_bitset_container_intersection(const array_container_t *src_1,
-                                         const bitset_container_t *src_2,
-                                         array_container_t *dst) {
+Fallible(bool)
+    array_bitset_container_intersection(const array_container_t *src_1,
+                                        const bitset_container_t *src_2,
+                                        array_container_t *dst) {
     if (dst->capacity < src_1->cardinality) {
-        abort_if_none (
+        return_if_none (
             array_container_grow(dst, src_1->cardinality, false)
         );
     }
@@ -49,6 +50,7 @@ void array_bitset_container_intersection(const array_container_t *src_1,
          */
     }
     dst->cardinality = newcard;
+    return true;
 }
 
 /* Compute the size of the intersection of src_1 and src_2. */

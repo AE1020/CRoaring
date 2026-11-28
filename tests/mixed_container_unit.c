@@ -112,10 +112,10 @@ DEFINE_TEST(array_bitset_and_or_xor_andnot_test) {
     assert_int_equal(cm, array_container_cardinality(AM));
     assert_int_equal(cm1, array_container_cardinality(AM1));
 
-    array_bitset_container_intersection(A1, B2, AI);
+    assert_true(array_bitset_container_intersection(A1, B2, AI));
     assert_int_equal(ci, array_container_cardinality(AI));
 
-    array_bitset_container_intersection(A2, B1, AI);
+    assert_true(array_bitset_container_intersection(A2, B1, AI));
     assert_int_equal(ci, array_container_cardinality(AI));
 
     array_bitset_container_union(A1, B2, BO);

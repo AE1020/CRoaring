@@ -810,8 +810,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            run_container_intersection(downcast c1, downcast c2,
-                                       downcast result);
+            if (is_none(run_container_intersection(downcast c1, downcast c2,
+                                                   downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             return convert_run_to_efficient_container_and_free(downcast result,
                                                                result_type);
 
@@ -1001,8 +1004,11 @@ static inline Fallible(container_t *)
             return_if_none (
                 result = run_container_create()
             );
-            run_container_intersection(downcast c1, downcast c2,
-                                       downcast result);
+            if (is_none(run_container_intersection(downcast c1, downcast c2,
+                                                   downcast result))) {
+                run_container_free(downcast result);
+                return nullptr;
+            }
             // as of January 2016, Java code used non-in-place intersection for
             // two runcontainers
             return convert_run_to_efficient_container_and_free(downcast result,

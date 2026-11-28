@@ -450,29 +450,29 @@ Fallible(bool)
 /* Compute the intersection of src_1 and src_2 and write the result to
  * dst. It is assumed that dst is distinct from both src_1 and src_2. */
 CROARING_ALLOW_UNALIGNED
-void run_container_intersection(const run_container_t *src_1,
-                                const run_container_t *src_2,
-                                run_container_t *dst) {
+Fallible(bool) run_container_intersection(const run_container_t *src_1,
+                                          const run_container_t *src_2,
+                                          run_container_t *dst) {
     const bool if1 = run_container_is_full(src_1);
     const bool if2 = run_container_is_full(src_2);
     if (if1 || if2) {
         if (if1) {
-            abort_if_none (
+            return_if_none (
                 run_container_copy(src_2, dst)
             );
-            return;
+            return true;
         }
         if (if2) {
-            abort_if_none (
+            return_if_none (
                 run_container_copy(src_1, dst)
             );
-            return;
+            return true;
         }
     }
     // TODO: this could be a lot more efficient, could use SIMD optimizations
     const int32_t neededcapacity = src_1->n_runs + src_2->n_runs;
     if (dst->capacity < neededcapacity)
-        abort_if_none (
+        return_if_none (
             run_container_grow(dst, neededcapacity, false)
         );
     dst->n_runs = 0;
@@ -532,6 +532,7 @@ void run_container_intersection(const run_container_t *src_1,
             dst->n_runs++;
         }
     }
+    return true;
 }
 
 /* Compute the size of the intersection of src_1 and src_2 . */

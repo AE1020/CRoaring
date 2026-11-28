@@ -111,7 +111,7 @@ DEFINE_TEST(and_or_test) {
         assert_true(run_container_add(BO, x, NULL));
     }
 
-    run_container_intersection(B1, B2, TMP);
+    assert_true(run_container_intersection(B1, B2, TMP));
     assert_true(run_container_equals(BO, TMP));
 
     assert_true(run_container_union(B1, B2, TMP));

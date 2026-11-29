@@ -1716,24 +1716,26 @@ roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,
 
 // inplace xor (modifies its first argument).
 
-void roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
+bool roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
                                 const roaring_bitmap_t *r2) {
     roaring_array_t *ra1 = &r1->high_low_container;
     const roaring_array_t *ra2 = &r2->high_low_container;
     if (r1 == r2) {  // empty, keeping the capacity
         ra_clear_containers(ra1);
         ra1->size = 0;
-        return;
+        return true;
     }
     uint8_t result_type = 0;
     int length1 = r1->high_low_container.size;
     const int length2 = r2->high_low_container.size;
 
-    if (0 == length2) return;
+    if (0 == length2) return true;
 
     if (0 == length1) {
-        roaring_bitmap_overwrite(r1, r2);
-        return;
+        report_or_abort_if_none (is_fallible(r1),
+            overwrite_impl(r1, r2)
+        );
+        return true;
     }
 
     // XOR can have new containers inserted from x2, but can also
@@ -1758,12 +1760,12 @@ void roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
 
             container_t *c;
             if (type1 == SHARED_CONTAINER_TYPE) {
-                abort_if_none (
+                report_or_abort_if_none (is_fallible(r1),
                     c = container_xor(c1, type1, c2, type2, &result_type)
                 );
                 shared_container_free(downcast c1);  // so release
             } else {
-                abort_if_none (
+                report_or_abort_if_none (is_fallible(r1),
                     c = container_ixor(c1, type1, c2, type2, &result_type)
                 );
             }
@@ -1773,11 +1775,11 @@ void roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
                 ++pos1;
             } else {
                 container_free(c, result_type);
-                abort_if_none (
+                report_or_abort_if_none (is_fallible(r1),
                     roaring_inplace_merge_bulk(r1, r2, pos1, pos1 + 1, pos2 + 1,
                                                ROARING_MERGE_XOR)
                 );
-                return;
+                return true;
             }
 
             ++pos2;
@@ -1792,18 +1794,19 @@ void roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
 
         } else {  // s1 > s2
-            abort_if_none (
+            report_or_abort_if_none (is_fallible(r1),
                 roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
                                            ROARING_MERGE_XOR)
             );
-            return;
+            return true;
         }
     }
     if (pos1 == length1) {
-        abort_if_none (
+        report_or_abort_if_none (is_fallible(r1),
             ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2))
         );
     }
+    return true;
 }
 
 roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,

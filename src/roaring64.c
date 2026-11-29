@@ -2816,18 +2816,18 @@ roaring64_bitmap_t *roaring64_bitmap_flip_closed(const roaring64_bitmap_t *r1,
     return r2;
 }
 
-void roaring64_bitmap_flip_inplace(roaring64_bitmap_t *r, uint64_t min,
+bool roaring64_bitmap_flip_inplace(roaring64_bitmap_t *r, uint64_t min,
                                    uint64_t max) {
     if (min >= max) {
-        return;
+        return true;
     }
-    roaring64_bitmap_flip_closed_inplace(r, min, max - 1);
+    return roaring64_bitmap_flip_closed_inplace(r, min, max - 1);
 }
 
-void roaring64_bitmap_flip_closed_inplace(roaring64_bitmap_t *r, uint64_t min,
+bool roaring64_bitmap_flip_closed_inplace(roaring64_bitmap_t *r, uint64_t min,
                                           uint64_t max) {
     if (min > max) {
-        return;
+        return true;
     }
     uint16_t min_low16 = (uint16_t)min;
     uint16_t max_low16 = (uint16_t)max;
@@ -2850,11 +2850,12 @@ void roaring64_bitmap_flip_closed_inplace(roaring64_bitmap_t *r, uint64_t min,
             max_container = max_low16 + 1;  // Exclusive.
         }
 
-        abort_if_none (
+        report_or_abort_if_none (is_fallible64(r),
             roaring64_flip_leaf_inplace(r, current_high48_key, min_container,
                                         max_container)
         );
     }
+    return true;
 }
 
 roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(

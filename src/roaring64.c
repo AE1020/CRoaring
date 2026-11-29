@@ -2259,6 +2259,29 @@ uint64_t roaring64_bitmap_or_cardinality(const roaring64_bitmap_t *r1,
     return c1 + c2 - inter;
 }
 
+// Adds to r1 a copy of the container at it2 in r2, under the same key: by
+// inserting through it1, which is then positioned at the key, or straight
+// into r1's ART if it1 is NULL.
+//
+// Returns none if an allocation fails, in which case r1 and it1 are
+// unchanged.
+static Fallible(bool)
+    insert_leaf_copy(roaring64_bitmap_t *r1, art_iterator_t *it1,
+                     const roaring64_bitmap_t *r2, const art_iterator_t *it2) {
+    leaf_t leaf;
+    return_if_none (
+        leaf = copy_leaf_container(r2, r1, (leaf_t)*it2->value)
+    );
+    if (it1 != NULL
+            ? is_none(art_iterator_insert(it1, it2->key, (art_val_t)leaf))
+            : is_none(art_insert(&r1->art, it2->key, (art_val_t)leaf))) {
+        container_free(get_container(r1, leaf), get_typecode(leaf));
+        remove_container(r1, leaf);
+        return false;
+    }
+    return true;
+}
+
 void roaring64_bitmap_or_inplace(roaring64_bitmap_t *r1,
                                  const roaring64_bitmap_t *r2) {
     if (r1 == r2) {
@@ -2311,12 +2334,8 @@ void roaring64_bitmap_or_inplace(roaring64_bitmap_t *r1,
             art_iterator_next(&it1);
         } else if ((!it1_present && it2_present) || compare_result > 0) {
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
-            leaf_t result_leaf;
             abort_if_none (
-                result_leaf = copy_leaf_container(r2, r1, (leaf_t)*it2.value)
-            );
-            abort_if_none (
-                art_iterator_insert(&it1, it2.key, (art_val_t)result_leaf)
+                insert_leaf_copy(r1, &it1, r2, &it2)
             );
             art_iterator_next(&it2);
         }
@@ -2471,19 +2490,11 @@ void roaring64_bitmap_xor_inplace(roaring64_bitmap_t *r1,
             art_iterator_next(&it1);
         } else if ((!it1_present && it2_present) || compare_result > 0) {
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
-            leaf_t result_leaf;
             abort_if_none (
-                result_leaf = copy_leaf_container(r2, r1, (leaf_t)*it2.value)
+                insert_leaf_copy(r1, it1_present ? &it1 : NULL, r2, &it2)
             );
             if (it1_present) {
-                abort_if_none (
-                    art_iterator_insert(&it1, it2.key, (art_val_t)result_leaf)
-                );
                 art_iterator_next(&it1);
-            } else {
-                abort_if_none (
-                    art_insert(&r1->art, it2.key, (art_val_t)result_leaf)
-                );
             }
             art_iterator_next(&it2);
         }

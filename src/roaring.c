@@ -41,7 +41,7 @@ extern inline void roaring_bitmap_set_fallible(roaring_bitmap_t *r,
 extern inline roaring_bitmap_t *roaring_bitmap_create(void);
 extern inline bool roaring_bitmap_add_range(roaring_bitmap_t *r, uint64_t min,
                                             uint64_t max);
-extern inline void roaring_bitmap_remove_range(roaring_bitmap_t *r,
+extern inline bool roaring_bitmap_remove_range(roaring_bitmap_t *r,
                                                uint64_t min, uint64_t max);
 
 static inline bool is_cow(const roaring_bitmap_t *r) {
@@ -385,10 +385,12 @@ bool roaring_bitmap_add_range_closed(roaring_bitmap_t *r, uint32_t min,
     return true;
 }
 
-void roaring_bitmap_remove_range_closed(roaring_bitmap_t *r, uint32_t min,
-                                        uint32_t max) {
+// Returns none if an allocation fails, in which case r is valid, holding
+// its old values except some of the range (the basic guarantee).
+static Fallible(bool)
+    remove_range_closed_impl(roaring_bitmap_t *r, uint32_t min, uint32_t max) {
     if (min > max) {
-        return;
+        return true;
     }
 
     roaring_array_t *ra = &r->high_low_container;
@@ -398,22 +400,22 @@ void roaring_bitmap_remove_range_closed(roaring_bitmap_t *r, uint32_t min,
 
     int32_t src = count_less(ra->keys, ra->size, (uint16_t)min_key);
     int32_t dst = src;
+    bool ok = true;
     while (src < ra->size && ra->keys[src] <= max_key) {
         uint32_t container_min =
             (min_key == ra->keys[src]) ? (min & 0xffff) : 0;
         uint32_t container_max =
             (max_key == ra->keys[src]) ? (max & 0xffff) : 0xffff;
-        abort_if_none (
-            ra_unshare_container_at_index(ra, (uint16_t)src)
-        );
         container_t *new_container;
         uint8_t new_type;
         bool empty;
-        abort_if_none (
-            new_container = container_remove_range(
-                ra->containers[src], ra->typecodes[src], container_min,
-                container_max, &new_type, &empty)
-        );
+        if (is_none(ra_unshare_container_at_index(ra, (uint16_t)src)) ||
+            is_none(new_container = container_remove_range(
+                        ra->containers[src], ra->typecodes[src], container_min,
+                        container_max, &new_type, &empty))) {
+            ok = false;  // the container at src is as it was
+            break;
+        }
 
         if (empty || new_container != ra->containers[src]) {
             container_free(ra->containers[src], ra->typecodes[src]);
@@ -430,6 +432,15 @@ void roaring_bitmap_remove_range_closed(roaring_bitmap_t *r, uint32_t min,
             ra_shift_tail(ra, ra->size - src, dst - src)
         );
     }
+    return ok;
+}
+
+bool roaring_bitmap_remove_range_closed(roaring_bitmap_t *r, uint32_t min,
+                                        uint32_t max) {
+    report_or_abort_if_none (is_fallible(r),
+        remove_range_closed_impl(r, min, max)
+    );
+    return true;
 }
 
 void roaring_bitmap_printf(const roaring_bitmap_t *r) {

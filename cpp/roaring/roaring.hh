@@ -288,14 +288,14 @@ class Roaring {
      * Remove all values in range [min, max)
      */
     void removeRange(uint64_t min, uint64_t max) noexcept {
-        return roaring_bitmap_remove_range(&roaring, min, max);
+        roaring_bitmap_remove_range(&roaring, min, max);
     }
 
     /**
      * Remove all values in range [min, max]
      */
     void removeRangeClosed(uint32_t min, uint32_t max) noexcept {
-        return roaring_bitmap_remove_range_closed(&roaring, min, max);
+        roaring_bitmap_remove_range_closed(&roaring, min, max);
     }
 
     /**

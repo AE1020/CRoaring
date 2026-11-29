@@ -505,23 +505,30 @@ bool roaring_bitmap_remove(roaring_bitmap_t *r, uint32_t x);
 
 /**
  * Remove all values in range [min, max]
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * roaring_bitmap_set_fallible()) is left valid, holding its old values except
+ * some of the range, and false is returned; otherwise the program aborts.
  */
-void roaring_bitmap_remove_range_closed(roaring_bitmap_t *r, uint32_t min,
+bool roaring_bitmap_remove_range_closed(roaring_bitmap_t *r, uint32_t min,
                                         uint32_t max);
 
 /**
  * Remove all values in range [min, max)
  * Values of max beyond UINT32_MAX + 1 are treated as UINT32_MAX + 1.
+ *
+ * Returns what roaring_bitmap_remove_range_closed() does.
  */
-inline void roaring_bitmap_remove_range(roaring_bitmap_t *r, uint64_t min,
+inline bool roaring_bitmap_remove_range(roaring_bitmap_t *r, uint64_t min,
                                         uint64_t max) {
     if (max > (uint64_t)UINT32_MAX + 1) {
         max = (uint64_t)UINT32_MAX + 1;
     }
     if (max <= min) {
-        return;
+        return true;
     }
-    roaring_bitmap_remove_range_closed(r, (uint32_t)min, (uint32_t)(max - 1));
+    return roaring_bitmap_remove_range_closed(r, (uint32_t)min,
+                                              (uint32_t)(max - 1));
 }
 
 /**

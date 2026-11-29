@@ -204,11 +204,12 @@ void roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
     }
 }
 
-void roaring_bitmap_add_bulk(roaring_bitmap_t *r,
+bool roaring_bitmap_add_bulk(roaring_bitmap_t *r,
                              roaring_bulk_context_t *context, uint32_t val) {
-    abort_if_none (
+    report_or_abort_if_none (is_fallible(r),
         add_bulk_impl(r, context, val)
     );
+    return true;
 }
 
 bool roaring_bitmap_contains_bulk(const roaring_bitmap_t *r,

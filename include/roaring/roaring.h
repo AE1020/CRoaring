@@ -423,8 +423,12 @@ typedef struct roaring_bulk_context_s {
  *
  * In order to exploit this optimization, the caller should call this function
  * with values with the same "key" (high 16 bits of the value) consecutively.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * roaring_bitmap_set_fallible()) and `context` are left as they were (so the
+ * context stays usable) and false is returned; otherwise the program aborts.
  */
-void roaring_bitmap_add_bulk(roaring_bitmap_t *r,
+bool roaring_bitmap_add_bulk(roaring_bitmap_t *r,
                              roaring_bulk_context_t *context, uint32_t val);
 
 /**

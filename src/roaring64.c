@@ -953,8 +953,18 @@ roaring64_bitmap_t *roaring64_bitmap_from_range(uint64_t min, uint64_t max,
 
 roaring64_bitmap_t *roaring64_bitmap_of_ptr(size_t n_args,
                                             const uint64_t *vals) {
+    // With no bitmap to take a setting from, it reports a failed allocation
+    // as NULL, like roaring64_bitmap_create(): r is fallible while built.
     roaring64_bitmap_t *r = roaring64_bitmap_create();
-    roaring64_bitmap_add_many(r, n_args, vals);
+    if (r == NULL) {
+        return NULL;
+    }
+    roaring64_bitmap_set_fallible(r, true);
+    if (!roaring64_bitmap_add_many(r, n_args, vals)) {
+        roaring64_bitmap_free(r);
+        return NULL;
+    }
+    roaring64_bitmap_set_fallible(r, false);
     return r;
 }
 

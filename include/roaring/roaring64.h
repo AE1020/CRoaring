@@ -118,6 +118,7 @@ bool roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
 
 /**
  * Creates a new bitmap of a pointer to N 64-bit integers.
+ * Returns NULL if an allocation fails.
  */
 roaring64_bitmap_t *roaring64_bitmap_of_ptr(size_t n_args,
                                             const uint64_t *vals);

@@ -194,16 +194,6 @@ roaring64_bitmap_t *roaring64_bitmap_from_range(uint64_t min, uint64_t max,
 bool roaring64_bitmap_add(roaring64_bitmap_t *r, uint64_t val);
 
 /**
- * Adds the provided value to the bitmap.
- * Returns true if a new value was added, false if the value already existed.
- *
- * Since false already has a meaning, a failed allocation aborts the program,
- * whatever `roaring64_bitmap_set_fallible()` says.
- * `roaring64_bitmap_insert()` does the same and can report it.
- */
-bool roaring64_bitmap_add_checked(roaring64_bitmap_t *r, uint64_t val);
-
-/**
  * Adds the provided value to the bitmap, setting `*inserted` to whether it was
  * absent.
  *
@@ -277,16 +267,6 @@ bool roaring64_bitmap_add_range_closed(roaring64_bitmap_t *r, uint64_t min,
  * otherwise the program aborts.
  */
 bool roaring64_bitmap_remove(roaring64_bitmap_t *r, uint64_t val);
-
-/**
- * Removes a value from the bitmap if present, returns true if the value was
- * removed and false if the value was not present.
- *
- * Since false already has a meaning, a failed allocation aborts the program,
- * whatever `roaring64_bitmap_set_fallible()` says.
- * `roaring64_bitmap_erase()` does the same and can report it.
- */
-bool roaring64_bitmap_remove_checked(roaring64_bitmap_t *r, uint64_t val);
 
 /**
  * Removes a value from the bitmap if present, setting `*erased` to whether it
@@ -456,16 +436,6 @@ uint64_t roaring64_bitmap_minimum(const roaring64_bitmap_t *r);
  * Returns the largest value in the set, or 0 if empty.
  */
 uint64_t roaring64_bitmap_maximum(const roaring64_bitmap_t *r);
-
-/**
- * Remove run-length encoding even when it is more space efficient.
- * Return whether a change was applied.
- *
- * Since false already has a meaning, a failed allocation aborts the program,
- * whatever `roaring64_bitmap_set_fallible()` says.
- * `roaring64_bitmap_erase_run_compression()` does the same and can report it.
- */
-bool roaring64_bitmap_remove_run_compression(roaring64_bitmap_t *r);
 
 /**
  * Remove run-length encoding even when it is more space efficient, setting
@@ -1135,6 +1105,57 @@ size_t roaring64_iterator_read_ranges(roaring64_iterator_t *it,
 size_t roaring64_iterator_read_prev_ranges(roaring64_iterator_t *it,
                                            roaring64_range_closed_t *buf,
                                            size_t count);
+
+/*
+ * Legacy functions
+ *
+ * These come from before the library could report a failed allocation. Each
+ * returns a bool that already has a meaning (whether a value was added, was
+ * removed, and so on), which leaves no way to also report a failure: so a
+ * failed allocation aborts the program, whatever
+ * roaring64_bitmap_set_fallible() says. Each has a replacement that returns
+ * that answer through an out-parameter, and reports a failure on a fallible
+ * bitmap:
+ *
+ *   roaring64_bitmap_add_checked()
+ *       => roaring64_bitmap_insert()
+ *   roaring64_bitmap_remove_checked()
+ *       => roaring64_bitmap_erase()
+ *   roaring64_bitmap_remove_run_compression()
+ *       => roaring64_bitmap_erase_run_compression()
+ *
+ * They stay for existing code, and behave as they always have.
+ */
+
+/**
+ * Adds the provided value to the bitmap.
+ * Returns true if a new value was added, false if the value already existed.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever `roaring64_bitmap_set_fallible()` says.
+ * `roaring64_bitmap_insert()` does the same and can report it.
+ */
+bool roaring64_bitmap_add_checked(roaring64_bitmap_t *r, uint64_t val);
+
+/**
+ * Removes a value from the bitmap if present, returns true if the value was
+ * removed and false if the value was not present.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever `roaring64_bitmap_set_fallible()` says.
+ * `roaring64_bitmap_erase()` does the same and can report it.
+ */
+bool roaring64_bitmap_remove_checked(roaring64_bitmap_t *r, uint64_t val);
+
+/**
+ * Remove run-length encoding even when it is more space efficient.
+ * Return whether a change was applied.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever `roaring64_bitmap_set_fallible()` says.
+ * `roaring64_bitmap_erase_run_compression()` does the same and can report it.
+ */
+bool roaring64_bitmap_remove_run_compression(roaring64_bitmap_t *r);
 
 #ifdef __cplusplus
 }  // namespace api {

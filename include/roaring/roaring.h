@@ -91,17 +91,6 @@ roaring_bitmap_t *roaring_bitmap_of_ptr(size_t n_args, const uint32_t *vals);
 bool roaring_contains_shared(const roaring_bitmap_t *r);
 
 /**
- * Unshare all shared containers.
- * Returns true if any unsharing was performed, false if there were no shared
- * containers.
- *
- * Since false already has a meaning, a failed allocation aborts the program,
- * whatever roaring_bitmap_set_fallible() says.  roaring_bitmap_unshare() does
- * the same and can report it.
- */
-bool roaring_unshare_all(roaring_bitmap_t *r);
-
-/**
  * Unshare all shared containers, setting `*unshared` (if not NULL) to whether
  * any was unshared.
  *
@@ -524,16 +513,6 @@ bool roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
 bool roaring_bitmap_add(roaring_bitmap_t *r, uint32_t x);
 
 /**
- * Add value x
- * Returns true if a new value was added, false if the value already existed.
- *
- * Since false already has a meaning, a failed allocation aborts the program,
- * whatever roaring_bitmap_set_fallible() says.  roaring_bitmap_insert() does
- * the same and can report it.
- */
-bool roaring_bitmap_add_checked(roaring_bitmap_t *r, uint32_t x);
-
-/**
  * Add value x, setting `*inserted` to whether it was absent.
  *
  * Returns true on success.  If an allocation fails, a fallible bitmap (see
@@ -616,16 +595,6 @@ inline bool roaring_bitmap_remove_range(roaring_bitmap_t *r, uint64_t min,
  */
 bool roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
                                 const uint32_t *vals);
-
-/**
- * Remove value x
- * Returns true if a new value was removed, false if the value was not existing.
- *
- * Since false already has a meaning, a failed allocation aborts the program,
- * whatever roaring_bitmap_set_fallible() says.  roaring_bitmap_erase() does
- * the same and can report it.
- */
-bool roaring_bitmap_remove_checked(roaring_bitmap_t *r, uint32_t x);
 
 /**
  * Remove value x, setting `*erased` to whether it was present.
@@ -788,16 +757,6 @@ void roaring_bitmap_word_range_to_bitset(const roaring_bitmap_t *r,
  */
 bool roaring_bitmap_range_uint32_array(const roaring_bitmap_t *r, size_t offset,
                                        size_t limit, uint32_t *ans);
-
-/**
- * Remove run-length encoding even when it is more space efficient.
- * Return whether a change was applied.
- *
- * Since false already has a meaning, a failed allocation aborts the program,
- * whatever roaring_bitmap_set_fallible() says.
- * roaring_bitmap_erase_run_compression() does the same and can report it.
- */
-bool roaring_bitmap_remove_run_compression(roaring_bitmap_t *r);
 
 /**
  * Remove run-length encoding even when it is more space efficient, setting
@@ -1606,6 +1565,69 @@ size_t roaring_uint32_iterator_read_ranges(roaring_uint32_iterator_t *it,
 size_t roaring_uint32_iterator_read_prev_ranges(
     roaring_uint32_iterator_t *it, roaring_uint32_range_closed_t *buf,
     size_t count);
+
+/*
+ * Legacy functions
+ *
+ * These come from before the library could report a failed allocation. Each
+ * returns a bool that already has a meaning (whether a value was added, was
+ * removed, and so on), which leaves no way to also report a failure: so a
+ * failed allocation aborts the program, whatever roaring_bitmap_set_fallible()
+ * says. Each has a replacement that returns that answer through an out-
+ * parameter, and reports a failure on a fallible bitmap:
+ *
+ *   roaring_bitmap_add_checked()
+ *       => roaring_bitmap_insert()
+ *   roaring_bitmap_remove_checked()
+ *       => roaring_bitmap_erase()
+ *   roaring_bitmap_remove_run_compression()
+ *       => roaring_bitmap_erase_run_compression()
+ *   roaring_unshare_all()
+ *       => roaring_bitmap_unshare()
+ *
+ * They stay for existing code, and behave as they always have.
+ */
+
+/**
+ * Add value x
+ * Returns true if a new value was added, false if the value already existed.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever roaring_bitmap_set_fallible() says.  roaring_bitmap_insert() does
+ * the same and can report it.
+ */
+bool roaring_bitmap_add_checked(roaring_bitmap_t *r, uint32_t x);
+
+/**
+ * Remove value x
+ * Returns true if a new value was removed, false if the value was not existing.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever roaring_bitmap_set_fallible() says.  roaring_bitmap_erase() does
+ * the same and can report it.
+ */
+bool roaring_bitmap_remove_checked(roaring_bitmap_t *r, uint32_t x);
+
+/**
+ * Remove run-length encoding even when it is more space efficient.
+ * Return whether a change was applied.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever roaring_bitmap_set_fallible() says.
+ * roaring_bitmap_erase_run_compression() does the same and can report it.
+ */
+bool roaring_bitmap_remove_run_compression(roaring_bitmap_t *r);
+
+/**
+ * Unshare all shared containers.
+ * Returns true if any unsharing was performed, false if there were no shared
+ * containers.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever roaring_bitmap_set_fallible() says.  roaring_bitmap_unshare() does
+ * the same and can report it.
+ */
+bool roaring_unshare_all(roaring_bitmap_t *r);
 
 #ifdef __cplusplus
 }  // namespace api {

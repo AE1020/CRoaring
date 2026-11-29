@@ -34,5 +34,13 @@ $CXX $CFLAGS $CXXFLAGS  \
 $CXX $CXXFLAGS $LIB_FUZZING_ENGINE fuzzer_cc.o   \
      -o $OUT/croaring_fuzzer_cc $SRC/croaring/build-dir/src/libroaring.a
 
+$CXX $CFLAGS $CXXFLAGS  \
+     -I$SRC/croaring/include \
+     -I$SRC/croaring \
+     -c $SRC/croaring/fuzz/croaring_fallible_fuzzer.cc -o fallible_fuzzer.o
+
+$CXX $CXXFLAGS $LIB_FUZZING_ENGINE fallible_fuzzer.o   \
+     -o $OUT/croaring_fallible_fuzzer $SRC/croaring/build-dir/src/libroaring.a
+
 zip $OUT/croaring_fuzzer_seed_corpus.zip $SRC/croaring/tests/testdata/*bin
 cp $SRC/croaring/tests/testdata/*bin $OUT/

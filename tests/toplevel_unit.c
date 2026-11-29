@@ -8922,6 +8922,51 @@ static bool op_remove_many(roaring_bitmap_t *r) {
         r, sizeof(many_values) / sizeof(many_values[0]), many_values);
 }
 
+// Fails each allocation an overwrite makes, in turn, into a bitmap holding
+// fewer containers than the source, so that its array must grow: whatever the
+// destination's setting, a failure must leave it valid and empty, and the
+// source as it was.
+static void check_overwrite_fails_validly(bool copy_on_write, bool fallible) {
+    test_track_memory();
+    roaring_bitmap_t *src = roaring_bitmap_from_range(7, 40u << 16, 70000);
+    roaring_bitmap_set_copy_on_write(src, copy_on_write);
+    roaring_bitmap_t *before = roaring_bitmap_copy(src);
+    for (size_t n = 1;; n++) {
+        roaring_bitmap_t *dest = roaring_bitmap_create();
+        roaring_bitmap_set_copy_on_write(dest, copy_on_write);
+        roaring_bitmap_set_fallible(dest, fallible);
+        roaring_bitmap_add(dest, 5);
+        test_fail_allocations(n, n);
+        bool ok = roaring_bitmap_overwrite(dest, src);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_true(roaring_bitmap_internal_validate(dest, NULL));
+        if (ok) {
+            assert_true(roaring_bitmap_equals(dest, src));
+        } else {
+            assert_true(roaring_bitmap_is_empty(dest));
+        }
+        assert_true(roaring_bitmap_internal_validate(src, NULL));
+        assert_true(roaring_bitmap_equals(src, before));
+        roaring_bitmap_free(dest);
+        if (made < n) {
+            assert_true(ok);
+            break;
+        }
+    }
+    roaring_bitmap_free(before);
+    roaring_bitmap_free(src);
+    assert_int_equal(test_memory()->blocks, 0);
+    test_reset_memory_hook();
+}
+
+DEFINE_TEST(test_overwrite_fails_validly) {
+    for (int i = 0; i < 4; i++) {
+        check_overwrite_fails_validly(i & 1, i & 2);
+    }
+}
+
 DEFINE_TEST(test_range_and_many_ops_fail_validly) {
     bitmap_op_t ops[] = {op_add_range, op_remove_range, op_flip_inplace,
                          op_add_many, op_remove_many};
@@ -9324,6 +9369,8 @@ int main() {
         cmocka_unit_test_teardown(test_erase_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_range_and_many_ops_fail_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_overwrite_fails_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),

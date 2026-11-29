@@ -653,8 +653,10 @@ roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r1) {
     return r;
 }
 
-bool roaring_bitmap_overwrite(roaring_bitmap_t *dest,
-                              const roaring_bitmap_t *src) {
+// Returns none if an allocation fails, in which case dest is left valid and
+// empty.
+static Fallible(bool)
+    overwrite_impl(roaring_bitmap_t *dest, const roaring_bitmap_t *src) {
     if (dest == src) return true;
     // ra_overwrite() frees dest's containers, shared or not. Setting the flag
     // with roaring_bitmap_set_copy_on_write() would first copy the shared ones.
@@ -663,8 +665,13 @@ bool roaring_bitmap_overwrite(roaring_bitmap_t *dest,
     } else {
         dest->high_low_container.flags &= ~ROARING_FLAG_COW;
     }
-    return !is_none(ra_overwrite(&src->high_low_container,
-                                 &dest->high_low_container, is_cow(src)));
+    return ra_overwrite(&src->high_low_container, &dest->high_low_container,
+                        is_cow(src));
+}
+
+bool roaring_bitmap_overwrite(roaring_bitmap_t *dest,
+                              const roaring_bitmap_t *src) {
+    return !is_none(overwrite_impl(dest, src));
 }
 
 void roaring_bitmap_free(const roaring_bitmap_t *r) {

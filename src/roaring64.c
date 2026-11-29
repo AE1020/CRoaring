@@ -2604,11 +2604,11 @@ uint64_t roaring64_bitmap_andnot_cardinality(const roaring64_bitmap_t *r1,
     return c1 - inter;
 }
 
-void roaring64_bitmap_andnot_inplace(roaring64_bitmap_t *r1,
+bool roaring64_bitmap_andnot_inplace(roaring64_bitmap_t *r1,
                                      const roaring64_bitmap_t *r2) {
     if (r1 == r2) {
         roaring64_bitmap_clear(r1);
-        return;
+        return true;
     }
     art_iterator_t it1 = art_init_iterator(&r1->art, /*first=*/true);
     art_iterator_t it2 = art_init_iterator((art_t *)&r2->art, /*first=*/true);
@@ -2632,21 +2632,38 @@ void roaring64_bitmap_andnot_inplace(roaring64_bitmap_t *r1,
                 container_t *container1 = get_container(r1, *leaf1);
                 uint8_t typecode2;
                 container_t *container2;
-                abort_if_none (
-                    container2 = container_iandnot(
-                        container1, typecode1, get_container(r2, leaf2),
-                        get_typecode(leaf2), &typecode2)
+                // Room to erase the leaf if the result is empty, made before
+                // the container changes.
+                report_or_abort_if_none (is_fallible64(r1),
+                    art_reserve_erase(&r1->art)
                 );
-
-                if (!container_nonzero_cardinality(container2, typecode2)) {
-                    container_free(container2, typecode2);
+                if (is_none(container2 = container_iandnot(
+                                container1, typecode1, get_container(r2, leaf2),
+                                get_typecode(leaf2), &typecode2))) {
+                    // container_iandnot() has freed the container (see its
+                    // comment): drop its leaf with the room reserved above,
+                    // and its slot.
+                    leaf_t erased_leaf = *leaf1;
                     bool erased;
-                    abort_if_none (
+                    assert_not_none (
                         art_iterator_erase(&it1, NULL, &erased)
                     );
                     assert(erased);
                     NEEDFUL_UNUSED(erased);
-                    remove_container(r1, *leaf1);
+                    remove_container(r1, erased_leaf);
+                    report_or_abort(is_fallible64(r1));
+                }
+
+                if (!container_nonzero_cardinality(container2, typecode2)) {
+                    leaf_t erased_leaf = *leaf1;
+                    bool erased;
+                    assert_not_none (  // room was reserved above
+                        art_iterator_erase(&it1, NULL, &erased)
+                    );
+                    assert(erased);
+                    NEEDFUL_UNUSED(erased);
+                    container_free(container2, typecode2);
+                    remove_container(r1, erased_leaf);
                 } else {
                     if (container2 != container1) {
                         replace_container(r1, leaf1, container2, typecode2);
@@ -2666,6 +2683,7 @@ void roaring64_bitmap_andnot_inplace(roaring64_bitmap_t *r1,
             art_iterator_next(&it2);
         }
     }
+    return true;
 }
 
 /**

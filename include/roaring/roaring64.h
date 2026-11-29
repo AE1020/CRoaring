@@ -638,8 +638,12 @@ uint64_t roaring64_bitmap_andnot_cardinality(const roaring64_bitmap_t *r1,
 /**
  * In-place version of `roaring64_bitmap_andnot()`, modifies `r1` (emptied when
  * `r1 == r2`).
+ *
+ * Returns true on success.  If an allocation fails, a fallible r1 (see
+ * `roaring64_bitmap_set_fallible()`) is left valid, holding some of its old
+ * values, and false is returned; otherwise the program aborts.
  */
-void roaring64_bitmap_andnot_inplace(roaring64_bitmap_t *r1,
+bool roaring64_bitmap_andnot_inplace(roaring64_bitmap_t *r1,
                                      const roaring64_bitmap_t *r2);
 
 /**

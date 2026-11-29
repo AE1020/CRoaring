@@ -1385,54 +1385,29 @@ bool roaring64_bitmap_erase(roaring64_bitmap_t *r, uint64_t val, bool *erased) {
     return true;
 }
 
-void roaring64_bitmap_remove_bulk(roaring64_bitmap_t *r,
+bool roaring64_bitmap_remove_bulk(roaring64_bitmap_t *r,
                                   roaring64_bulk_context_t *context,
                                   uint64_t val) {
-    art_t *art = &r->art;
     uint8_t high48[ART_KEY_BYTES];
     uint16_t low16 = split_key(val, high48);
+    leaf_t *leaf;
     if (context->leaf != NULL &&
         compare_high48(context->high_bytes, high48) == 0) {
-        // We're at a container with the correct high bits.
-        uint8_t typecode = get_typecode(*context->leaf);
-        container_t *container = get_container(r, *context->leaf);
-        uint8_t typecode2;
-        container_t *container2;
-        abort_if_none (
-            container2 = container_remove(container, low16, typecode, &typecode2)
-        );
-        if (container2 != container) {
-            container_free(container, typecode);
-            replace_container(r, context->leaf, container2, typecode2);
-        }
-        if (!container_nonzero_cardinality(container2, typecode2)) {
-            container_free(container2, typecode2);
-            leaf_t leaf = 0;
-            bool erased;
-            abort_if_none (
-                art_erase(art, high48, (art_val_t *)&leaf, &erased)
-            );
-            assert(erased);
-            NEEDFUL_UNUSED(erased);
-            remove_container(r, leaf);
-            context->leaf = NULL;
-        }
+        leaf = context->leaf;  // the container with the right high bits
     } else {
-        // We're not positioned anywhere yet or the high bits of the key
-        // differ.
-        leaf_t *leaf = (leaf_t *)art_find(art, high48);
-        bool emptied;
-        abort_if_none (
-            containerptr_roaring64_bitmap_remove(r, high48, low16, leaf,
-                                                 &emptied)
-        );
-        if (emptied) {
-            context->leaf = NULL;
-        } else {
-            context->leaf = leaf;
-            memcpy(context->high_bytes, high48, ART_KEY_BYTES);
-        }
+        leaf = (leaf_t *)art_find(&r->art, high48);
     }
+    bool emptied;
+    report_or_abort_if_none (is_fallible64(r),
+        containerptr_roaring64_bitmap_remove(r, high48, low16, leaf, &emptied)
+    );
+    if (emptied) {
+        context->leaf = NULL;
+    } else {
+        context->leaf = leaf;
+        memcpy(context->high_bytes, high48, ART_KEY_BYTES);
+    }
+    return true;
 }
 
 void roaring64_bitmap_remove_many(roaring64_bitmap_t *r, size_t n_args,

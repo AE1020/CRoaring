@@ -298,8 +298,13 @@ bool roaring64_bitmap_erase(roaring64_bitmap_t *r, uint64_t val, bool *erased);
  *
  * In order to exploit this optimization, the caller should call this function
  * with values with the same high 48 bits of the value consecutively.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * `roaring64_bitmap_set_fallible()`) and `context` are left as they were (so
+ * the context stays usable) and false is returned; otherwise the program
+ * aborts.
  */
-void roaring64_bitmap_remove_bulk(roaring64_bitmap_t *r,
+bool roaring64_bitmap_remove_bulk(roaring64_bitmap_t *r,
                                   roaring64_bulk_context_t *context,
                                   uint64_t val);
 

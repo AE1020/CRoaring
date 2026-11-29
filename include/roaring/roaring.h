@@ -1114,8 +1114,8 @@ bool roaring_bitmap_is_strict_subset(const roaring_bitmap_t *r1,
 /**
  * (For expert users who seek high performance.)
  *
- * Computes the union between two bitmaps and returns new bitmap. The caller is
- * responsible for memory management.
+ * Computes the union between two bitmaps and returns new bitmap. Free the
+ * result with `roaring_bitmap_free()`.
  *
  * The lazy version defers some computations such as the maintenance of the
  * cardinality counts. Thus you must call `roaring_bitmap_repair_after_lazy()`
@@ -1126,7 +1126,9 @@ bool roaring_bitmap_is_strict_subset(const roaring_bitmap_t *r1,
  * `bitsetconversion` is a flag which determines whether container-container
  * operations force a bitset conversion.
  *
- * The returned pointer may be NULL in case of errors.
+ * If an allocation fails, returns NULL when r1 is fallible (see
+ * roaring_bitmap_set_fallible()), with the inputs left as they were; otherwise
+ * the program aborts.
  */
 roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
                                          const roaring_bitmap_t *r2,

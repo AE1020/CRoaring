@@ -3288,9 +3288,12 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
     return r;
 }
 
-roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
-                                         const roaring_bitmap_t *r2,
-                                         const bool bitsetconversion) {
+// Returns none if an allocation fails, in which case the inputs are as they
+// were.
+static Fallible(roaring_bitmap_t *)
+    roaring_bitmap_lazy_or_impl(const roaring_bitmap_t *r1,
+                                const roaring_bitmap_t *r2,
+                                const bool bitsetconversion) {
     const roaring_array_t *ra1 = &r1->high_low_container;
     const roaring_array_t *ra2 = &r2->high_low_container;
 
@@ -3305,6 +3308,9 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
     }
     roaring_bitmap_t *r =
         roaring_bitmap_create_with_capacity(length1 + length2);
+    if (r == NULL) {
+        return nullptr;
+    }
     roaring_bitmap_set_copy_on_write(r, is_cow(r1) || is_cow(r2));
     inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
@@ -3325,18 +3331,21 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
                 (get_container_type(c2, type2) != BITSET_CONTAINER_TYPE)) {
                 container_t *newc1 =
                     container_mutable_unwrap_shared(c1, &type1);
-                abort_if_none (
+                return_if_none_freeing (r,
                     newc1 = container_to_bitset(newc1, type1)
                 );
                 type1 = BITSET_CONTAINER_TYPE;
-                abort_if_none (
-                    c = container_lazy_ior(newc1, type1, c2, type2, &result_type)
-                );
+                if (is_none(c = container_lazy_ior(newc1, type1, c2, type2,
+                                                   &result_type))) {
+                    container_free(newc1, type1);  // the bitset made above
+                    roaring_bitmap_free(r);
+                    return nullptr;
+                }
                 if (c != newc1) {  // should not happen
                     container_free(newc1, type1);
                 }
             } else {
-                abort_if_none (
+                return_if_none_freeing (r,
                     c = container_lazy_or(c1, type1, c2, type2, &result_type)
                 );
             }
@@ -3344,8 +3353,8 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
             // the
             // result here
             // can only be non-empty
-            abort_if_none (
-                ra_append(ra, s1, c, result_type)
+            return_if_none_freeing (r,
+                append_or_free(ra, s1, c, result_type)
             );
             ++pos1;
             ++pos2;
@@ -3357,14 +3366,14 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
         } else if (s1 < s2) {  // s1 < s2
             container_t *c1 =
                 ra_get_container_at_index(ra1, (uint16_t)pos1, &type1);
-            abort_if_none (
+            return_if_none_freeing (r,
                 c1 = get_copy_of_container(c1, &type1, is_cow(r1))
             );
             if (is_cow(r1)) {
                 ra_set_container_at_index(ra1, pos1, c1, type1);
             }
-            abort_if_none (
-                ra_append(ra, s1, c1, type1)
+            return_if_none_freeing (r,
+                append_or_free(ra, s1, c1, type1)
             );
             pos1++;
             if (pos1 == length1) break;
@@ -3373,14 +3382,14 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
         } else {  // s1 > s2
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-            abort_if_none (
+            return_if_none_freeing (r,
                 c2 = get_copy_of_container(c2, &type2, is_cow(r2))
             );
             if (is_cow(r2)) {
                 ra_set_container_at_index(ra2, pos2, c2, type2);
             }
-            abort_if_none (
-                ra_append(ra, s2, c2, type2)
+            return_if_none_freeing (r,
+                append_or_free(ra, s2, c2, type2)
             );
             pos2++;
             if (pos2 == length2) break;
@@ -3388,14 +3397,24 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
         }
     }
     if (pos1 == length1) {
-        abort_if_none (
+        return_if_none_freeing (r,
             ra_append_copy_range(ra, ra2, pos2, length2, is_cow(r2))
         );
     } else if (pos2 == length2) {
-        abort_if_none (
+        return_if_none_freeing (r,
             ra_append_copy_range(ra, ra1, pos1, length1, is_cow(r1))
         );
     }
+    return r;
+}
+
+roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
+                                         const roaring_bitmap_t *r2,
+                                         const bool bitsetconversion) {
+    roaring_bitmap_t *r;
+    report_or_abort_if_none (is_fallible(r1),
+        r = roaring_bitmap_lazy_or_impl(r1, r2, bitsetconversion)
+    );
     return r;
 }
 

@@ -88,10 +88,13 @@ void roaring64_bitmap_set_fallible(roaring64_bitmap_t *r, bool fallible);
 
 /**
  * Returns a copy of a bitmap.
- * The returned pointer may be NULL in case of errors.
  *
  * The copy may keep some of the free space that removals left in `r`; call
  * `roaring64_bitmap_shrink_to_fit` on it for a compact bitmap.
+ *
+ * If an allocation fails, returns NULL when r is fallible (see
+ * `roaring64_bitmap_set_fallible()`), with the inputs left as they were;
+ * otherwise the program aborts.
  */
 roaring64_bitmap_t *roaring64_bitmap_copy(const roaring64_bitmap_t *r);
 

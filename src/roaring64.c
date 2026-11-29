@@ -745,11 +745,25 @@ static Fallible(bool)
     return true;
 }
 
-roaring64_bitmap_t *roaring64_bitmap_copy(const roaring64_bitmap_t *r) {
+// Returns none if an allocation fails, in which case the inputs are as they
+// were.
+static Fallible(roaring64_bitmap_t *)
+    roaring64_bitmap_copy_impl(const roaring64_bitmap_t *r) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
+    if (result == NULL) {
+        return nullptr;
+    }
     inherit_fallible64(result, r);
-    abort_if_none (
+    return_if_none_freeing64 (result,
         copy_into_empty(result, r)
+    );
+    return result;
+}
+
+roaring64_bitmap_t *roaring64_bitmap_copy(const roaring64_bitmap_t *r) {
+    roaring64_bitmap_t *result;
+    report_or_abort_if_none (is_fallible64(r),
+        result = roaring64_bitmap_copy_impl(r)
     );
     return result;
 }

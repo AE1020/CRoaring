@@ -1051,18 +1051,18 @@ static inline Fallible(bool)
     return true;
 }
 
-void roaring64_bitmap_add_range(roaring64_bitmap_t *r, uint64_t min,
+bool roaring64_bitmap_add_range(roaring64_bitmap_t *r, uint64_t min,
                                 uint64_t max) {
     if (min >= max) {
-        return;
+        return true;
     }
-    roaring64_bitmap_add_range_closed(r, min, max - 1);
+    return roaring64_bitmap_add_range_closed(r, min, max - 1);
 }
 
-void roaring64_bitmap_add_range_closed(roaring64_bitmap_t *r, uint64_t min,
+bool roaring64_bitmap_add_range_closed(roaring64_bitmap_t *r, uint64_t min,
                                        uint64_t max) {
     if (min > max) {
-        return;
+        return true;
     }
 
     art_t *art = &r->art;
@@ -1072,15 +1072,15 @@ void roaring64_bitmap_add_range_closed(roaring64_bitmap_t *r, uint64_t min,
     uint16_t max_low16 = split_key(max, max_high48);
     if (compare_high48(min_high48, max_high48) == 0) {
         // Only populate range within one container.
-        abort_if_none (
+        report_or_abort_if_none (is_fallible64(r),
             add_range_closed_at(r, art, min_high48, min_low16, max_low16)
         );
-        return;
+        return true;
     }
 
     // Populate a range across containers. Fill intermediate containers
     // entirely.
-    abort_if_none (
+    report_or_abort_if_none (is_fallible64(r),
         add_range_closed_at(r, art, min_high48, min_low16, 0xffff)
     );
     uint64_t min_high_bits = min >> 16;
@@ -1089,13 +1089,14 @@ void roaring64_bitmap_add_range_closed(roaring64_bitmap_t *r, uint64_t min,
          ++current) {
         uint8_t current_high48[ART_KEY_BYTES];
         split_key(current << 16, current_high48);
-        abort_if_none (
+        report_or_abort_if_none (is_fallible64(r),
             add_range_closed_at(r, art, current_high48, 0, 0xffff)
         );
     }
-    abort_if_none (
+    report_or_abort_if_none (is_fallible64(r),
         add_range_closed_at(r, art, max_high48, 0, max_low16)
     );
+    return true;
 }
 
 bool roaring64_bitmap_contains(const roaring64_bitmap_t *r, uint64_t val) {

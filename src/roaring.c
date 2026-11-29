@@ -2997,15 +2997,21 @@ roaring_bitmap_t *roaring_bitmap_flip(const roaring_bitmap_t *x1,
         range_end = (uint64_t)UINT32_MAX + 1;
     }
     if (range_start >= range_end) {
-        return roaring_bitmap_copy(x1);
+        roaring_bitmap_t *r;
+        report_or_abort_if_none (is_fallible(x1),
+            r = roaring_bitmap_copy(x1)
+        );
+        return r;
     }
     return roaring_bitmap_flip_closed(x1, (uint32_t)range_start,
                                       (uint32_t)(range_end - 1));
 }
 
-roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
-                                             uint32_t range_start,
-                                             uint32_t range_end) {
+// Returns none if an allocation fails, in which case the inputs are as they
+// were.
+static Fallible(roaring_bitmap_t *)
+    roaring_bitmap_flip_closed_impl(const roaring_bitmap_t *r1,
+                                    uint32_t range_start, uint32_t range_end) {
     if (range_start > range_end) {
         return roaring_bitmap_copy(r1);
     }
@@ -3013,6 +3019,9 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
     const roaring_array_t *ra1 = &r1->high_low_container;
 
     roaring_bitmap_t *r = roaring_bitmap_create();
+    if (r == NULL) {
+        return nullptr;
+    }
     roaring_bitmap_set_copy_on_write(r, is_cow(r1));
     inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
@@ -3020,7 +3029,7 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
     const uint32_t hb_start = range_start >> 16;
     const uint32_t hb_end = range_end >> 16;
 
-    abort_if_none (
+    return_if_none_freeing (r,
         ra_append_copies_until(ra, ra1, (uint16_t)hb_start, is_cow(r1))
     );
     // We visit the keys of the range and the containers of r1 together, in
@@ -3039,11 +3048,11 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
             if (lb_start == 0 && lb_end == 0xFFFF) {
                 // A full container flips to nothing.
                 if (container_is_full(c, ctype_in)) continue;
-                abort_if_none (
+                return_if_none_freeing (r,
                     flipped = container_not(c, ctype_in, &ctype_out)
                 );
             } else {
-                abort_if_none (
+                return_if_none_freeing (r,
                     flipped = container_not_range(c, ctype_in, lb_start,
                                                   lb_end + 1, &ctype_out)
                 );
@@ -3053,17 +3062,27 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
                 continue;
             }
         } else {
-            abort_if_none (
+            return_if_none_freeing (r,
                 flipped = container_range_of_ones(lb_start, lb_end + 1,
                                                   &ctype_out)
             );
         }
-        abort_if_none (
-            ra_append(ra, (uint16_t)hb, flipped, ctype_out)
+        return_if_none_freeing (r,
+            append_or_free(ra, (uint16_t)hb, flipped, ctype_out)
         );
     }
-    abort_if_none (
+    return_if_none_freeing (r,
         ra_append_copy_range(ra, ra1, i, ra1->size, is_cow(r1))
+    );
+    return r;
+}
+
+roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
+                                             uint32_t range_start,
+                                             uint32_t range_end) {
+    roaring_bitmap_t *r;
+    report_or_abort_if_none (is_fallible(r1),
+        r = roaring_bitmap_flip_closed_impl(r1, range_start, range_end)
     );
     return r;
 }

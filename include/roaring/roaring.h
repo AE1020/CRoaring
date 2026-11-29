@@ -1195,7 +1195,8 @@ bool roaring_bitmap_lazy_xor_inplace(roaring_bitmap_t *r1,
  * The number of negated values is range_end - range_start.
  * Areas outside the range are passed through unchanged.
  * Values of range_end beyond UINT32_MAX + 1 are treated as UINT32_MAX + 1.
- * The returned pointer may be NULL in case of errors.
+ *
+ * Fails as roaring_bitmap_flip_closed() does.
  */
 roaring_bitmap_t *roaring_bitmap_flip(const roaring_bitmap_t *r1,
                                       uint64_t range_start, uint64_t range_end);
@@ -1204,7 +1205,10 @@ roaring_bitmap_t *roaring_bitmap_flip(const roaring_bitmap_t *r1,
  * Compute the negation of the bitmap in the interval [range_start, range_end].
  * The number of negated values is range_end - range_start + 1.
  * Areas outside the range are passed through unchanged.
- * The returned pointer may be NULL in case of errors.
+ *
+ * If an allocation fails, returns NULL when r1 is fallible (see
+ * roaring_bitmap_set_fallible()), with the inputs left as they were; otherwise
+ * the program aborts.
  */
 roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *x1,
                                              uint32_t range_start,

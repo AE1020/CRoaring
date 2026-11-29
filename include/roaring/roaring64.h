@@ -230,8 +230,12 @@ bool roaring64_bitmap_add_bulk(roaring64_bitmap_t *r,
  * In order to exploit this optimization, the caller should attempt to keep
  * values with the same high 48 bits of the value as consecutive elements in
  * `vals`.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * `roaring64_bitmap_set_fallible()`) is left valid, holding its old values and
+ * some of `vals`, and false is returned; otherwise the program aborts.
  */
-void roaring64_bitmap_add_many(roaring64_bitmap_t *r, size_t n_args,
+bool roaring64_bitmap_add_many(roaring64_bitmap_t *r, size_t n_args,
                                const uint64_t *vals);
 
 /**

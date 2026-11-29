@@ -864,12 +864,12 @@ bool roaring_bitmap_erase(roaring_bitmap_t *r, uint32_t val, bool *erased) {
     return true;
 }
 
-void roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
+bool roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
                                 const uint32_t *vals) {
     roaring_array_t *ra = &r->high_low_container;
 
     if (n_args == 0 || ra->size == 0) {
-        return;
+        return true;
     }
     int32_t pos =
         -1;  // position of the container used in the previous iteration
@@ -878,7 +878,7 @@ void roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
         if (pos < 0 || key != ra->keys[pos]) {
             pos = ra_get_index(ra, key);
             if (pos >= 0) {
-                abort_if_none (
+                report_or_abort_if_none (is_fallible(r),
                     ra_unshare_container_at_index(ra, (uint16_t)pos)
                 );
             }
@@ -886,7 +886,7 @@ void roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
         if (pos >= 0) {
             uint8_t new_typecode;
             container_t *new_container;
-            abort_if_none (
+            report_or_abort_if_none (is_fallible(r),
                 new_container =
                     container_remove(ra->containers[pos], vals[i] & 0xffff,
                                      ra->typecodes[pos], &new_typecode)
@@ -903,6 +903,7 @@ void roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
             }
         }
     }
+    return true;
 }
 
 // there should be some SIMD optimizations possible here

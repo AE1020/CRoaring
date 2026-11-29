@@ -1463,18 +1463,18 @@ static inline Fallible(bool)
     return true;
 }
 
-void roaring64_bitmap_remove_range(roaring64_bitmap_t *r, uint64_t min,
+bool roaring64_bitmap_remove_range(roaring64_bitmap_t *r, uint64_t min,
                                    uint64_t max) {
     if (min >= max) {
-        return;
+        return true;
     }
-    roaring64_bitmap_remove_range_closed(r, min, max - 1);
+    return roaring64_bitmap_remove_range_closed(r, min, max - 1);
 }
 
-void roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
+bool roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
                                           uint64_t max) {
     if (min > max) {
-        return;
+        return true;
     }
 
     art_t *art = &r->art;
@@ -1484,15 +1484,15 @@ void roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
     uint16_t max_low16 = split_key(max, max_high48);
     if (compare_high48(min_high48, max_high48) == 0) {
         // Only remove a range within one container.
-        abort_if_none (
+        report_or_abort_if_none (is_fallible64(r),
             remove_range_closed_at(r, art, min_high48, min_low16, max_low16)
         );
-        return;
+        return true;
     }
 
     // Remove a range across containers. Remove intermediate containers
     // entirely.
-    abort_if_none (
+    report_or_abort_if_none (is_fallible64(r),
         remove_range_closed_at(r, art, min_high48, min_low16, 0xffff)
     );
 
@@ -1500,7 +1500,7 @@ void roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
     while (it.value != NULL && art_compare_keys(it.key, max_high48) < 0) {
         leaf_t leaf = 0;
         bool erased;
-        abort_if_none (
+        report_or_abort_if_none (is_fallible64(r),
             art_iterator_erase(&it, (art_val_t *)&leaf, &erased)
         );
         assert(erased);
@@ -1508,9 +1508,10 @@ void roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
         container_free(get_container(r, leaf), get_typecode(leaf));
         remove_container(r, leaf);
     }
-    abort_if_none (
+    report_or_abort_if_none (is_fallible64(r),
         remove_range_closed_at(r, art, max_high48, 0, max_low16)
     );
+    return true;
 }
 
 void roaring64_bitmap_clear(roaring64_bitmap_t *r) {

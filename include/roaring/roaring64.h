@@ -325,14 +325,21 @@ bool roaring64_bitmap_remove_many(roaring64_bitmap_t *r, size_t n_args,
 
 /**
  * Remove all values in range [min, max).
+ *
+ * Returns what `roaring64_bitmap_remove_range_closed()` does.
  */
-void roaring64_bitmap_remove_range(roaring64_bitmap_t *r, uint64_t min,
+bool roaring64_bitmap_remove_range(roaring64_bitmap_t *r, uint64_t min,
                                    uint64_t max);
 
 /**
  * Remove all values in range [min, max].
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * `roaring64_bitmap_set_fallible()`) is left valid, holding its old values
+ * except some of the range, and false is returned; otherwise the program
+ * aborts.
  */
-void roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
+bool roaring64_bitmap_remove_range_closed(roaring64_bitmap_t *r, uint64_t min,
                                           uint64_t max);
 
 /**

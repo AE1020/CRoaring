@@ -229,14 +229,14 @@ class Roaring {
      * Add all values in range [min, max)
      */
     void addRange(const uint64_t min, const uint64_t max) noexcept {
-        return roaring_bitmap_add_range(&roaring, min, max);
+        roaring_bitmap_add_range(&roaring, min, max);
     }
 
     /**
      * Add all values in range [min, max]
      */
     void addRangeClosed(const uint32_t min, const uint32_t max) noexcept {
-        return roaring_bitmap_add_range_closed(&roaring, min, max);
+        roaring_bitmap_add_range_closed(&roaring, min, max);
     }
 
     /**

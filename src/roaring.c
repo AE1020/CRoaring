@@ -3219,10 +3219,10 @@ roaring_bitmap_t *roaring_bitmap_lazy_or(const roaring_bitmap_t *r1,
     return r;
 }
 
-void roaring_bitmap_lazy_or_inplace(roaring_bitmap_t *r1,
+bool roaring_bitmap_lazy_or_inplace(roaring_bitmap_t *r1,
                                     const roaring_bitmap_t *r2,
                                     const bool bitsetconversion) {
-    if (r1 == r2) return;
+    if (r1 == r2) return true;
     roaring_array_t *ra1 = &r1->high_low_container;
     const roaring_array_t *ra2 = &r2->high_low_container;
 
@@ -3230,11 +3230,13 @@ void roaring_bitmap_lazy_or_inplace(roaring_bitmap_t *r1,
     int length1 = ra1->size;
     const int length2 = ra2->size;
 
-    if (0 == length2) return;
+    if (0 == length2) return true;
 
     if (0 == length1) {
-        roaring_bitmap_overwrite(r1, r2);
-        return;
+        report_or_abort_if_none (is_fallible(r1),
+            overwrite_impl(r1, r2)
+        );
+        return true;
     }
     int pos1 = 0, pos2 = 0;
     uint8_t type1, type2;
@@ -3248,10 +3250,14 @@ void roaring_bitmap_lazy_or_inplace(roaring_bitmap_t *r1,
                 container_t *c2 =
                     ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
                 container_t *c;
-                abort_if_none (
-                    c = roaring_lazy_ior_pair(&c1, &type1, c2, type2,
-                                              bitsetconversion, &result_type)
-                );
+                if (is_none(c = roaring_lazy_ior_pair(&c1, &type1, c2, type2,
+                                                      bitsetconversion,
+                                                      &result_type))) {
+                    // c1 may have replaced the container (as an unshared
+                    // copy, or as a bitset): r1 must keep it.
+                    ra_set_container_at_index(ra1, pos1, c1, type1);
+                    report_or_abort(is_fallible(r1));
+                }
                 ra_set_container_at_index(ra1, pos1, c, result_type);
             }
             ++pos1;
@@ -3267,20 +3273,21 @@ void roaring_bitmap_lazy_or_inplace(roaring_bitmap_t *r1,
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
 
         } else {  // s1 > s2
-            abort_if_none (
+            report_or_abort_if_none (is_fallible(r1),
                 roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
                                            bitsetconversion
                                                ? ROARING_MERGE_LAZY_OR_BITSET
                                                : ROARING_MERGE_LAZY_OR)
             );
-            return;
+            return true;
         }
     }
     if (pos1 == length1) {
-        abort_if_none (
+        report_or_abort_if_none (is_fallible(r1),
             ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2))
         );
     }
+    return true;
 }
 
 roaring_bitmap_t *roaring_bitmap_lazy_xor(const roaring_bitmap_t *r1,

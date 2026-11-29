@@ -179,7 +179,7 @@ roaring64_bitmap_t *roaring64_bitmap_move_from_roaring32(roaring_bitmap_t *r);
 /**
  * Create a new bitmap containing all the values in [min, max) that are at a
  * distance k*step from min.
- * The returned pointer may be NULL in case of errors.
+ * Returns NULL if step is 0, if max <= min, or if an allocation fails.
  */
 roaring64_bitmap_t *roaring64_bitmap_from_range(uint64_t min, uint64_t max,
                                                 uint64_t step);

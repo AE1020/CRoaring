@@ -908,15 +908,25 @@ roaring64_bitmap_t *roaring64_bitmap_from_range(uint64_t min, uint64_t max,
     if (step == 0 || max <= min) {
         return NULL;
     }
+    // With no bitmap to take a setting from, it reports a failed allocation
+    // as NULL, like roaring64_bitmap_create(): r is fallible while built.
     roaring64_bitmap_t *r = roaring64_bitmap_create();
+    if (r == NULL) {
+        return NULL;
+    }
+    roaring64_bitmap_set_fallible(r, true);
     if (step >= (1 << 16)) {
         // Only one value per container.
         for (uint64_t value = min; value < max; value += step) {
-            roaring64_bitmap_add(r, value);
+            if (!roaring64_bitmap_add(r, value)) {
+                roaring64_bitmap_free(r);
+                return NULL;
+            }
             if (value > UINT64_MAX - step) {
                 break;
             }
         }
+        roaring64_bitmap_set_fallible(r, false);
         return r;
     }
     do {
@@ -926,19 +936,15 @@ roaring64_bitmap_t *roaring64_bitmap_from_range(uint64_t min, uint64_t max,
 
         uint8_t typecode;
         container_t *container;
-        abort_if_none (
+        return_if_none_freeing64 (r,
             container = container_from_range(
                 &typecode, container_min, container_max, (uint16_t)step)
         );
 
         uint8_t high48[ART_KEY_BYTES];
         split_key(min, high48);
-        leaf_t leaf;
-        abort_if_none (
-            leaf = add_container(r, container, typecode)
-        );
-        abort_if_none (
-            art_insert(&r->art, high48, (art_val_t)leaf)
+        return_if_none_freeing64 (r,
+            insert_container_or_free(r, high48, container, typecode)
         );
 
         uint64_t gap = container_max - container_min + step - 1;
@@ -948,6 +954,7 @@ roaring64_bitmap_t *roaring64_bitmap_from_range(uint64_t min, uint64_t max,
         }
         min += increment;
     } while (min < max);
+    roaring64_bitmap_set_fallible(r, false);
     return r;
 }
 

@@ -406,8 +406,11 @@ roaring_bitmap_t *roaring_bitmap_xor_many(size_t number,
 
 /**
  * Computes the difference (andnot) between two bitmaps and returns new bitmap.
- * Caller is responsible for freeing the result.
- * The returned pointer may be NULL in case of errors.
+ * Free the result with `roaring_bitmap_free()`.
+ *
+ * If an allocation fails, returns NULL when r1 is fallible (see
+ * roaring_bitmap_set_fallible()), with the inputs left as they were; otherwise
+ * the program aborts.
  */
 roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,
                                         const roaring_bitmap_t *r2);

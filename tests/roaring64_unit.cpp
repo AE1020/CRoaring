@@ -4523,36 +4523,61 @@ DEFINE_TEST(test_insert_fails_cleanly) {
     }
 }
 
-using bitmap_op64_t = bool (*)(roaring64_bitmap_t* r);
+// The second operand of the binary operations: some of each container of
+// make_fallible_test_bitmap(), none of one (so AND empties it), all of another
+// (so XOR and ANDNOT empty it), and containers of its own.
+roaring64_bitmap_t* make_other_test_bitmap() {
+    roaring64_bitmap_t* o = roaring64_bitmap_create();
+    for (uint64_t i = 0; i < 3000; i++) {
+        roaring64_bitmap_add(o, i * 3);
+    }
+    roaring64_bitmap_add_range(o, 1ULL << 16, 2ULL << 16);
+    roaring64_bitmap_add_range(o, (2ULL << 16) + 1000, (2ULL << 16) + 40000);
+    roaring64_bitmap_add(o, (3ULL << 16) + 101);  // none of the small array
+    roaring64_bitmap_add(o, (4ULL << 16) + 42);   // all of a container
+    roaring64_bitmap_add_range(o, 5ULL << 16, (5ULL << 16) + 70);
+    roaring64_bitmap_add(o, (7ULL << 40) + 3);  // under a new ART node
+    roaring64_bitmap_run_optimize(o);
+    return o;
+}
+
+using bitmap_op64_t = bool (*)(roaring64_bitmap_t* r,
+                               const roaring64_bitmap_t* o);
 
 // Fails each allocation `op(r)` makes, in turn, on a fallible bitmap: it
-// must return false and leave a valid bitmap whose changes are some of those
-// the op makes (the basic guarantee), and nothing may leak.  When it
-// succeeds, the result must be what it is without failures.
-void check_op_fails_validly(bitmap_op64_t op) {
+// must return false and leave a valid bitmap, and nothing may leak.  With
+// `between`, the bitmap's changes must be some of those the op makes; without
+// it (for ops that may drop a container they couldn't finish), it must hold
+// only values it had before.  When it succeeds, the result must be what it is
+// without failures.
+void check_op_fails_validly(bitmap_op64_t op, bool between = true) {
     test_track_memory();
     for (size_t n = 1;; n++) {
         roaring64_bitmap_t* r = make_fallible_test_bitmap();
+        roaring64_bitmap_t* o = make_other_test_bitmap();
         roaring64_bitmap_t* before = roaring64_bitmap_copy(r);
         roaring64_bitmap_t* expected = roaring64_bitmap_copy(r);
-        assert_true(op(expected));
+        assert_true(op(expected, o));
 
         test_fail_allocations(n, n);
-        bool ok = op(r);
+        bool ok = op(r, o);
         size_t made = test_memory()->allocations;
         test_fail_allocations(0, 0);
 
         assert_r64_valid(r);
         if (ok) {
             assert_true(roaring64_bitmap_equals(r, expected));
-        } else {
+        } else if (between) {
             roaring64_bitmap_t* done = roaring64_bitmap_xor(r, before);
             roaring64_bitmap_t* all = roaring64_bitmap_xor(expected, before);
             assert_true(roaring64_bitmap_is_subset(done, all));
             roaring64_bitmap_free(done);
             roaring64_bitmap_free(all);
+        } else {
+            assert_true(roaring64_bitmap_is_subset(r, before));
         }
         roaring64_bitmap_free(r);
+        roaring64_bitmap_free(o);
         roaring64_bitmap_free(before);
         roaring64_bitmap_free(expected);
         assert_int_equal(test_memory()->blocks, 0);
@@ -4566,13 +4591,13 @@ void check_op_fails_validly(bitmap_op64_t op) {
 
 // Each range covers the five containers of make_fallible_test_bitmap() in
 // part, and new ones beyond them.
-bool op_add_range(roaring64_bitmap_t* r) {
+bool op_add_range(roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
     return roaring64_bitmap_add_range(r, 5, (8ULL << 16) + 100);
 }
-bool op_remove_range(roaring64_bitmap_t* r) {
+bool op_remove_range(roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
     return roaring64_bitmap_remove_range(r, 100, (4ULL << 16) + 50);
 }
-bool op_flip_inplace(roaring64_bitmap_t* r) {
+bool op_flip_inplace(roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
     return roaring64_bitmap_flip_inplace(r, 50, (7ULL << 16) + 7);
 }
 const uint64_t many_values64[] = {
@@ -4587,13 +4612,92 @@ const uint64_t many_values64[] = {
     (5ULL << 16) + 7,
     (7ULL << 40) + 7,  // under a new ART node
 };
-bool op_add_many(roaring64_bitmap_t* r) {
+bool op_add_many(roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
     return roaring64_bitmap_add_many(
         r, sizeof(many_values64) / sizeof(many_values64[0]), many_values64);
 }
-bool op_remove_many(roaring64_bitmap_t* r) {
+bool op_remove_many(roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
     return roaring64_bitmap_remove_many(
         r, sizeof(many_values64) / sizeof(many_values64[0]), many_values64);
+}
+
+bool op_and_inplace(roaring64_bitmap_t* r, const roaring64_bitmap_t* o) {
+    return roaring64_bitmap_and_inplace(r, o);
+}
+bool op_or_inplace(roaring64_bitmap_t* r, const roaring64_bitmap_t* o) {
+    return roaring64_bitmap_or_inplace(r, o);
+}
+bool op_xor_inplace(roaring64_bitmap_t* r, const roaring64_bitmap_t* o) {
+    return roaring64_bitmap_xor_inplace(r, o);
+}
+bool op_andnot_inplace(roaring64_bitmap_t* r, const roaring64_bitmap_t* o) {
+    return roaring64_bitmap_andnot_inplace(r, o);
+}
+
+DEFINE_TEST(test_inplace_set_ops_fail_validly) {
+    check_op_fails_validly(op_or_inplace);
+    check_op_fails_validly(op_xor_inplace);
+    // These may drop a container whose in-place change they couldn't finish.
+    check_op_fails_validly(op_and_inplace, false);
+    check_op_fails_validly(op_andnot_inplace, false);
+}
+
+// As in the 32-bit test: a bitset container whose result must become an
+// array, beside one left alone.  When that array can't be allocated, the
+// container is dropped; the bitmap must be valid, hold only values it had,
+// and leak nothing.
+void check_small_result_fails_validly(bool intersect) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring64_bitmap_t* r = roaring64_bitmap_create();
+        roaring64_bitmap_set_fallible(r, true);
+        for (uint64_t v = 0; v < 10000; v += 2) {
+            roaring64_bitmap_add(r, v);  // a bitset of 5000 values
+        }
+        roaring64_bitmap_add(r, 1ULL << 16);  // another container
+        roaring64_bitmap_t* o = roaring64_bitmap_create();
+        if (intersect) {
+            roaring64_bitmap_add_range(o, 0, 3000);  // 1500 of them, a run
+            roaring64_bitmap_add(o, 1ULL << 16);
+            roaring64_bitmap_run_optimize(o);
+        } else {
+            for (uint64_t v = 0; v < 6000; v += 2) {
+                roaring64_bitmap_add(o, v);  // 3000 of them, an array
+            }
+        }
+        roaring64_bitmap_t* before = roaring64_bitmap_copy(r);
+        roaring64_bitmap_t* expected = roaring64_bitmap_copy(r);
+        assert_true(intersect ? roaring64_bitmap_and_inplace(expected, o)
+                              : roaring64_bitmap_andnot_inplace(expected, o));
+
+        test_fail_allocations(n, n);
+        bool ok = intersect ? roaring64_bitmap_and_inplace(r, o)
+                            : roaring64_bitmap_andnot_inplace(r, o);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_r64_valid(r);
+        if (ok) {
+            assert_true(roaring64_bitmap_equals(r, expected));
+        } else {
+            assert_true(roaring64_bitmap_is_subset(r, before));
+        }
+        roaring64_bitmap_free(r);
+        roaring64_bitmap_free(o);
+        roaring64_bitmap_free(before);
+        roaring64_bitmap_free(expected);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_true(ok);
+            break;
+        }
+    }
+    test_reset_memory_hook();
+}
+
+DEFINE_TEST(test_inplace_small_result_fails_validly) {
+    check_small_result_fails_validly(false);
+    check_small_result_fails_validly(true);
 }
 
 DEFINE_TEST(test_range_and_many_ops_fail_validly) {
@@ -4841,6 +4945,10 @@ int main() {
         cmocka_unit_test_teardown(test_erase_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_range_and_many_ops_fail_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_inplace_set_ops_fail_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_inplace_small_result_fails_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_add_bulk_context_survives_failure,
                                   test_reset_memory_hook_teardown),

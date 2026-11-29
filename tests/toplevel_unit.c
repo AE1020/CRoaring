@@ -8846,38 +8846,71 @@ DEFINE_TEST(test_insert_fails_cleanly) {
     }
 }
 
-typedef bool (*bitmap_op_t)(roaring_bitmap_t *r);
+// The second operand of the binary operations: some of each container of
+// make_shared_test_bitmap(), all of one (so XOR and ANDNOT empty it), and
+// containers of its own.
+static roaring_bitmap_t *make_other_test_bitmap(void) {
+    roaring_bitmap_t *o = roaring_bitmap_create();
+    for (uint32_t i = 0; i < 3000; i++) {
+        roaring_bitmap_add(o, i * 3);  // key 0, overlapping the full array
+    }
+    roaring_bitmap_add_range(o, 1u << 16, 2u << 16);  // key 1, full
+    roaring_bitmap_add_range(o, (2u << 16) + 1000, (2u << 16) + 40000);
+    for (uint32_t i = 0; i < 10; i++) {
+        roaring_bitmap_add(o, (3u << 16) + i * 100);  // key 3: all of it
+    }
+    roaring_bitmap_add_range(o, 5u << 16, (5u << 16) + 70);  // keys of its own
+    roaring_bitmap_add(o, (7u << 16) + 3);
+    roaring_bitmap_run_optimize(o);
+    return o;
+}
 
-// Fails each allocation `op(r)` makes, in turn, on a fallible bitmap: it
-// must return false and leave a valid bitmap whose changes are some of those
-// the op makes (the basic guarantee), and nothing may leak.  When it
-// succeeds, the result must be what it is without failures.
-static void check_op_fails_validly(bitmap_op_t op) {
+typedef bool (*bitmap_op_t)(roaring_bitmap_t *r, const roaring_bitmap_t *o);
+
+// Fails each allocation `op(r, o)` makes, in turn, on a fallible bitmap: it
+// must return false and leave a valid bitmap, and nothing may leak.  With
+// `between`, the bitmap's changes must be some of those the op makes; without
+// it (for ops that may drop a container they couldn't finish), it must hold
+// only values it had before.  When it succeeds, the result must be what it is
+// without failures.  A lazy op's result is repaired, without failures, before
+// it is checked.
+static void check_op_fails_validly_mode(bitmap_op_t op, bool lazy,
+                                        bool between) {
     test_track_memory();
     for (size_t n = 1;; n++) {
         roaring_bitmap_t *base;
         roaring_bitmap_t *r = make_shared_test_bitmap(&base);
+        roaring_bitmap_t *o = make_other_test_bitmap();
         roaring_bitmap_t *before = roaring_bitmap_copy(r);
         roaring_bitmap_t *expected = roaring_bitmap_copy(r);
         roaring_bitmap_set_copy_on_write(expected, false);
-        assert_true(op(expected));
+        assert_true(op(expected, o));
+        if (lazy) {
+            roaring_bitmap_repair_after_lazy(expected);
+        }
 
         test_fail_allocations(n, n);
-        bool ok = op(r);
+        bool ok = op(r, o);
         size_t made = test_memory()->allocations;
         test_fail_allocations(0, 0);
+        if (lazy) {
+            roaring_bitmap_repair_after_lazy(r);
+        }
 
         assert_true(roaring_bitmap_internal_validate(r, NULL));
         if (ok) {
             assert_true(roaring_bitmap_equals(r, expected));
-        } else {
+        } else if (between) {
             roaring_bitmap_t *done = roaring_bitmap_xor(r, before);
             roaring_bitmap_t *all = roaring_bitmap_xor(expected, before);
             assert_true(roaring_bitmap_is_subset(done, all));
             roaring_bitmap_free(done);
             roaring_bitmap_free(all);
+        } else {
+            assert_true(roaring_bitmap_is_subset(r, before));
         }
         roaring_bitmap_free(r);
+        roaring_bitmap_free(o);
         roaring_bitmap_free(before);
         roaring_bitmap_free(expected);
         roaring_bitmap_free(base);
@@ -8890,15 +8923,25 @@ static void check_op_fails_validly(bitmap_op_t op) {
     test_reset_memory_hook();
 }
 
+static void check_op_fails_validly_lazy(bitmap_op_t op, bool lazy) {
+    check_op_fails_validly_mode(op, lazy, true);
+}
+static void check_op_fails_validly(bitmap_op_t op) {
+    check_op_fails_validly_lazy(op, false);
+}
+
 // Each range covers the four containers of make_shared_test_bitmap() in
 // part, and new ones beyond them.
-static bool op_add_range(roaring_bitmap_t *r) {
+static bool op_add_range(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    NEEDFUL_UNUSED(o);
     return roaring_bitmap_add_range(r, 5, (6u << 16) + 100);
 }
-static bool op_remove_range(roaring_bitmap_t *r) {
+static bool op_remove_range(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    NEEDFUL_UNUSED(o);
     return roaring_bitmap_remove_range(r, 100, (3u << 16) + 50);
 }
-static bool op_flip_inplace(roaring_bitmap_t *r) {
+static bool op_flip_inplace(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    NEEDFUL_UNUSED(o);
     return roaring_bitmap_flip_inplace(r, 50, (6u << 16) + 7);
 }
 static const uint32_t many_values[] = {
@@ -8913,13 +8956,104 @@ static const uint32_t many_values[] = {
     (9u << 16) + 8,
     (12u << 16),
 };
-static bool op_add_many(roaring_bitmap_t *r) {
+static bool op_add_many(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    NEEDFUL_UNUSED(o);
     return roaring_bitmap_add_many(
         r, sizeof(many_values) / sizeof(many_values[0]), many_values);
 }
-static bool op_remove_many(roaring_bitmap_t *r) {
+static bool op_remove_many(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    NEEDFUL_UNUSED(o);
     return roaring_bitmap_remove_many(
         r, sizeof(many_values) / sizeof(many_values[0]), many_values);
+}
+
+static bool op_and_inplace(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    return roaring_bitmap_and_inplace(r, o);
+}
+static bool op_or_inplace(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    return roaring_bitmap_or_inplace(r, o);
+}
+static bool op_xor_inplace(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    return roaring_bitmap_xor_inplace(r, o);
+}
+static bool op_andnot_inplace(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    return roaring_bitmap_andnot_inplace(r, o);
+}
+static bool op_lazy_or_inplace(roaring_bitmap_t *r, const roaring_bitmap_t *o) {
+    return roaring_bitmap_lazy_or_inplace(r, o, true);
+}
+static bool op_lazy_xor_inplace(roaring_bitmap_t *r,
+                                const roaring_bitmap_t *o) {
+    return roaring_bitmap_lazy_xor_inplace(r, o);
+}
+
+DEFINE_TEST(test_inplace_set_ops_fail_validly) {
+    check_op_fails_validly(op_or_inplace);
+    check_op_fails_validly(op_xor_inplace);
+    // These may drop a container whose in-place change they couldn't finish.
+    check_op_fails_validly_mode(op_and_inplace, false, false);
+    check_op_fails_validly_mode(op_andnot_inplace, false, false);
+    check_op_fails_validly_lazy(op_lazy_or_inplace, true);
+    check_op_fails_validly_lazy(op_lazy_xor_inplace, true);
+}
+
+// A bitset container whose result is small enough to become an array, beside
+// a container left alone: when that array can't be allocated, the bitset has
+// already been cut down, so the container is dropped (see container_iand()
+// and container_iandnot()).  The bitmap must be valid, hold only values it
+// had, and leak nothing; when the op succeeds, it must be right.
+static void check_small_result_fails_validly(bool intersect) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring_bitmap_t *r = roaring_bitmap_create();
+        roaring_bitmap_set_fallible(r, true);
+        for (uint32_t v = 0; v < 10000; v += 2) {
+            roaring_bitmap_add(r, v);  // a bitset of 5000 values
+        }
+        roaring_bitmap_add(r, 1u << 16);  // another container
+        roaring_bitmap_t *o = roaring_bitmap_create();
+        if (intersect) {
+            roaring_bitmap_add_range(o, 0, 3000);  // 1500 of them, as a run
+            roaring_bitmap_add(o, 1u << 16);
+            roaring_bitmap_run_optimize(o);
+        } else {
+            for (uint32_t v = 0; v < 6000; v += 2) {
+                roaring_bitmap_add(o, v);  // 3000 of them, as an array
+            }
+        }
+        roaring_bitmap_t *before = roaring_bitmap_copy(r);
+        roaring_bitmap_t *expected = roaring_bitmap_copy(r);
+        assert_true(intersect ? roaring_bitmap_and_inplace(expected, o)
+                              : roaring_bitmap_andnot_inplace(expected, o));
+
+        test_fail_allocations(n, n);
+        bool ok = intersect ? roaring_bitmap_and_inplace(r, o)
+                            : roaring_bitmap_andnot_inplace(r, o);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_true(roaring_bitmap_internal_validate(r, NULL));
+        if (ok) {
+            assert_true(roaring_bitmap_equals(r, expected));
+        } else {
+            assert_true(roaring_bitmap_is_subset(r, before));
+        }
+        roaring_bitmap_free(r);
+        roaring_bitmap_free(o);
+        roaring_bitmap_free(before);
+        roaring_bitmap_free(expected);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_true(ok);
+            break;
+        }
+    }
+    test_reset_memory_hook();
+}
+
+DEFINE_TEST(test_inplace_small_result_fails_validly) {
+    check_small_result_fails_validly(false);
+    check_small_result_fails_validly(true);
 }
 
 // Fails each allocation an overwrite makes, in turn, into a bitmap holding
@@ -9371,6 +9505,10 @@ int main() {
         cmocka_unit_test_teardown(test_range_and_many_ops_fail_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_overwrite_fails_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_inplace_set_ops_fail_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_inplace_small_result_fails_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <map>
 #include <numeric>
 #include <random>
@@ -4700,6 +4701,199 @@ DEFINE_TEST(test_inplace_small_result_fails_validly) {
     check_small_result_fails_validly(true);
 }
 
+using new_bitmap_op64_t = roaring64_bitmap_t* (*)(const roaring64_bitmap_t* r,
+                                                  const roaring64_bitmap_t* o);
+
+// Fails each allocation `op(r, o)` makes, in turn, with r fallible: it must
+// return NULL and leave r and o as they were (the strong guarantee), and
+// nothing may leak.  When it succeeds, the result must be what it is without
+// failures.
+void check_new_bitmap_op_fails_cleanly(new_bitmap_op64_t op) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring64_bitmap_t* r = make_fallible_test_bitmap();
+        roaring64_bitmap_t* o = make_other_test_bitmap();
+        roaring64_bitmap_t* r_before = roaring64_bitmap_copy(r);
+        roaring64_bitmap_t* o_before = roaring64_bitmap_copy(o);
+        roaring64_bitmap_t* expected = op(r, o);
+        assert_non_null(expected);
+
+        test_fail_allocations(n, n);
+        roaring64_bitmap_t* result = op(r, o);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_true(roaring64_bitmap_equals(r, r_before));
+        assert_true(roaring64_bitmap_equals(o, o_before));
+        assert_r64_valid(r);
+        assert_r64_valid(o);
+        if (result != nullptr) {
+            assert_r64_valid(result);
+            assert_true(roaring64_bitmap_equals(result, expected));
+            roaring64_bitmap_free(result);
+        }
+        roaring64_bitmap_free(expected);
+        roaring64_bitmap_free(r);
+        roaring64_bitmap_free(o);
+        roaring64_bitmap_free(r_before);
+        roaring64_bitmap_free(o_before);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_non_null(result);
+            break;  // every allocation it makes has been failed once
+        }
+    }
+    test_reset_memory_hook();
+}
+
+DEFINE_TEST(test_new_bitmap_ops_fail_cleanly) {
+    new_bitmap_op64_t ops[] = {
+        [](const roaring64_bitmap_t* r, const roaring64_bitmap_t* o) {
+            return roaring64_bitmap_and(r, o);
+        },
+        [](const roaring64_bitmap_t* r, const roaring64_bitmap_t* o) {
+            return roaring64_bitmap_or(r, o);
+        },
+        [](const roaring64_bitmap_t* r, const roaring64_bitmap_t* o) {
+            return roaring64_bitmap_xor(r, o);
+        },
+        [](const roaring64_bitmap_t* r, const roaring64_bitmap_t* o) {
+            return roaring64_bitmap_andnot(r, o);
+        },
+        [](const roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
+            return roaring64_bitmap_copy(r);
+        },
+        [](const roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
+            return roaring64_bitmap_flip(r, 50, (7ULL << 16) + 7);
+        },
+        [](const roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
+            return roaring64_bitmap_add_offset(r, 70000);  // not 65536k
+        },
+        // These split containers in two, a low part merging with the high
+        // part of the one before.
+        [](const roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
+            return roaring64_bitmap_add_offset(r, 0xF000);
+        },
+        [](const roaring64_bitmap_t* r, const roaring64_bitmap_t*) {
+            return roaring64_bitmap_add_offset(r, (1ULL << 16) + 0x9000);
+        },
+    };
+    for (new_bitmap_op64_t op : ops) {
+        check_new_bitmap_op_fails_cleanly(op);
+    }
+}
+
+// move_from_roaring32() empties its input as it goes: on failure the input
+// must be valid and keep only some of its values, and nothing may leak.
+DEFINE_TEST(test_move_from_roaring32_fails_validly) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring_bitmap_t* base = roaring_bitmap_create();
+        roaring_bitmap_set_copy_on_write(base, true);
+        for (uint32_t k = 0; k < 6; k++) {
+            roaring_bitmap_add_range(base, (k << 16) + k, (k << 16) + 3000);
+        }
+        roaring_bitmap_t* r32 = roaring_bitmap_copy(base);  // shared
+        roaring_bitmap_set_fallible(r32, true);
+        roaring_bitmap_t* before = roaring_bitmap_copy(r32);
+
+        test_fail_allocations(n, n);
+        roaring64_bitmap_t* moved = roaring64_bitmap_move_from_roaring32(r32);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_true(roaring_bitmap_internal_validate(r32, nullptr));
+        if (moved != nullptr) {
+            assert_true(roaring_bitmap_is_empty(r32));
+            assert_int_equal(roaring64_bitmap_get_cardinality(moved),
+                             roaring_bitmap_get_cardinality(before));
+            roaring64_bitmap_free(moved);
+        } else {
+            assert_true(roaring_bitmap_is_subset(r32, before));
+        }
+        roaring_bitmap_free(r32);
+        roaring_bitmap_free(before);
+        roaring_bitmap_free(base);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_non_null(moved);
+            break;
+        }
+    }
+    test_reset_memory_hook();
+}
+
+// Serializing allocates a working array: on failure it returns 0, the
+// bitmap as it was; otherwise it writes what it writes without failures.
+DEFINE_TEST(test_portable_serialize_fails_cleanly) {
+    test_track_memory();
+    roaring64_bitmap_t* r = make_fallible_test_bitmap();
+    size_t size = roaring64_bitmap_portable_size_in_bytes(r);
+    std::vector<char> expected(size), buf(size);
+    assert_int_equal(roaring64_bitmap_portable_serialize(r, expected.data()),
+                     size);
+    roaring64_bitmap_t* before = roaring64_bitmap_copy(r);
+    for (size_t n = 1;; n++) {
+        test_fail_allocations(n, n);
+        size_t written = roaring64_bitmap_portable_serialize(r, buf.data());
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+        assert_true(roaring64_bitmap_equals(r, before));
+        if (written != 0) {
+            assert_int_equal(written, size);
+            assert_true(memcmp(buf.data(), expected.data(), size) == 0);
+        }
+        if (made < n) {
+            assert_int_equal(written, size);
+            break;
+        }
+    }
+    roaring64_bitmap_free(r);
+    roaring64_bitmap_free(before);
+    assert_int_equal(test_memory()->blocks, 0);
+    test_reset_memory_hook();
+}
+
+// run_optimize() never fails; erase_run_compression() keeps the values and
+// says truthfully whether it changed anything.
+DEFINE_TEST(test_value_preserving_ops_fail_validly) {
+    test_track_memory();
+    for (int which = 0; which < 2; which++) {
+        for (size_t n = 1;; n++) {
+            roaring64_bitmap_t* r = make_fallible_test_bitmap();
+            if (which == 0) {
+                roaring64_bitmap_remove_run_compression(r);  // work to do
+            }
+            roaring64_bitmap_t* before = roaring64_bitmap_copy(r);
+
+            test_fail_allocations(n, n);
+            bool ok = true;
+            bool changed = false;
+            if (which == 0) {
+                roaring64_bitmap_run_optimize(r);
+            } else {
+                ok = roaring64_bitmap_erase_run_compression(r, &changed);
+            }
+            size_t made = test_memory()->allocations;
+            test_fail_allocations(0, 0);
+
+            assert_r64_valid(r);
+            assert_true(roaring64_bitmap_equals(r, before));
+            if (which == 1 && ok) {
+                assert_true(changed);  // the test bitmap has a run
+            }
+            roaring64_bitmap_free(r);
+            roaring64_bitmap_free(before);
+            assert_int_equal(test_memory()->blocks, 0);
+            if (made < n) {
+                assert_true(ok);
+                break;
+            }
+        }
+    }
+    test_reset_memory_hook();
+}
+
 DEFINE_TEST(test_range_and_many_ops_fail_validly) {
     for (bitmap_op64_t op : {op_add_range, op_remove_range, op_flip_inplace,
                              op_add_many, op_remove_many}) {
@@ -4949,6 +5143,14 @@ int main() {
         cmocka_unit_test_teardown(test_inplace_set_ops_fail_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_inplace_small_result_fails_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_new_bitmap_ops_fail_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_move_from_roaring32_fails_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_portable_serialize_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_value_preserving_ops_fail_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_add_bulk_context_survives_failure,
                                   test_reset_memory_hook_teardown),

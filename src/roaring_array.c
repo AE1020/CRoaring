@@ -40,7 +40,8 @@ extern inline void ra_set_container_at_index(const roaring_array_t *ra,
                                              int32_t i, container_t *c,
                                              uint8_t typecode);
 
-static bool realloc_array(roaring_array_t *ra, int32_t new_capacity) {
+// Returns none (false) if the allocation fails, in which case ra is unchanged.
+static Fallible(bool) realloc_array(roaring_array_t *ra, int32_t new_capacity) {
     //
     // Note: not implemented using C's realloc(), because the memory layout is
     // Struct-of-Arrays vs. Array-of-Structs:
@@ -57,8 +58,10 @@ static bool realloc_array(roaring_array_t *ra, int32_t new_capacity) {
     const size_t memoryneeded =
         new_capacity *
         (sizeof(uint16_t) + sizeof(container_t *) + sizeof(uint8_t));
-    void *bigalloc = roaring_malloc(memoryneeded);
-    if (!bigalloc) return false;
+    void *bigalloc;
+    return_if_none (
+        bigalloc = roaring_malloc(memoryneeded)
+    );
     void *oldbigalloc = ra->containers;
     container_t **newcontainers = (container_t **)bigalloc;
     uint16_t *newkeys = (uint16_t *)(newcontainers + new_capacity);
@@ -105,8 +108,8 @@ int ra_shrink_to_fit(roaring_array_t *ra) {
     int32_t size = ra->size;
     int32_t allocation_size = ra->allocation_size;
     if (allocation_size == size) return 0;  // nothing to do
-    if (!realloc_array(ra, size)) {
-        return 0;
+    if (is_none(realloc_array(ra, size))) {
+        return 0;  // best effort: nothing was freed
     }
     return (allocation_size - size) *
            (sizeof(uint16_t) + sizeof(container_t *) + sizeof(uint8_t));
@@ -133,7 +136,7 @@ bool ra_overwrite(const roaring_array_t *source, roaring_array_t *dest,
         return true;            // output was just cleared, so they match
     }
     if (dest->allocation_size < source->size) {
-        if (!realloc_array(dest, source->size)) {
+        if (is_none(realloc_array(dest, source->size))) {
             return false;
         }
     }
@@ -210,7 +213,7 @@ bool extend_array(roaring_array_t *ra, int32_t k) {
             new_capacity = max_containers;
         }
 
-        return realloc_array(ra, new_capacity);
+        return !is_none(realloc_array(ra, new_capacity));
     }
     return true;
 }

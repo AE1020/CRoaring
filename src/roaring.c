@@ -1886,26 +1886,30 @@ roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,
 
 // inplace andnot (modifies its first argument).
 
-void roaring_bitmap_andnot_inplace(roaring_bitmap_t *r1,
-                                   const roaring_bitmap_t *r2) {
+// Returns none if an allocation fails, in which case r1 is valid and holds
+// some of its old values (the basic guarantee): all but some of r2's, less
+// those of a container that had to be dropped (see container_iandnot()).
+static Fallible(bool)
+    andnot_inplace_impl(roaring_bitmap_t *r1, const roaring_bitmap_t *r2) {
     roaring_array_t *ra1 = &r1->high_low_container;
     const roaring_array_t *ra2 = &r2->high_low_container;
     if (r1 == r2) {  // empty, keeping the capacity
         ra_clear_containers(ra1);
         ra1->size = 0;
-        return;
+        return true;
     }
 
     uint8_t result_type = 0;
     int length1 = ra1->size;
     const int length2 = ra2->size;
     int intersection_size = 0;
+    bool ok = true;
 
-    if (0 == length2) return;
+    if (0 == length2) return true;
 
     if (0 == length1) {
         roaring_bitmap_clear(r1);
-        return;
+        return true;
     }
 
     int pos1 = 0, pos2 = 0;
@@ -1927,14 +1931,19 @@ void roaring_bitmap_andnot_inplace(roaring_bitmap_t *r1,
 
             container_t *c;
             if (type1 == SHARED_CONTAINER_TYPE) {
-                abort_if_none (
-                    c = container_andnot(c1, type1, c2, type2, &result_type)
-                );
+                if (is_none(c = container_andnot(c1, type1, c2, type2,
+                                                 &result_type))) {
+                    ok = false;  // c1 is as it was: kept below
+                    break;
+                }
                 shared_container_free(downcast c1);  // release
-            } else {
-                abort_if_none (
-                    c = container_iandnot(c1, type1, c2, type2, &result_type)
-                );
+            } else if (is_none(c = container_iandnot(c1, type1, c2, type2,
+                                                     &result_type))) {
+                // container_iandnot() has freed c1 (see its comment), so
+                // keep only the containers after it below.
+                ++pos1;
+                ok = false;
+                break;
             }
 
             if (container_nonzero_cardinality(c, result_type)) {
@@ -1986,6 +1995,15 @@ void roaring_bitmap_andnot_inplace(roaring_bitmap_t *r1,
         intersection_size += (length1 - pos1);
     }
     ra_downsize(ra1, intersection_size);
+    return ok;
+}
+
+bool roaring_bitmap_andnot_inplace(roaring_bitmap_t *r1,
+                                   const roaring_bitmap_t *r2) {
+    report_or_abort_if_none (is_fallible(r1),
+        andnot_inplace_impl(r1, r2)
+    );
+    return true;
 }
 
 uint64_t roaring_bitmap_get_cardinality(const roaring_bitmap_t *r) {

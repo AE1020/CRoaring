@@ -384,8 +384,12 @@ roaring_bitmap_t *roaring_bitmap_andnot(const roaring_bitmap_t *r1,
 /**
  * Inplace version of roaring_bitmap_andnot, modifies r1 (emptied when
  * r1 == r2).
+ *
+ * Returns true on success.  If an allocation fails, a fallible r1 (see
+ * roaring_bitmap_set_fallible()) is left valid, holding some of its old
+ * values, and false is returned; otherwise the program aborts.
  */
-void roaring_bitmap_andnot_inplace(roaring_bitmap_t *r1,
+bool roaring_bitmap_andnot_inplace(roaring_bitmap_t *r1,
                                    const roaring_bitmap_t *r2);
 
 /**

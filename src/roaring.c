@@ -175,7 +175,7 @@ static inline Fallible(bool)
     return true;
 }
 
-void roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
+bool roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
                              const uint32_t *vals) {
     uint32_t val;
     const uint32_t *start = vals;
@@ -183,14 +183,14 @@ void roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
     const uint32_t *current_val = start;
 
     if (n_args == 0) {
-        return;
+        return true;
     }
 
     uint8_t typecode;
     int idx;
     container_t *container;
     val = *current_val;
-    abort_if_none (
+    report_or_abort_if_none (is_fallible(r),
         container = containerptr_roaring_bitmap_add(r, val, &typecode, &idx)
     );
     roaring_bulk_context_t context = {container, idx, (uint16_t)(val >> 16),
@@ -198,10 +198,11 @@ void roaring_bitmap_add_many(roaring_bitmap_t *r, size_t n_args,
 
     for (; current_val != end; current_val++) {
         memcpy(&val, current_val, sizeof(val));
-        abort_if_none (
+        report_or_abort_if_none (is_fallible(r),
             add_bulk_impl(r, &context, val)
         );
     }
+    return true;
 }
 
 bool roaring_bitmap_add_bulk(roaring_bitmap_t *r,

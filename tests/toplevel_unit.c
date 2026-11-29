@@ -8846,6 +8846,90 @@ DEFINE_TEST(test_insert_fails_cleanly) {
     }
 }
 
+typedef bool (*bitmap_op_t)(roaring_bitmap_t *r);
+
+// Fails each allocation `op(r)` makes, in turn, on a fallible bitmap: it
+// must return false and leave a valid bitmap whose changes are some of those
+// the op makes (the basic guarantee), and nothing may leak.  When it
+// succeeds, the result must be what it is without failures.
+static void check_op_fails_validly(bitmap_op_t op) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring_bitmap_t *base;
+        roaring_bitmap_t *r = make_shared_test_bitmap(&base);
+        roaring_bitmap_t *before = roaring_bitmap_copy(r);
+        roaring_bitmap_t *expected = roaring_bitmap_copy(r);
+        roaring_bitmap_set_copy_on_write(expected, false);
+        assert_true(op(expected));
+
+        test_fail_allocations(n, n);
+        bool ok = op(r);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_true(roaring_bitmap_internal_validate(r, NULL));
+        if (ok) {
+            assert_true(roaring_bitmap_equals(r, expected));
+        } else {
+            roaring_bitmap_t *done = roaring_bitmap_xor(r, before);
+            roaring_bitmap_t *all = roaring_bitmap_xor(expected, before);
+            assert_true(roaring_bitmap_is_subset(done, all));
+            roaring_bitmap_free(done);
+            roaring_bitmap_free(all);
+        }
+        roaring_bitmap_free(r);
+        roaring_bitmap_free(before);
+        roaring_bitmap_free(expected);
+        roaring_bitmap_free(base);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_true(ok);
+            break;  // every allocation it makes has been failed once
+        }
+    }
+    test_reset_memory_hook();
+}
+
+// Each range covers the four containers of make_shared_test_bitmap() in
+// part, and new ones beyond them.
+static bool op_add_range(roaring_bitmap_t *r) {
+    return roaring_bitmap_add_range(r, 5, (6u << 16) + 100);
+}
+static bool op_remove_range(roaring_bitmap_t *r) {
+    return roaring_bitmap_remove_range(r, 100, (3u << 16) + 50);
+}
+static bool op_flip_inplace(roaring_bitmap_t *r) {
+    return roaring_bitmap_flip_inplace(r, 50, (6u << 16) + 7);
+}
+static const uint32_t many_values[] = {
+    1,
+    2,
+    (1u << 16) + 5,
+    (1u << 16) + 100,
+    (2u << 16) + 1,
+    (2u << 16) + 3,
+    (3u << 16) + 100,
+    (9u << 16) + 7,
+    (9u << 16) + 8,
+    (12u << 16),
+};
+static bool op_add_many(roaring_bitmap_t *r) {
+    return roaring_bitmap_add_many(
+        r, sizeof(many_values) / sizeof(many_values[0]), many_values);
+}
+static bool op_remove_many(roaring_bitmap_t *r) {
+    return roaring_bitmap_remove_many(
+        r, sizeof(many_values) / sizeof(many_values[0]), many_values);
+}
+
+DEFINE_TEST(test_range_and_many_ops_fail_validly) {
+    bitmap_op_t ops[] = {op_add_range, op_remove_range, op_flip_inplace,
+                         op_add_many, op_remove_many};
+    for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++) {
+        check_op_fails_validly(ops[i]);
+    }
+}
+
 DEFINE_TEST(test_stats_per_container_type) {
     roaring_statistics_t stats;
     roaring_bitmap_t *r = roaring_bitmap_create();
@@ -9238,6 +9322,8 @@ int main() {
         cmocka_unit_test_teardown(test_remove_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_erase_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_range_and_many_ops_fail_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),

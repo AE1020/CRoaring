@@ -4523,6 +4523,86 @@ DEFINE_TEST(test_insert_fails_cleanly) {
     }
 }
 
+using bitmap_op64_t = bool (*)(roaring64_bitmap_t* r);
+
+// Fails each allocation `op(r)` makes, in turn, on a fallible bitmap: it
+// must return false and leave a valid bitmap whose changes are some of those
+// the op makes (the basic guarantee), and nothing may leak.  When it
+// succeeds, the result must be what it is without failures.
+void check_op_fails_validly(bitmap_op64_t op) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring64_bitmap_t* r = make_fallible_test_bitmap();
+        roaring64_bitmap_t* before = roaring64_bitmap_copy(r);
+        roaring64_bitmap_t* expected = roaring64_bitmap_copy(r);
+        assert_true(op(expected));
+
+        test_fail_allocations(n, n);
+        bool ok = op(r);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_r64_valid(r);
+        if (ok) {
+            assert_true(roaring64_bitmap_equals(r, expected));
+        } else {
+            roaring64_bitmap_t* done = roaring64_bitmap_xor(r, before);
+            roaring64_bitmap_t* all = roaring64_bitmap_xor(expected, before);
+            assert_true(roaring64_bitmap_is_subset(done, all));
+            roaring64_bitmap_free(done);
+            roaring64_bitmap_free(all);
+        }
+        roaring64_bitmap_free(r);
+        roaring64_bitmap_free(before);
+        roaring64_bitmap_free(expected);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_true(ok);
+            break;  // every allocation it makes has been failed once
+        }
+    }
+    test_reset_memory_hook();
+}
+
+// Each range covers the five containers of make_fallible_test_bitmap() in
+// part, and new ones beyond them.
+bool op_add_range(roaring64_bitmap_t* r) {
+    return roaring64_bitmap_add_range(r, 5, (8ULL << 16) + 100);
+}
+bool op_remove_range(roaring64_bitmap_t* r) {
+    return roaring64_bitmap_remove_range(r, 100, (4ULL << 16) + 50);
+}
+bool op_flip_inplace(roaring64_bitmap_t* r) {
+    return roaring64_bitmap_flip_inplace(r, 50, (7ULL << 16) + 7);
+}
+const uint64_t many_values64[] = {
+    1,
+    2,
+    (1ULL << 16) + 5,
+    (1ULL << 16) + 100,
+    (2ULL << 16) + 1,
+    (2ULL << 16) + 3,
+    (3ULL << 16) + 100,
+    (4ULL << 16) + 42,
+    (5ULL << 16) + 7,
+    (7ULL << 40) + 7,  // under a new ART node
+};
+bool op_add_many(roaring64_bitmap_t* r) {
+    return roaring64_bitmap_add_many(
+        r, sizeof(many_values64) / sizeof(many_values64[0]), many_values64);
+}
+bool op_remove_many(roaring64_bitmap_t* r) {
+    return roaring64_bitmap_remove_many(
+        r, sizeof(many_values64) / sizeof(many_values64[0]), many_values64);
+}
+
+DEFINE_TEST(test_range_and_many_ops_fail_validly) {
+    for (bitmap_op64_t op : {op_add_range, op_remove_range, op_flip_inplace,
+                             op_add_many, op_remove_many}) {
+        check_op_fails_validly(op);
+    }
+}
+
 // A failed add_bulk() leaves the context usable (see its comment), so the next
 // call with the context's key must work.  Adding a value under a new key can
 // fail after the ART's leaf array has had to grow, moving the leaf the context
@@ -4759,6 +4839,8 @@ int main() {
         cmocka_unit_test_teardown(test_remove_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_erase_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_range_and_many_ops_fail_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_add_bulk_context_survives_failure,
                                   test_reset_memory_hook_teardown),

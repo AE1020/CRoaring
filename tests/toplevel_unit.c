@@ -9056,6 +9056,219 @@ DEFINE_TEST(test_inplace_small_result_fails_validly) {
     check_small_result_fails_validly(true);
 }
 
+typedef roaring_bitmap_t *(*new_bitmap_op_t)(const roaring_bitmap_t *r,
+                                             const roaring_bitmap_t *o);
+
+// Fails each allocation `op(r, o)` makes, in turn, with r fallible: it must
+// return NULL and leave r and o as they were (the strong guarantee), and
+// nothing may leak.  When it succeeds, the result must be what it is without
+// failures.
+static void check_new_bitmap_op_fails_cleanly(new_bitmap_op_t op) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring_bitmap_t *base;
+        roaring_bitmap_t *r = make_shared_test_bitmap(&base);
+        roaring_bitmap_t *o = make_other_test_bitmap();
+        roaring_bitmap_t *r_before = roaring_bitmap_copy(r);
+        roaring_bitmap_t *o_before = roaring_bitmap_copy(o);
+        roaring_bitmap_t *expected = op(r, o);
+        assert_non_null(expected);
+
+        test_fail_allocations(n, n);
+        roaring_bitmap_t *result = op(r, o);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_true(roaring_bitmap_equals(r, r_before));
+        assert_true(roaring_bitmap_equals(o, o_before));
+        assert_true(roaring_bitmap_internal_validate(r, NULL));
+        assert_true(roaring_bitmap_internal_validate(o, NULL));
+        if (result != NULL) {
+            assert_true(roaring_bitmap_internal_validate(result, NULL));
+            assert_true(roaring_bitmap_equals(result, expected));
+            roaring_bitmap_free(result);
+        }
+        roaring_bitmap_free(expected);
+        roaring_bitmap_free(r);
+        roaring_bitmap_free(o);
+        roaring_bitmap_free(r_before);
+        roaring_bitmap_free(o_before);
+        roaring_bitmap_free(base);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_non_null(result);
+            break;  // every allocation it makes has been failed once
+        }
+    }
+    test_reset_memory_hook();
+}
+
+static roaring_bitmap_t *op_and(const roaring_bitmap_t *r,
+                                const roaring_bitmap_t *o) {
+    return roaring_bitmap_and(r, o);
+}
+static roaring_bitmap_t *op_or(const roaring_bitmap_t *r,
+                               const roaring_bitmap_t *o) {
+    return roaring_bitmap_or(r, o);
+}
+static roaring_bitmap_t *op_xor(const roaring_bitmap_t *r,
+                                const roaring_bitmap_t *o) {
+    return roaring_bitmap_xor(r, o);
+}
+static roaring_bitmap_t *op_andnot(const roaring_bitmap_t *r,
+                                   const roaring_bitmap_t *o) {
+    return roaring_bitmap_andnot(r, o);
+}
+static roaring_bitmap_t *op_flip(const roaring_bitmap_t *r,
+                                 const roaring_bitmap_t *o) {
+    NEEDFUL_UNUSED(o);
+    return roaring_bitmap_flip(r, 50, (6u << 16) + 7);
+}
+static roaring_bitmap_t *op_add_offset(const roaring_bitmap_t *r,
+                                       const roaring_bitmap_t *o) {
+    NEEDFUL_UNUSED(o);
+    return roaring_bitmap_add_offset(r, 70000);  // not a multiple of 65536
+}
+static roaring_bitmap_t *op_lazy_or(const roaring_bitmap_t *r,
+                                    const roaring_bitmap_t *o) {
+    roaring_bitmap_t *result = roaring_bitmap_lazy_or(r, o, true);
+    if (result != NULL && !roaring_bitmap_repair_after_lazy(result)) {
+        roaring_bitmap_free(result);
+        return NULL;
+    }
+    return result;
+}
+static roaring_bitmap_t *op_lazy_xor(const roaring_bitmap_t *r,
+                                     const roaring_bitmap_t *o) {
+    roaring_bitmap_t *result = roaring_bitmap_lazy_xor(r, o);
+    if (result != NULL && !roaring_bitmap_repair_after_lazy(result)) {
+        roaring_bitmap_free(result);
+        return NULL;
+    }
+    return result;
+}
+static roaring_bitmap_t *op_or_many(const roaring_bitmap_t *r,
+                                    const roaring_bitmap_t *o) {
+    const roaring_bitmap_t *all[3] = {r, o, r};
+    return roaring_bitmap_or_many(3, all);
+}
+static roaring_bitmap_t *op_xor_many(const roaring_bitmap_t *r,
+                                     const roaring_bitmap_t *o) {
+    const roaring_bitmap_t *all[3] = {r, o, o};
+    return roaring_bitmap_xor_many(3, all);
+}
+static roaring_bitmap_t *op_or_many_heap(const roaring_bitmap_t *r,
+                                         const roaring_bitmap_t *o) {
+    const roaring_bitmap_t *all[4] = {r, o, r, o};
+    return roaring_bitmap_or_many_heap(4, all);
+}
+
+DEFINE_TEST(test_new_bitmap_ops_fail_cleanly) {
+    new_bitmap_op_t ops[] = {op_and,      op_or,          op_xor,
+                             op_andnot,   op_flip,        op_add_offset,
+                             op_lazy_or,  op_lazy_xor,    op_or_many,
+                             op_xor_many, op_or_many_heap};
+    for (size_t i = 0; i < sizeof(ops) / sizeof(ops[0]); i++) {
+        check_new_bitmap_op_fails_cleanly(ops[i]);
+    }
+}
+
+typedef bool (*answer_op_t)(roaring_bitmap_t *r, bool *answer);
+typedef bool (*answer_check_t)(const roaring_bitmap_t *r, bool ok, bool answer);
+
+// Fails each allocation `op(r)` makes, in turn, on a fallible bitmap (after
+// `prepare`, if any, without failures): an op that never changes a value
+// must keep r's values and leave it valid, and nothing may leak.  `check`
+// then tests what op reported against r.
+static void check_value_preserving_op(void (*prepare)(roaring_bitmap_t *r),
+                                      answer_op_t op, answer_check_t check) {
+    test_track_memory();
+    for (size_t n = 1;; n++) {
+        roaring_bitmap_t *base;
+        roaring_bitmap_t *r = make_shared_test_bitmap(&base);
+        if (prepare != NULL) {
+            prepare(r);
+        }
+        roaring_bitmap_t *before = roaring_bitmap_copy(r);
+
+        test_fail_allocations(n, n);
+        bool answer = false;
+        bool ok = op(r, &answer);
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+
+        assert_true(roaring_bitmap_internal_validate(r, NULL));
+        assert_true(roaring_bitmap_equals(r, before));
+        assert_true(check(r, ok, answer));
+        roaring_bitmap_free(r);
+        roaring_bitmap_free(before);
+        roaring_bitmap_free(base);
+        assert_int_equal(test_memory()->blocks, 0);
+        if (made < n) {
+            assert_true(ok);
+            break;
+        }
+    }
+    test_reset_memory_hook();
+}
+
+static bool has_run_container(const roaring_bitmap_t *r) {
+    roaring_statistics_t stats;
+    roaring_bitmap_statistics(r, &stats);
+    return stats.n_run_containers > 0;
+}
+
+static void remove_runs(roaring_bitmap_t *r) {
+    roaring_bitmap_remove_run_compression(r);  // so there is work to do
+}
+static bool op_run_optimize(roaring_bitmap_t *r, bool *answer) {
+    *answer = roaring_bitmap_run_optimize(r);
+    return true;  // it never fails
+}
+static bool check_run_optimize(const roaring_bitmap_t *r, bool ok,
+                               bool answer) {
+    return ok && answer == has_run_container(r);
+}
+
+static bool op_erase_run_compression(roaring_bitmap_t *r, bool *answer) {
+    return roaring_bitmap_erase_run_compression(r, answer);
+}
+static bool check_erase_run_compression(const roaring_bitmap_t *r, bool ok,
+                                        bool answer) {
+    NEEDFUL_UNUSED(answer);
+    return !ok || !has_run_container(r);
+}
+
+static bool op_unshare(roaring_bitmap_t *r, bool *answer) {
+    return roaring_bitmap_unshare(r, answer);
+}
+static bool check_unshare(const roaring_bitmap_t *r, bool ok, bool answer) {
+    // Its containers are all shared, so success unshares something.
+    return !ok || (answer && !roaring_contains_shared(r));
+}
+
+static bool op_stop_copy_on_write(roaring_bitmap_t *r, bool *answer) {
+    NEEDFUL_UNUSED(answer);
+    return roaring_bitmap_set_copy_on_write(r, false);
+}
+static bool check_stop_copy_on_write(const roaring_bitmap_t *r, bool ok,
+                                     bool answer) {
+    NEEDFUL_UNUSED(answer);
+    // Copy-on-write stays on while any container is still shared.
+    return ok ? !roaring_bitmap_get_copy_on_write(r) &&
+                    !roaring_contains_shared(r)
+              : roaring_bitmap_get_copy_on_write(r);
+}
+
+DEFINE_TEST(test_value_preserving_ops_fail_validly) {
+    check_value_preserving_op(remove_runs, op_run_optimize, check_run_optimize);
+    check_value_preserving_op(NULL, op_erase_run_compression,
+                              check_erase_run_compression);
+    check_value_preserving_op(NULL, op_unshare, check_unshare);
+    check_value_preserving_op(NULL, op_stop_copy_on_write,
+                              check_stop_copy_on_write);
+}
+
 // Fails each allocation an overwrite makes, in turn, into a bitmap holding
 // fewer containers than the source, so that its array must grow: whatever the
 // destination's setting, a failure must leave it valid and empty, and the
@@ -9509,6 +9722,10 @@ int main() {
         cmocka_unit_test_teardown(test_inplace_set_ops_fail_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_inplace_small_result_fails_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_new_bitmap_ops_fail_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_value_preserving_ops_fail_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),

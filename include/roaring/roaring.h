@@ -410,8 +410,12 @@ bool roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
 
 /**
  * Compute the xor of 'number' bitmaps.
- * Caller is responsible for freeing the result.
- * The returned pointer may be NULL in case of errors.
+ * Free the result with `roaring_bitmap_free()`.
+ *
+ * If an allocation fails, returns NULL when the first bitmap is fallible (see
+ * roaring_bitmap_set_fallible()), with the inputs left as they were; otherwise
+ * the program aborts.  With no bitmaps there is no setting to read, so a new
+ * empty bitmap is returned, or NULL if that allocation fails.
  */
 roaring_bitmap_t *roaring_bitmap_xor_many(size_t number,
                                           const roaring_bitmap_t **rs);

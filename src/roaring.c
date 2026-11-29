@@ -1070,13 +1070,28 @@ roaring_bitmap_t *roaring_bitmap_xor_many(size_t number,
         return roaring_bitmap_create();
     }
     if (number == 1) {
-        return roaring_bitmap_copy(rs[0]);
+        roaring_bitmap_t *r;
+        report_or_abort_if_none (is_fallible(rs[0]),
+            r = roaring_bitmap_copy(rs[0])
+        );
+        return r;
     }
+    // r has rs[0]'s fallible setting, so each step reports a failure or
+    // aborts as it says.
     roaring_bitmap_t *r = roaring_bitmap_lazy_xor(rs[0], rs[1]);
-    for (size_t i = 2; i < number; i++) {
-        roaring_bitmap_lazy_xor_inplace(r, rs[i]);
+    if (r == NULL) {
+        return NULL;
     }
-    roaring_bitmap_repair_after_lazy(r);
+    for (size_t i = 2; i < number; i++) {
+        if (!roaring_bitmap_lazy_xor_inplace(r, rs[i])) {
+            roaring_bitmap_free(r);
+            return NULL;
+        }
+    }
+    if (!roaring_bitmap_repair_after_lazy(r)) {
+        roaring_bitmap_free(r);
+        return NULL;
+    }
     return r;
 }
 

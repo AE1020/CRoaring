@@ -320,14 +320,24 @@ roaring_bitmap_t *roaring_bitmap_from_range(uint64_t min, uint64_t max,
     if (step == 0) return NULL;
     if (max <= min) return NULL;
 
+    // With no bitmap to take a setting from, it reports a failed allocation
+    // as NULL, like roaring_bitmap_create(): r is fallible while it is built.
     roaring_bitmap_t *r = roaring_bitmap_create();
+    if (r == NULL) {
+        return NULL;
+    }
+    roaring_bitmap_set_fallible(r, true);
     roaring_array_t *ra = &r->high_low_container;
 
     if (step >= (1 << 16)) {
         // 64-bit counter: max may be 2^32, which a uint32_t never reaches
         for (uint64_t value = min; value < max; value += step) {
-            roaring_bitmap_add(r, (uint32_t)value);
+            if (!roaring_bitmap_add(r, (uint32_t)value)) {
+                roaring_bitmap_free(r);
+                return NULL;
+            }
         }
+        roaring_bitmap_set_fallible(r, false);
         return r;
     }
     uint64_t min_tmp = min;
@@ -338,12 +348,12 @@ roaring_bitmap_t *roaring_bitmap_from_range(uint64_t min, uint64_t max,
             (uint32_t)minimum_uint64(max - (key << 16), 1 << 16);
         uint8_t type;
         container_t *container;
-        abort_if_none (
+        return_if_none_freeing (r,
             container = container_from_range(
                 &type, container_min, container_max, (uint16_t)step)
         );
-        abort_if_none (
-            ra_append(ra, (uint16_t)key, container, type)
+        return_if_none_freeing (r,
+            append_or_free(ra, (uint16_t)key, container, type)
         );
         uint32_t gap = container_max - container_min + step - 1;
         min_tmp += gap - (gap % step);
@@ -351,6 +361,7 @@ roaring_bitmap_t *roaring_bitmap_from_range(uint64_t min, uint64_t max,
 
     needful_definitely(roaring_bitmap_get_cardinality(r) ==
                        ((uint64_t)max - min + step - 1) / step);
+    roaring_bitmap_set_fallible(r, false);
     return r;
 }
 

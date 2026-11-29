@@ -74,7 +74,7 @@ inline void roaring_bitmap_init_cleared(roaring_bitmap_t *r) {
 /**
  * Add all the values between min (included) and max (excluded) that are at a
  * distance k*step from min.
- * The returned pointer may be NULL in case of errors.
+ * Returns NULL if step is 0, if max <= min, or if an allocation fails.
  */
 roaring_bitmap_t *roaring_bitmap_from_range(uint64_t min, uint64_t max,
                                             uint32_t step);

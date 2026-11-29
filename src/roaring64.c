@@ -1620,9 +1620,14 @@ uint64_t roaring64_bitmap_maximum(const roaring64_bitmap_t *r) {
         it.key, container_maximum(get_container(r, leaf), get_typecode(leaf)));
 }
 
-bool roaring64_bitmap_remove_run_compression(roaring64_bitmap_t *r) {
+// Sets `*changed` to whether any container was converted, also on failure.
+//
+// Returns none if an allocation fails, in which case r keeps its values, with
+// only some of its run containers converted.
+static Fallible(bool)
+    erase_run_compression64_impl(roaring64_bitmap_t *r, bool *changed) {
     art_iterator_t it = art_init_iterator(&r->art, /*first=*/true);
-    bool removed = false;
+    *changed = false;
     while (it.value != NULL) {
         leaf_t *leaf = (leaf_t *)it.value;
         if (get_typecode(*leaf) == RUN_CONTAINER_TYPE) {
@@ -1630,17 +1635,37 @@ bool roaring64_bitmap_remove_run_compression(roaring64_bitmap_t *r) {
             int32_t card = run_container_cardinality(run);
             uint8_t new_typecode;
             container_t *new_container;
-            abort_if_none (
+            return_if_none (
                 new_container = convert_to_bitset_or_array_container(
                                     run, card, &new_typecode)
             );
             run_container_free(run);
             replace_container(r, leaf, new_container, new_typecode);
-            removed = true;
+            *changed = true;
         }
         art_iterator_next(&it);
     }
-    return removed;
+    return true;
+}
+
+bool roaring64_bitmap_remove_run_compression(roaring64_bitmap_t *r) {
+    bool changed;
+    abort_if_none (  // false already means "no runs": see erase_...()
+        erase_run_compression64_impl(r, &changed)
+    );
+    return changed;
+}
+
+bool roaring64_bitmap_erase_run_compression(roaring64_bitmap_t *r,
+                                            bool *changed) {
+    bool changed_local;
+    if (changed == NULL) {
+        changed = &changed_local;
+    }
+    report_or_abort_if_none (is_fallible64(r),
+        erase_run_compression64_impl(r, changed)
+    );
+    return true;
 }
 
 bool roaring64_bitmap_run_optimize(roaring64_bitmap_t *r) {

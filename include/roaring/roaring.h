@@ -94,8 +94,23 @@ bool roaring_contains_shared(const roaring_bitmap_t *r);
  * Unshare all shared containers.
  * Returns true if any unsharing was performed, false if there were no shared
  * containers.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever roaring_bitmap_set_fallible() says.  roaring_bitmap_unshare() does
+ * the same and can report it.
  */
 bool roaring_unshare_all(roaring_bitmap_t *r);
+
+/**
+ * Unshare all shared containers, setting `*unshared` (if not NULL) to whether
+ * any was unshared.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * roaring_bitmap_set_fallible()) keeps its values with only some of its
+ * containers unshared (`*unshared` says whether any was), and false is
+ * returned; otherwise the program aborts.
+ */
+bool roaring_bitmap_unshare(roaring_bitmap_t *r, bool *unshared);
 
 /*
  * Whether you want to use copy-on-write.

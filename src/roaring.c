@@ -535,20 +535,45 @@ bool roaring_contains_shared(const roaring_bitmap_t *r) {
     return false;
 }
 
-bool roaring_unshare_all(roaring_bitmap_t *r) {
+// Sets `*unshared` to whether any container was unshared, also on failure.
+//
+// Returns none if an allocation fails, in which case r keeps its values, with
+// only some of its containers unshared.
+static Fallible(bool) unshare_impl(roaring_bitmap_t *r, bool *unshared) {
     const roaring_array_t *ra = &r->high_low_container;
-    bool unshared = false;
+    *unshared = false;
     for (int i = 0; i < ra->size; ++i) {
         uint8_t typecode = ra->typecodes[i];
         if (typecode == SHARED_CONTAINER_TYPE) {
-            abort_if_none (
-                ra->containers[i] = get_writable_copy_if_shared(
-                    ra->containers[i], &ra->typecodes[i])
+            container_t *c;
+            return_if_none (  // leaves the shared container as it was
+                c = get_writable_copy_if_shared(ra->containers[i],
+                                                &ra->typecodes[i])
             );
-            unshared = true;
+            ra->containers[i] = c;
+            *unshared = true;
         }
     }
+    return true;
+}
+
+bool roaring_unshare_all(roaring_bitmap_t *r) {
+    bool unshared;
+    abort_if_none (  // false already means "none shared": see unshare()
+        unshare_impl(r, &unshared)
+    );
     return unshared;
+}
+
+bool roaring_bitmap_unshare(roaring_bitmap_t *r, bool *unshared) {
+    bool unshared_local;
+    if (unshared == NULL) {
+        unshared = &unshared_local;
+    }
+    report_or_abort_if_none (is_fallible(r),
+        unshare_impl(r, unshared)
+    );
+    return true;
 }
 
 /*

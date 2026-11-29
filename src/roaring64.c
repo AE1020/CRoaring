@@ -3277,12 +3277,11 @@ size_t roaring64_bitmap_portable_size_in_bytes(const roaring64_bitmap_t *r) {
     return size;
 }
 
-size_t roaring64_bitmap_portable_serialize(const roaring64_bitmap_t *r,
-                                           char *buf) {
+// Returns none (0, never a size: the header alone takes 8 bytes) if an
+// allocation fails, in which case what was written to buf is unspecified.
+static Fallible(size_t)
+    portable_serialize64_impl(const roaring64_bitmap_t *r, char *buf) {
     // https://github.com/RoaringBitmap/RoaringFormatSpec#extension-for-64-bit-implementations
-    if (buf == NULL) {
-        return 0;
-    }
     const char *initial_buf = buf;
 
     // Write as uint64 the distinct number of "buckets", where a bucket is
@@ -3305,10 +3304,12 @@ size_t roaring64_bitmap_portable_serialize(const roaring64_bitmap_t *r,
         bucket.size = 0;
         do {
             leaf_t leaf = (leaf_t)*it.value;
-            abort_if_none (
-                ra_append(&bucket, (uint16_t)(combine_key(it.key, 0) >> 16),
-                          get_container(r, leaf), get_typecode(leaf))
-            );
+            if (is_none(
+                    ra_append(&bucket, (uint16_t)(combine_key(it.key, 0) >> 16),
+                              get_container(r, leaf), get_typecode(leaf)))) {
+                ra_clear_without_containers(&bucket);  // it only borrows them
+                return 0;
+            }
             art_iterator_next(&it);
         } while (it.value != NULL &&
                  (uint32_t)(combine_key(it.key, 0) >> 32) == current_high32);
@@ -3329,6 +3330,18 @@ size_t roaring64_bitmap_portable_serialize(const roaring64_bitmap_t *r,
     memcpy(high32_count_buf, &high32_count_le, sizeof(high32_count_le));
 
     return buf - initial_buf;
+}
+
+size_t roaring64_bitmap_portable_serialize(const roaring64_bitmap_t *r,
+                                           char *buf) {
+    if (buf == NULL) {
+        return 0;
+    }
+    size_t written;
+    report_or_abort_if_none (is_fallible64(r),
+        written = portable_serialize64_impl(r, buf)
+    );
+    return written;
 }
 
 size_t roaring64_bitmap_portable_deserialize_size(const char *buf,

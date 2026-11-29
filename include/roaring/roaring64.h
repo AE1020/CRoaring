@@ -783,6 +783,11 @@ size_t roaring64_bitmap_portable_size_in_bytes(const roaring64_bitmap_t *r);
  * Returns how many bytes were written, which should match
  * `roaring64_bitmap_portable_size_in_bytes(r)`.
  *
+ * Serializing needs a small working array.  If allocating it fails, a
+ * fallible bitmap (see `roaring64_bitmap_set_fallible()`) makes this return 0,
+ * the bitmap as it was and the contents of `buf` unspecified; otherwise the
+ * program aborts.
+ *
  * This is meant to be compatible with other languages:
  * https://github.com/RoaringBitmap/RoaringFormatSpec#extension-for-64-bit-implementations
  *

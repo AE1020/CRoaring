@@ -172,9 +172,12 @@ inline void roaring_bitmap_set_fallible(roaring_bitmap_t *r, bool fallible) {
 }
 
 /**
- * Return a copy of the bitmap with all values shifted by offset.
- * The returned pointer may be NULL in case of errors. The caller is responsible
- * for freeing the return bitmap.
+ * Return a copy of the bitmap with all values shifted by offset. Free the
+ * result with `roaring_bitmap_free()`.
+ *
+ * If an allocation fails, returns NULL when r1 is fallible (see
+ * roaring_bitmap_set_fallible()), with the inputs left as they were; otherwise
+ * the program aborts.
  */
 roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r,
                                             int64_t offset);

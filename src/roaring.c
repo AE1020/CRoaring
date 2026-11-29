@@ -3185,8 +3185,10 @@ static Fallible(bool) offset_append_with_merge(roaring_array_t *ra, int k,
 // outside of the range [0,2^32), that the element will be dropped.
 // We need "offset" to be 64 bits because we want to support values
 // between -0xFFFFFFFF up to +0xFFFFFFFF.
-roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
-                                            int64_t offset) {
+// Returns none if an allocation fails, in which case the inputs are as they
+// were.
+static Fallible(roaring_bitmap_t *)
+    roaring_bitmap_add_offset_impl(const roaring_bitmap_t *r1, int64_t offset) {
     if (offset == 0) {
         return roaring_bitmap_copy(r1);
     }
@@ -3201,6 +3203,9 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
     in_offset = (uint16_t)(offset - container_offset * (1 << 16));
 
     roaring_bitmap_t *r = roaring_bitmap_create();
+    if (r == NULL) {
+        return nullptr;
+    }
     roaring_bitmap_set_copy_on_write(r, is_cow(r1));
     inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
@@ -3213,7 +3218,7 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
             if (key < 0 || key >= (1 << 16)) {
                 continue;
             }
-            abort_if_none (
+            return_if_none_freeing (r,
                 ra_append_copy(ra, ra1, (uint16_t)i, is_cow(r1))
             );
             ra->keys[j++] = (uint16_t)key;
@@ -3243,17 +3248,21 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
         c = ra_get_container_at_index(ra1, (uint16_t)i, &t);
         c = container_unwrap_shared(c, &t);
 
-        abort_if_none (
+        return_if_none_freeing (r,
             container_add_offset(c, t, lo_ptr, hi_ptr, in_offset)
         );
-        if (lo != NULL) {
-            abort_if_none (
-                offset_append_with_merge(ra, (int)k, lo, t)
-            );
+        if (lo != NULL &&
+            is_none(offset_append_with_merge(ra, (int)k, lo, t))) {
+            container_free(lo, t);  // not taken
+            if (hi != NULL) {
+                container_free(hi, t);
+            }
+            roaring_bitmap_free(r);
+            return nullptr;
         }
         if (hi != NULL) {
-            abort_if_none (
-                ra_append(ra, (uint16_t)(k + 1), hi, t)
+            return_if_none_freeing (r,
+                append_or_free(ra, (uint16_t)(k + 1), hi, t)
             );
         }
         // the `lo` and `hi` container type always keep same as container `c`.
@@ -3262,7 +3271,20 @@ roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
         // container.
     }
 
-    roaring_bitmap_repair_after_lazy(r);  // do required type conversions.
+    // do required type conversions.
+    if (!roaring_bitmap_repair_after_lazy(r)) {  // r has r1's fallible setting
+        roaring_bitmap_free(r);
+        return nullptr;
+    }
+    return r;
+}
+
+roaring_bitmap_t *roaring_bitmap_add_offset(const roaring_bitmap_t *r1,
+                                            int64_t offset) {
+    roaring_bitmap_t *r;
+    report_or_abort_if_none (is_fallible(r1),
+        r = roaring_bitmap_add_offset_impl(r1, offset)
+    );
     return r;
 }
 

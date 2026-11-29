@@ -3433,6 +3433,9 @@ roaring64_bitmap_t *roaring64_bitmap_portable_deserialize_safe(
     }
 
     roaring64_bitmap_t *r = roaring64_bitmap_create();
+    if (r == NULL) {
+        return NULL;
+    }
     // Iterate through buckets ordered by increasing keys.
     int64_t previous_high32 = -1;
     for (uint64_t bucket = 0; bucket < buckets; ++bucket) {
@@ -3496,9 +3499,12 @@ roaring64_bitmap_t *roaring64_bitmap_portable_deserialize_safe(
         }
 
         // Insert all containers of the 32-bit bitmap into the 64-bit bitmap.
-        abort_if_none (
-            move_from_roaring32_offset(r, bitmap32, high32)
-        );
+        // On failure each has the containers the other doesn't.
+        if (is_none(move_from_roaring32_offset(r, bitmap32, high32))) {
+            roaring_bitmap_free(bitmap32);
+            roaring64_bitmap_free(r);
+            return NULL;
+        }
         roaring_bitmap_free(bitmap32);
     }
     return r;

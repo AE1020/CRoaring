@@ -810,7 +810,7 @@ size_t roaring64_bitmap_portable_deserialize_size(const char *buf,
 
 /**
  * Read a bitmap from a serialized buffer (reading up to maxbytes).
- * In case of failure, NULL is returned.
+ * In case of failure, NULL is returned, including a failed allocation.
  *
  * This is meant to be compatible with other languages
  * https://github.com/RoaringBitmap/RoaringFormatSpec#extension-for-64-bit-implementations

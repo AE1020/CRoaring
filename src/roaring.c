@@ -54,6 +54,27 @@ static inline bool is_fallible(const roaring_bitmap_t *r) {
     return r->high_low_container.flags & ROARING_FLAG_FALLIBLE;
 }
 
+// In a function building a new bitmap r: if expr is none, frees r and returns
+// none.
+#define return_if_none_freeing(r, expr) \
+    do {                                \
+        if (is_none(expr)) {            \
+            roaring_bitmap_free(r);     \
+            return nullptr;             \
+        }                               \
+    } while (0)
+
+// Appends c to ra, or frees c if that fails (ra is then unchanged): for a
+// container made for a bitmap being built, or a reference to a shared one.
+static Fallible(bool) append_or_free(roaring_array_t *ra, uint16_t key,
+                                     container_t *c, uint8_t typecode) {
+    if (is_none(ra_append(ra, key, c, typecode))) {
+        container_free(c, typecode);
+        return false;
+    }
+    return true;
+}
+
 // A bitmap computed from others gets the fallible setting of the first one
 // (see roaring_bitmap_set_fallible()).  Returns r, which may be NULL.
 static inline roaring_bitmap_t *inherit_fallible(roaring_bitmap_t *r,
@@ -939,8 +960,11 @@ bool roaring_bitmap_remove_many(roaring_bitmap_t *r, size_t n_args,
 }
 
 // there should be some SIMD optimizations possible here
-roaring_bitmap_t *roaring_bitmap_and(const roaring_bitmap_t *r1,
-                                     const roaring_bitmap_t *r2) {
+// Returns none if an allocation fails, in which case the inputs are as they
+// were.
+static Fallible(roaring_bitmap_t *)
+    roaring_bitmap_and_impl(const roaring_bitmap_t *r1,
+                            const roaring_bitmap_t *r2) {
     const roaring_array_t *ra1 = &r1->high_low_container;
     const roaring_array_t *ra2 = &r2->high_low_container;
 
@@ -950,6 +974,9 @@ roaring_bitmap_t *roaring_bitmap_and(const roaring_bitmap_t *r1,
     uint32_t neededcap = length1 > length2 ? length2 : length1;
 
     roaring_bitmap_t *r = roaring_bitmap_create_with_capacity(neededcap);
+    if (r == NULL) {
+        return nullptr;
+    }
     roaring_bitmap_set_copy_on_write(r, is_cow(r1) || is_cow(r2));
     inherit_fallible(r, r1);
     roaring_array_t *ra = &r->high_low_container;
@@ -967,13 +994,13 @@ roaring_bitmap_t *roaring_bitmap_and(const roaring_bitmap_t *r1,
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
             container_t *c;
-            abort_if_none (
+            return_if_none_freeing (r,
                 c = container_and(c1, type1, c2, type2, &result_type)
             );
 
             if (container_nonzero_cardinality(c, result_type)) {
-                abort_if_none (
-                    ra_append(ra, s1, c, result_type)
+                return_if_none_freeing (r,
+                    append_or_free(ra, s1, c, result_type)
                 );
             } else {
                 container_free(c, result_type);  // otherwise: memory leak!
@@ -986,6 +1013,15 @@ roaring_bitmap_t *roaring_bitmap_and(const roaring_bitmap_t *r1,
             pos2 = ra_advance_until(ra2, s1, pos2);
         }
     }
+    return r;
+}
+
+roaring_bitmap_t *roaring_bitmap_and(const roaring_bitmap_t *r1,
+                                     const roaring_bitmap_t *r2) {
+    roaring_bitmap_t *r;
+    report_or_abort_if_none (is_fallible(r1),
+        r = roaring_bitmap_and_impl(r1, r2)
+    );
     return r;
 }
 

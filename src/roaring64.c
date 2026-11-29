@@ -608,6 +608,16 @@ void roaring64_bitmap_set_fallible(roaring64_bitmap_t *r, bool fallible) {
     }
 }
 
+// In a function building a new bitmap r: if expr is none, frees r and returns
+// none.
+#define return_if_none_freeing64(r, expr) \
+    do {                                  \
+        if (is_none(expr)) {              \
+            roaring64_bitmap_free(r);     \
+            return nullptr;               \
+        }                                 \
+    } while (0)
+
 // A bitmap computed from others gets the fallible setting of the first one
 // (see roaring64_bitmap_set_fallible()).
 static inline void inherit_fallible64(roaring64_bitmap_t *r,

@@ -261,14 +261,17 @@ bool roaring_bitmap_overwrite(roaring_bitmap_t *dest,
 void roaring_bitmap_printf(const roaring_bitmap_t *r);
 
 /**
- * Computes the intersection between two bitmaps and returns new bitmap. The
- * caller is responsible for memory management.
+ * Computes the intersection between two bitmaps and returns new bitmap. Free
+ * the result with `roaring_bitmap_free()`.
  *
  * Performance hint: if you are computing the intersection between several
  * bitmaps, two-by-two, it is best to start with the smallest bitmap.
  * You may also rely on roaring_bitmap_and_inplace to avoid creating
  * many temporary bitmaps.
- * The returned pointer may be NULL in case of errors.
+ *
+ * If an allocation fails, returns NULL when r1 is fallible (see
+ * roaring_bitmap_set_fallible()), with the inputs left as they were; otherwise
+ * the program aborts.
  */
 roaring_bitmap_t *roaring_bitmap_and(const roaring_bitmap_t *r1,
                                      const roaring_bitmap_t *r2);

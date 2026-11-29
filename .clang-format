@@ -30,6 +30,8 @@ WhitespaceSensitiveMacros:
   - tolerate_none
   - assert_not_none
   - report_or_abort_if_none
+  - return_if_none_freeing
+  - return_if_none_freeing64
 
 IncludeBlocks: Regroup
 IncludeCategories:

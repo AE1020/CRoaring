@@ -597,9 +597,12 @@ double roaring64_bitmap_jaccard_index(const roaring64_bitmap_t *r1,
                                       const roaring64_bitmap_t *r2);
 
 /**
- * Computes the union between two bitmaps and returns new bitmap. The caller is
- * responsible for free-ing the result.
- * The returned pointer may be NULL in case of errors.
+ * Computes the union between two bitmaps and returns new bitmap. Free the
+ * result with `roaring64_bitmap_free()`.
+ *
+ * If an allocation fails, returns NULL when r1 is fallible (see
+ * `roaring64_bitmap_set_fallible()`), with the inputs left as they were;
+ * otherwise the program aborts.
  */
 roaring64_bitmap_t *roaring64_bitmap_or(const roaring64_bitmap_t *r1,
                                         const roaring64_bitmap_t *r2);

@@ -244,6 +244,17 @@ Fallible(bool) art_iterator_erase(art_iterator_t *iterator,
 Fallible(bool) art_reserve(art_t *art, uint64_t num_leaves);
 
 /**
+ * Makes room for the node one erase may need, so that the next `art_erase`
+ * or `art_iterator_erase` can't fail.  Allocates only when a node array is
+ * full, and only inner nodes: pointers to values (returned by `art_insert`
+ * and `art_find`, or held by iterators) stay valid.
+ *
+ * Returns none if the allocation fails, in which case the ART's contents are
+ * unchanged.
+ */
+Fallible(bool) art_reserve_erase(art_t *art);
+
+/**
  * Returns the number of leaves (key/value pairs) in the ART. This walks the
  * free list of leaves, so it is O(1) for an ART that has had no erasures or
  * that has been shrunken, and O(number of free leaf slots) otherwise.

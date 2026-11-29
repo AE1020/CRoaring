@@ -2079,6 +2079,21 @@ Fallible(bool) art_reserve(art_t *art, uint64_t num_leaves) {
     return art_grow_to(art, CROARING_ART_LEAF_TYPE, num_leaves);
 }
 
+Fallible(bool) art_reserve_erase(art_t *art) {
+    // An erase shrinks at most one node: a Node16, Node48 or Node256 into the
+    // next smaller type.  There can only be nodes of a type whose array has
+    // ever been allocated, so only those shrinks need room.
+    for (art_typecode_t t = CROARING_ART_NODE4_TYPE;
+         t < CROARING_ART_NODE256_TYPE; ++t) {
+        if (art->capacities[t + 1] > 0) {
+            return_if_none (
+                art_extend(art, t)
+            );
+        }
+    }
+    return true;
+}
+
 uint64_t art_num_leaves(const art_t *art) {
     uint64_t num_free = 0;
     for (uint64_t i = art->first_free[CROARING_ART_LEAF_TYPE];

@@ -741,18 +741,26 @@ roaring64_bitmap_t *roaring64_bitmap_copy(const roaring64_bitmap_t *r) {
     return result;
 }
 
-void roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
-                                const roaring64_bitmap_t *src) {
+// Returns none if an allocation fails, in which case dest is left valid and
+// empty.
+static Fallible(bool)
+    overwrite64_impl(roaring64_bitmap_t *dest, const roaring64_bitmap_t *src) {
     if (dest == src) {
-        return;
+        return true;
     }
 
     clear_contents(dest);
     // dest keeps its owner's fallible setting.
     dest->flags &= ROARING_FLAG_FALLIBLE;
-    abort_if_none (
-        copy_into_empty(dest, src)
+    return copy_into_empty(dest, src);
+}
+
+bool roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
+                                const roaring64_bitmap_t *src) {
+    report_or_abort_if_none (is_fallible64(dest),
+        overwrite64_impl(dest, src)
     );
+    return true;
 }
 
 /**

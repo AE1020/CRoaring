@@ -105,8 +105,12 @@ roaring64_bitmap_t *roaring64_bitmap_copy(const roaring64_bitmap_t *r);
  *
  * As with roaring64_bitmap_copy, dest may keep some of the free space that
  * removals left in src.
+ *
+ * Returns true on success.  If an allocation fails, a fallible dest (see
+ * `roaring64_bitmap_set_fallible()`) is left valid and empty, and false is
+ * returned; otherwise the program aborts.
  */
-void roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
+bool roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
                                 const roaring64_bitmap_t *src);
 
 /**

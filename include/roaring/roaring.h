@@ -373,7 +373,12 @@ roaring_bitmap_t *roaring_bitmap_or_many(size_t number,
 /**
  * Compute the union of 'number' bitmaps using a heap. This can sometimes be
  * faster than `roaring_bitmap_or_many() which uses a naive algorithm.
- * Caller is responsible for freeing the result.
+ * Free the result with `roaring_bitmap_free()`.
+ *
+ * If an allocation fails, returns NULL when the first bitmap is fallible (see
+ * roaring_bitmap_set_fallible()), with the inputs left as they were; otherwise
+ * the program aborts.  With no bitmaps there is no setting to read, so a new
+ * empty bitmap is returned, or NULL if that allocation fails.
  */
 roaring_bitmap_t *roaring_bitmap_or_many_heap(uint32_t number,
                                               const roaring_bitmap_t **rs);

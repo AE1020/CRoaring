@@ -53,6 +53,16 @@ static void pq_add_bitmap(roaring_pq_t *pq, roaring_bitmap_t *bitmap,
 
 static void pq_free(roaring_pq_t *pq) { roaring_free(pq); }
 
+// Frees the queue and the temporary bitmaps still in it.
+static void pq_free_with_temporaries(roaring_pq_t *pq) {
+    for (uint64_t i = 0; i < pq->size; i++) {
+        if (pq->elements[i].is_temporary) {
+            roaring_bitmap_free(pq->elements[i].bitmap);
+        }
+    }
+    pq_free(pq);
+}
+
 static void percolate_down(roaring_pq_t *pq, uint32_t i) {
     uint32_t size = (uint32_t)pq->size;
     uint32_t hsize = size >> 1;
@@ -76,10 +86,15 @@ static void percolate_down(roaring_pq_t *pq, uint32_t i) {
     pq->elements[i] = ai;
 }
 
-static roaring_pq_t *create_pq(const roaring_bitmap_t **arr, uint32_t length) {
+// Returns none if the allocation fails.
+static Fallible(roaring_pq_t *)
+    create_pq(const roaring_bitmap_t **arr, uint32_t length) {
     size_t alloc_size =
         sizeof(roaring_pq_t) + sizeof(roaring_pq_element_t) * length;
     roaring_pq_t *answer = (roaring_pq_t *)roaring_malloc(alloc_size);
+    if (answer == NULL) {
+        return nullptr;
+    }
     answer->elements = (roaring_pq_element_t *)(answer + 1);
     answer->size = length;
     for (uint32_t i = 0; i < length; i++) {
@@ -252,50 +267,97 @@ static Fallible(roaring_bitmap_t *)
  * a naive algorithm. Caller is responsible for freeing the
  * result.
  */
-roaring_bitmap_t *roaring_bitmap_or_many_heap(uint32_t number,
-                                              const roaring_bitmap_t **x) {
+// The queue never holds more than the `number` it starts with, so adding to
+// it never allocates.  Every temporary bitmap gets x[0]'s fallible setting,
+// so the in-place ORs on them report or abort as it says.
+//
+// Returns none if an allocation fails, in which case every temporary has been
+// freed and the inputs are as they were.
+static Fallible(roaring_bitmap_t *)
+    or_many_heap_impl(uint32_t number, const roaring_bitmap_t **x,
+                      bool fallible) {
     if (number == 0) {
         return roaring_bitmap_create();
     }
     if (number == 1) {
         return roaring_bitmap_copy(x[0]);
     }
-    roaring_pq_t *pq = create_pq(x, number);
+    roaring_pq_t *pq;
+    return_if_none (
+        pq = create_pq(x, number)
+    );
     while (pq->size > 1) {
         roaring_pq_element_t x1 = pq_poll(pq);
         roaring_pq_element_t x2 = pq_poll(pq);
 
         if (x1.is_temporary && x2.is_temporary) {
             roaring_bitmap_t *newb;
-            abort_if_none (
-                newb = lazy_or_from_lazy_inputs(x1.bitmap, x2.bitmap)
-            );
-            // should normally return a fresh new bitmap *except* that
-            // it can return x1.bitmap or x2.bitmap in degenerate cases
-            bool temporary = !((newb == x1.bitmap) && (newb == x2.bitmap));
-            pq_add_bitmap(pq, newb, temporary);
-        } else if (x2.is_temporary) {
-            roaring_bitmap_lazy_or_inplace(x2.bitmap, x1.bitmap, false);
-            x2.size = roaring_bitmap_portable_size_in_bytes(x2.bitmap);
-            pq_add(pq, &x2);
-        } else if (x1.is_temporary) {
-            roaring_bitmap_lazy_or_inplace(x1.bitmap, x2.bitmap, false);
-            x1.size = roaring_bitmap_portable_size_in_bytes(x1.bitmap);
-
-            pq_add(pq, &x1);
-        } else {
+            if (is_none(newb =
+                            lazy_or_from_lazy_inputs(x1.bitmap, x2.bitmap))) {
+                pq_free_with_temporaries(pq);  // x1 and x2 are already freed
+                return nullptr;
+            }
+            roaring_bitmap_set_fallible(newb, fallible);
+            pq_add_bitmap(pq, newb, true);
+        } else if (x1.is_temporary || x2.is_temporary) {
+            roaring_pq_element_t *tmp = x1.is_temporary ? &x1 : &x2;
+            const roaring_bitmap_t *other =
+                x1.is_temporary ? x2.bitmap : x1.bitmap;
+            if (!roaring_bitmap_lazy_or_inplace(tmp->bitmap, other, false)) {
+                roaring_bitmap_free(tmp->bitmap);
+                pq_free_with_temporaries(pq);
+                return nullptr;
+            }
+            tmp->size = roaring_bitmap_portable_size_in_bytes(tmp->bitmap);
+            pq_add(pq, tmp);
+        } else if (!fallible || roaring_bitmap_get_fallible(x1.bitmap)) {
+            // roaring_bitmap_lazy_or() reports or aborts as x1's setting
+            // says, which is right here: when x1 is fallible and this isn't,
+            // the NULL it reports is aborted on by the caller.
             roaring_bitmap_t *newb =
                 roaring_bitmap_lazy_or(x1.bitmap, x2.bitmap, false);
+            if (newb == NULL) {
+                pq_free_with_temporaries(pq);
+                return nullptr;
+            }
+            roaring_bitmap_set_fallible(newb, fallible);
+            pq_add_bitmap(pq, newb, true);
+        } else {
+            // lazy_or() would abort for a non-fallible x1, so copy x1 and OR
+            // x2 into the copy, which reports.  It is slower.
+            roaring_bitmap_t *newb = roaring_bitmap_copy(x1.bitmap);
+            if (newb == NULL) {
+                pq_free_with_temporaries(pq);
+                return nullptr;
+            }
+            roaring_bitmap_set_fallible(newb, fallible);
+            if (!roaring_bitmap_lazy_or_inplace(newb, x2.bitmap, false)) {
+                roaring_bitmap_free(newb);
+                pq_free_with_temporaries(pq);
+                return nullptr;
+            }
             pq_add_bitmap(pq, newb, true);
         }
     }
     roaring_pq_element_t X = pq_poll(pq);
     roaring_bitmap_t *answer = X.bitmap;
-    // The heap merges in size order, so take the setting of the first input
-    // explicitly (see roaring_bitmap_set_fallible()).
-    roaring_bitmap_set_fallible(answer, roaring_bitmap_get_fallible(x[0]));
-    roaring_bitmap_repair_after_lazy(answer);
     pq_free(pq);
+    roaring_bitmap_set_fallible(answer, fallible);
+    if (!roaring_bitmap_repair_after_lazy(answer)) {
+        roaring_bitmap_free(answer);
+        return nullptr;
+    }
+    return answer;
+}
+
+roaring_bitmap_t *roaring_bitmap_or_many_heap(uint32_t number,
+                                              const roaring_bitmap_t **x) {
+    // With no bitmaps there is no setting to read: return NULL, like create.
+    bool fallible = number == 0 || roaring_bitmap_get_fallible(x[0]);
+    roaring_bitmap_t *answer;
+    report_or_abort_if_none (fallible,
+        answer = or_many_heap_impl(number, x, fallible)
+    );
     return answer;
 }
 

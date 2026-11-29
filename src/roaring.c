@@ -1544,9 +1544,9 @@ static Fallible(bool) roaring_inplace_union_few(roaring_bitmap_t *x1,
 }
 
 // inplace or (modifies its first argument).
-void roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
+bool roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
                                const roaring_bitmap_t *r2) {
-    if (r1 == r2) return;
+    if (r1 == r2) return true;
     roaring_array_t *ra1 = &r1->high_low_container;
     const roaring_array_t *ra2 = &r2->high_low_container;
 
@@ -1554,18 +1554,20 @@ void roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
     int length1 = ra1->size;
     const int length2 = ra2->size;
 
-    if (0 == length2) return;
+    if (0 == length2) return true;
 
     if (0 == length1) {
-        roaring_bitmap_overwrite(r1, r2);
-        return;
+        report_or_abort_if_none (is_fallible(r1),
+            overwrite_impl(r1, r2)
+        );
+        return true;
     }
     // Merging would visit all the containers of x1.
     if ((int64_t)length2 * 32 < length1) {
-        abort_if_none (
+        report_or_abort_if_none (is_fallible(r1),
             roaring_inplace_union_few(r1, r2)
         );
-        return;
+        return true;
     }
     int pos1 = 0, pos2 = 0;
     uint8_t type1, type2;
@@ -1579,7 +1581,7 @@ void roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
                 container_t *c2 =
                     ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
                 container_t *c;
-                abort_if_none (
+                report_or_abort_if_none (is_fallible(r1),
                     c = ((type1 == SHARED_CONTAINER_TYPE)
                         ? container_or(c1, type1, c2, type2, &result_type)
                         : container_ior(c1, type1, c2, type2, &result_type))
@@ -1603,18 +1605,19 @@ void roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
 
         } else {  // s1 > s2
-            abort_if_none (
+            report_or_abort_if_none (is_fallible(r1),
                 roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
                                            ROARING_MERGE_OR)
             );
-            return;
+            return true;
         }
     }
     if (pos1 == length1) {
-        abort_if_none (
+        report_or_abort_if_none (is_fallible(r1),
             ra_append_copy_range(ra1, ra2, pos2, length2, is_cow(r2))
         );
     }
+    return true;
 }
 
 roaring_bitmap_t *roaring_bitmap_xor(const roaring_bitmap_t *r1,

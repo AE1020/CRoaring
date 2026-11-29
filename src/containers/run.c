@@ -755,7 +755,7 @@ int32_t run_container_write(const run_container_t *container, char *buf) {
 
 int32_t run_container_read(int32_t cardinality, run_container_t *container,
                            const char *buf) {
-    (void)cardinality;
+    NEEDFUL_UNUSED(cardinality);
     uint16_t cast_16;
     memcpy(&cast_16, buf, sizeof(uint16_t));
     container->n_runs = croaring_letoh16(cast_16);

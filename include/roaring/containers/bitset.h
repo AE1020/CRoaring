@@ -464,7 +464,7 @@ int32_t bitset_container_read(int32_t cardinality,
  */
 static inline int32_t bitset_container_size_in_bytes(
     const bitset_container_t *container) {
-    (void)container;
+    NEEDFUL_UNUSED(container);
     return BITSET_CONTAINER_SIZE_IN_WORDS * sizeof(uint64_t);
 }
 

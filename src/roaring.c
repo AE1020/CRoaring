@@ -3575,7 +3575,7 @@ roaring_bitmap_t *roaring_bitmap_portable_deserialize_frozen(const char *buf) {
     // There is therefore no correct in-place view of them here: refuse rather
     // than hand back a bitmap that silently reads byte-swapped values. Use
     // roaring_bitmap_portable_deserialize_safe(), which converts as it copies.
-    (void)buf;
+    NEEDFUL_UNUSED(buf);
     return NULL;
 #else
     char *start_of_buf = (char *)buf;

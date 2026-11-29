@@ -38,10 +38,10 @@ static inline void native_cpuid(unsigned int *eax, unsigned int *ebx,
                    : "=a"(*eax), "=b"(*ebx), "=c"(*ecx), "=d"(*edx)
                    : "0"(*eax), "2"(*ecx));
 #else
-    (void)eax;
-    (void)ebx;
-    (void)ecx;
-    (void)edx;
+    NEEDFUL_UNUSED(eax);
+    NEEDFUL_UNUSED(ebx);
+    NEEDFUL_UNUSED(ecx);
+    NEEDFUL_UNUSED(edx);
 #endif /* CROARING_INLINE_ASM */
 }
 
@@ -58,11 +58,11 @@ static inline void cpuinfo(int code, int *eax, int *ebx, int *ecx, int *edx) {
                      //:"%eax","%ebx","%ecx","%edx"// clobbered register
     );
 #else
-    (void)code;
-    (void)eax;
-    (void)ebx;
-    (void)ecx;
-    (void)edx;
+    NEEDFUL_UNUSED(code);
+    NEEDFUL_UNUSED(eax);
+    NEEDFUL_UNUSED(ebx);
+    NEEDFUL_UNUSED(ecx);
+    NEEDFUL_UNUSED(edx);
 #endif /* CROARING_INLINE_ASM */
 }
 

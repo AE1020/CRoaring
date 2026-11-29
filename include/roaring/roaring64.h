@@ -684,7 +684,8 @@ bool roaring64_bitmap_andnot_inplace(roaring64_bitmap_t *r1,
  * Compute the negation of the bitmap in the interval [min, max).
  * The number of negated values is `max - min`. Areas outside the range are
  * passed through unchanged.
- * The returned pointer may be NULL in case of errors.
+ *
+ * Fails as `roaring64_bitmap_flip_closed()` does.
  */
 roaring64_bitmap_t *roaring64_bitmap_flip(const roaring64_bitmap_t *r,
                                           uint64_t min, uint64_t max);
@@ -693,7 +694,10 @@ roaring64_bitmap_t *roaring64_bitmap_flip(const roaring64_bitmap_t *r,
  * Compute the negation of the bitmap in the interval [min, max].
  * The number of negated values is `max - min + 1`. Areas outside the range are
  * passed through unchanged.
- * The returned pointer may be NULL in case of errors.
+ *
+ * If an allocation fails, returns NULL when r1 is fallible (see
+ * `roaring64_bitmap_set_fallible()`), with the inputs left as they were;
+ * otherwise the program aborts.
  */
 roaring64_bitmap_t *roaring64_bitmap_flip_closed(const roaring64_bitmap_t *r,
                                                  uint64_t min, uint64_t max);

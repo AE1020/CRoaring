@@ -1410,17 +1410,20 @@ bool roaring64_bitmap_remove_bulk(roaring64_bitmap_t *r,
     return true;
 }
 
-void roaring64_bitmap_remove_many(roaring64_bitmap_t *r, size_t n_args,
+bool roaring64_bitmap_remove_many(roaring64_bitmap_t *r, size_t n_args,
                                   const uint64_t *vals) {
     if (n_args == 0) {
-        return;
+        return true;
     }
     const uint64_t *end = vals + n_args;
     roaring64_bulk_context_t context = needful_struct_0;
     for (const uint64_t *current_val = vals; current_val != end;
          current_val++) {
-        roaring64_bitmap_remove_bulk(r, &context, *current_val);
+        if (!roaring64_bitmap_remove_bulk(r, &context, *current_val)) {
+            return false;  // only on a fallible bitmap, which reports it
+        }
     }
+    return true;
 }
 
 // Returns none if an allocation fails, in which case r is unchanged.

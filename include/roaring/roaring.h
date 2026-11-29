@@ -123,19 +123,26 @@ bool roaring_bitmap_unshare(roaring_bitmap_t *r, bool *unshared);
  *
  * When setting this flag to false, if any containers are shared, they
  * are unshared (cloned) immediately.
+ *
+ * Setting it returns true.  If unsharing runs out of memory, a fallible bitmap
+ * (see roaring_bitmap_set_fallible()) keeps copy-on-write, since some of its
+ * containers are still shared, and false is returned; otherwise the program
+ * aborts.
  */
 inline bool roaring_bitmap_get_copy_on_write(const roaring_bitmap_t *r) {
     return r->high_low_container.flags & ROARING_FLAG_COW;
 }
-inline void roaring_bitmap_set_copy_on_write(roaring_bitmap_t *r, bool cow) {
+inline bool roaring_bitmap_set_copy_on_write(roaring_bitmap_t *r, bool cow) {
     if (cow) {
         r->high_low_container.flags |= ROARING_FLAG_COW;
     } else {
-        if (roaring_bitmap_get_copy_on_write(r)) {
-            roaring_unshare_all(r);
+        if (roaring_bitmap_get_copy_on_write(r) &&
+            !roaring_bitmap_unshare(r, NULL)) {
+            return false;  // some containers are still shared
         }
         r->high_low_container.flags &= ~ROARING_FLAG_COW;
     }
+    return true;
 }
 
 /*

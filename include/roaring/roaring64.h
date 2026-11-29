@@ -959,6 +959,7 @@ void roaring64_bitmap_to_uint64_array(const roaring64_bitmap_t *r,
 /**
  * Create an iterator object that can be used to iterate through the values.
  * Caller is responsible for calling `roaring64_iterator_free()`.
+ * Returns NULL if the allocation fails.
  *
  * The iterator is initialized. If there is a value, then this iterator points
  * to the first value and `roaring64_iterator_has_value()` returns true. The
@@ -969,6 +970,7 @@ roaring64_iterator_t *roaring64_iterator_create(const roaring64_bitmap_t *r);
 /**
  * Create an iterator object that can be used to iterate through the values.
  * Caller is responsible for calling `roaring64_iterator_free()`.
+ * Returns NULL if the allocation fails.
  *
  * The iterator is initialized. If there is a value, then this iterator points
  * to the last value and `roaring64_iterator_has_value()` returns true. The
@@ -994,6 +996,7 @@ void roaring64_iterator_reinit_last(const roaring64_bitmap_t *r,
 /**
  * Creates a copy of the iterator. Caller is responsible for calling
  * `roaring64_iterator_free()` on the resulting iterator.
+ * Returns NULL if the allocation fails.
  */
 roaring64_iterator_t *roaring64_iterator_copy(const roaring64_iterator_t *it);
 

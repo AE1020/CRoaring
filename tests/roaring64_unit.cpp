@@ -4948,6 +4948,26 @@ DEFINE_TEST(test_constructors_fail_cleanly) {
     buf.shrink_to_fit();
 }
 
+// Creating or copying an iterator makes one allocation: when it fails, the
+// call must return NULL and leak nothing.
+DEFINE_TEST(test_iterators_fail_cleanly) {
+    test_track_memory();
+    roaring64_bitmap_t* r = roaring64_bitmap_from_range(7, 1000, 3);
+    roaring64_iterator_t* it = roaring64_iterator_create(r);
+    assert_non_null(it);
+    test_fail_allocations(1, 1);
+    assert_null(roaring64_iterator_create(r));
+    test_fail_allocations(1, 1);
+    assert_null(roaring64_iterator_create_last(r));
+    test_fail_allocations(1, 1);
+    assert_null(roaring64_iterator_copy(it));
+    test_fail_allocations(0, 0);
+    roaring64_iterator_free(it);
+    roaring64_bitmap_free(r);
+    assert_int_equal(test_memory()->blocks, 0);
+    test_reset_memory_hook();
+}
+
 DEFINE_TEST(test_range_and_many_ops_fail_validly) {
     for (bitmap_op64_t op : {op_add_range, op_remove_range, op_flip_inplace,
                              op_add_many, op_remove_many}) {
@@ -5207,6 +5227,8 @@ int main() {
         cmocka_unit_test_teardown(test_value_preserving_ops_fail_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_constructors_fail_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_iterators_fail_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_add_bulk_context_survives_failure,
                                   test_reset_memory_hook_teardown),

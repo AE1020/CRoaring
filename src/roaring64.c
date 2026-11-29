@@ -4358,12 +4358,18 @@ void roaring64_bitmap_to_uint64_array(const roaring64_bitmap_t *r,
 
 roaring64_iterator_t *roaring64_iterator_create(const roaring64_bitmap_t *r) {
     roaring64_iterator_t *it = roaring_typed_malloc(roaring64_iterator_t);
+    if (it == NULL) {
+        return NULL;
+    }
     return roaring64_iterator_init_at(r, it, /*first=*/true);
 }
 
 roaring64_iterator_t *roaring64_iterator_create_last(
     const roaring64_bitmap_t *r) {
     roaring64_iterator_t *it = roaring_typed_malloc(roaring64_iterator_t);
+    if (it == NULL) {
+        return NULL;
+    }
     return roaring64_iterator_init_at(r, it, /*first=*/false);
 }
 
@@ -4379,6 +4385,9 @@ void roaring64_iterator_reinit_last(const roaring64_bitmap_t *r,
 
 roaring64_iterator_t *roaring64_iterator_copy(const roaring64_iterator_t *it) {
     roaring64_iterator_t *new_it = roaring_typed_malloc(roaring64_iterator_t);
+    if (new_it == NULL) {
+        return NULL;
+    }
     memcpy(new_it, it, sizeof(*it));
     return new_it;
 }

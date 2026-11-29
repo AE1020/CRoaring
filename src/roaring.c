@@ -2111,18 +2111,24 @@ bool roaring_bitmap_range_uint32_array(const roaring_bitmap_t *r, size_t offset,
 bool roaring_bitmap_run_optimize(roaring_bitmap_t *r) {
     roaring_array_t *ra = &r->high_low_container;
 
+    // Best effort: a container that can't be unshared or converted for lack of
+    // memory is left as it is, which never changes a value.
     bool answer = false;
     for (int i = 0; i < ra->size; i++) {
         uint8_t type_original, type_after;
-        abort_if_none (  // TODO: this introduces extra cloning!
-            ra_unshare_container_at_index(ra, (uint16_t)i)
-        );
+        // TODO: this introduces extra cloning!
+        if (is_none(ra_unshare_container_at_index(ra, (uint16_t)i))) {
+            answer |= get_container_type(ra->containers[i], ra->typecodes[i]) ==
+                      RUN_CONTAINER_TYPE;
+            continue;
+        }
         container_t *c =
             ra_get_container_at_index(ra, (uint16_t)i, &type_original);
         container_t *c1;
-        abort_if_none (
-            c1 = convert_run_optimize(c, type_original, &type_after)
-        );
+        if (is_none(c1 = convert_run_optimize(c, type_original, &type_after))) {
+            c1 = c;  // left as it was
+            type_after = type_original;
+        }
         if (type_after == RUN_CONTAINER_TYPE) {
             answer = true;
         }

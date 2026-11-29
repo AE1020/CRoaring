@@ -1131,8 +1131,10 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *x1,
  * range_end - range_start.
  * Areas outside the range are passed through unchanged.
  * Values of range_end beyond UINT32_MAX + 1 are treated as UINT32_MAX + 1.
+ *
+ * Returns what roaring_bitmap_flip_inplace_closed() does.
  */
-void roaring_bitmap_flip_inplace(roaring_bitmap_t *r1, uint64_t range_start,
+bool roaring_bitmap_flip_inplace(roaring_bitmap_t *r1, uint64_t range_start,
                                  uint64_t range_end);
 
 /**
@@ -1140,8 +1142,13 @@ void roaring_bitmap_flip_inplace(roaring_bitmap_t *r1, uint64_t range_start,
  * interval: [range_start, range_end]. The number of negated values is
  * range_end - range_start + 1.
  * Areas outside the range are passed through unchanged.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * roaring_bitmap_set_fallible()) is left valid, with the range only partly
+ * negated (outside it nothing changes), and false is returned; otherwise the
+ * program aborts.
  */
-void roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
+bool roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
                                         uint32_t range_start,
                                         uint32_t range_end);
 

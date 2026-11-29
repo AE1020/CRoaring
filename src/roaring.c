@@ -2873,23 +2873,23 @@ roaring_bitmap_t *roaring_bitmap_flip_closed(const roaring_bitmap_t *r1,
     return r;
 }
 
-void roaring_bitmap_flip_inplace(roaring_bitmap_t *r1, uint64_t range_start,
+bool roaring_bitmap_flip_inplace(roaring_bitmap_t *r1, uint64_t range_start,
                                  uint64_t range_end) {
     if (range_end > (uint64_t)UINT32_MAX + 1) {
         range_end = (uint64_t)UINT32_MAX + 1;
     }
     if (range_start >= range_end) {
-        return;
+        return true;
     }
-    roaring_bitmap_flip_inplace_closed(r1, (uint32_t)range_start,
-                                       (uint32_t)(range_end - 1));
+    return roaring_bitmap_flip_inplace_closed(r1, (uint32_t)range_start,
+                                              (uint32_t)(range_end - 1));
 }
 
-void roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
+bool roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
                                         uint32_t range_start,
                                         uint32_t range_end) {
     if (range_start > range_end) {
-        return;  // empty range
+        return true;  // empty range
     }
 
     roaring_array_t *ra1 = &r1->high_low_container;
@@ -2900,14 +2900,14 @@ void roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
     const uint16_t lb_end = (uint16_t)range_end;
 
     if (hb_start == hb_end) {
-        abort_if_none (
+        report_or_abort_if_none (is_fallible(r1),
             inplace_flip_container(ra1, hb_start, lb_start, lb_end)
         );
     } else {
         // start and end containers are distinct
         if (lb_start > 0) {
             // handle first (partial) container
-            abort_if_none (
+            report_or_abort_if_none (is_fallible(r1),
                 inplace_flip_container(ra1, hb_start, lb_start, 0xFFFF)
             );
             ++hb_start;  // for the full containers.  Can't wrap.
@@ -2916,18 +2916,19 @@ void roaring_bitmap_flip_inplace_closed(roaring_bitmap_t *r1,
         if (lb_end != 0xFFFF) --hb_end;
 
         for (uint32_t hb = hb_start; hb <= hb_end; ++hb) {
-            abort_if_none (
+            report_or_abort_if_none (is_fallible(r1),
                 inplace_fully_flip_container(ra1, (uint16_t)hb)
             );
         }
         // handle a partial final container
         if (lb_end != 0xFFFF) {
-            abort_if_none (
+            report_or_abort_if_none (is_fallible(r1),
                 inplace_flip_container(ra1, hb_end + 1, 0, lb_end)
             );
             ++hb_end;
         }
     }
+    return true;
 }
 
 // Takes ownership of c.  Returns none if an allocation fails, in which case

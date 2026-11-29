@@ -363,9 +363,13 @@ bool roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
 
 /**
  * Compute the union of 'number' bitmaps.
- * Caller is responsible for freeing the result.
+ * Free the result with `roaring_bitmap_free()`.
  * See also `roaring_bitmap_or_many_heap()`
- * The returned pointer may be NULL in case of errors.
+ *
+ * If an allocation fails, returns NULL when the first bitmap is fallible (see
+ * roaring_bitmap_set_fallible()), with the inputs left as they were; otherwise
+ * the program aborts.  With no bitmaps there is no setting to read, so a new
+ * empty bitmap is returned, or NULL if that allocation fails.
  */
 roaring_bitmap_t *roaring_bitmap_or_many(size_t number,
                                          const roaring_bitmap_t **rs);

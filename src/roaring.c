@@ -2180,22 +2180,26 @@ size_t roaring_bitmap_shrink_to_fit(roaring_bitmap_t *r) {
  *  Remove run-length encoding even when it is more space efficient
  *  return whether a change was applied
  */
-bool roaring_bitmap_remove_run_compression(roaring_bitmap_t *r) {
+// Sets `*changed` to whether any container was converted, also on failure.
+//
+// Returns none if an allocation fails, in which case r keeps its values, with
+// only some of its run containers converted.
+static Fallible(bool)
+    erase_run_compression_impl(roaring_bitmap_t *r, bool *changed) {
     roaring_array_t *ra = &r->high_low_container;
 
-    bool answer = false;
+    *changed = false;
     for (int i = 0; i < ra->size; i++) {
         uint8_t type_original, type_after;
         container_t *c =
             ra_get_container_at_index(ra, (uint16_t)i, &type_original);
         if (get_container_type(c, type_original) == RUN_CONTAINER_TYPE) {
-            answer = true;
             if (type_original == SHARED_CONTAINER_TYPE) {
                 run_container_t *truec =
                     downcast cast(shared_container_t *, c)->container;
                 int32_t card = run_container_cardinality(truec);
                 container_t *c1;
-                abort_if_none (
+                return_if_none (
                     c1 = convert_to_bitset_or_array_container(
                             truec, card, &type_after)
                 );
@@ -2205,16 +2209,36 @@ bool roaring_bitmap_remove_run_compression(roaring_bitmap_t *r) {
             } else {
                 int32_t card = run_container_cardinality(downcast c);
                 container_t *c1;
-                abort_if_none (
+                return_if_none (
                     c1 = convert_to_bitset_or_array_container(
                             downcast c, card, &type_after)
                 );
                 run_container_free(downcast c);
                 ra_set_container_at_index(ra, i, c1, type_after);
             }
+            *changed = true;
         }
     }
-    return answer;
+    return true;
+}
+
+bool roaring_bitmap_remove_run_compression(roaring_bitmap_t *r) {
+    bool changed;
+    abort_if_none (  // false already means "no runs": see erase_...()
+        erase_run_compression_impl(r, &changed)
+    );
+    return changed;
+}
+
+bool roaring_bitmap_erase_run_compression(roaring_bitmap_t *r, bool *changed) {
+    bool changed_local;
+    if (changed == NULL) {
+        changed = &changed_local;
+    }
+    report_or_abort_if_none (is_fallible(r),
+        erase_run_compression_impl(r, changed)
+    );
+    return true;
 }
 
 size_t roaring_bitmap_serialize(const roaring_bitmap_t *r, char *buf) {

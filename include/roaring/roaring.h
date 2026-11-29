@@ -762,8 +762,23 @@ bool roaring_bitmap_range_uint32_array(const roaring_bitmap_t *r, size_t offset,
 /**
  * Remove run-length encoding even when it is more space efficient.
  * Return whether a change was applied.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever roaring_bitmap_set_fallible() says.
+ * roaring_bitmap_erase_run_compression() does the same and can report it.
  */
 bool roaring_bitmap_remove_run_compression(roaring_bitmap_t *r);
+
+/**
+ * Remove run-length encoding even when it is more space efficient, setting
+ * `*changed` (if not NULL) to whether a change was applied.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * roaring_bitmap_set_fallible()) keeps its values with only some of its runs
+ * converted (`*changed` says whether any was), and false is returned; otherwise
+ * the program aborts.
+ */
+bool roaring_bitmap_erase_run_compression(roaring_bitmap_t *r, bool *changed);
 
 /**
  * Convert array and bitmap containers to run containers when it is more

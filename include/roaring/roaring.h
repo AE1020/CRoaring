@@ -1099,8 +1099,13 @@ bool roaring_bitmap_lazy_or_inplace(roaring_bitmap_t *r1,
  *
  * Execute maintenance on a bitmap created from `roaring_bitmap_lazy_or()`
  * or modified with `roaring_bitmap_lazy_or_inplace()`.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * roaring_bitmap_set_fallible()) keeps its values but is only partly repaired,
+ * so it still needs this call, and false is returned; otherwise the program
+ * aborts.
  */
-void roaring_bitmap_repair_after_lazy(roaring_bitmap_t *r1);
+bool roaring_bitmap_repair_after_lazy(roaring_bitmap_t *r1);
 
 /**
  * Computes the symmetric difference between two bitmaps and returns new bitmap.

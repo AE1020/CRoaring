@@ -3459,24 +3459,25 @@ bool roaring_bitmap_lazy_xor_inplace(roaring_bitmap_t *r1,
     return true;
 }
 
-void roaring_bitmap_repair_after_lazy(roaring_bitmap_t *r) {
+bool roaring_bitmap_repair_after_lazy(roaring_bitmap_t *r) {
     roaring_array_t *ra = &r->high_low_container;
 
     for (int i = 0; i < ra->size; ++i) {
         // !!! unnecessary cloning
-        abort_if_none (
+        report_or_abort_if_none (is_fallible(r),
             ra_unshare_container_at_index(ra, (uint16_t)i)
         );
         const uint8_t old_type = ra->typecodes[i];
         container_t *old_c = ra->containers[i];
         uint8_t new_type = old_type;
         container_t *new_c;
-        abort_if_none (
+        report_or_abort_if_none (is_fallible(r),
             new_c = container_repair_after_lazy(old_c, &new_type)
         );
         ra->containers[i] = new_c;
         ra->typecodes[i] = new_type;
     }
+    return true;
 }
 
 /**

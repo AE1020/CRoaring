@@ -613,8 +613,12 @@ uint64_t roaring64_bitmap_xor_cardinality(const roaring64_bitmap_t *r1,
 /**
  * In-place version of `roaring64_bitmap_xor()`, modifies `r1` (emptied when
  * `r1 == r2`).
+ *
+ * Returns true on success.  If an allocation fails, a fallible r1 (see
+ * `roaring64_bitmap_set_fallible()`) is left valid, with only some of the
+ * values of r2 toggled, and false is returned; otherwise the program aborts.
  */
-void roaring64_bitmap_xor_inplace(roaring64_bitmap_t *r1,
+bool roaring64_bitmap_xor_inplace(roaring64_bitmap_t *r1,
                                   const roaring64_bitmap_t *r2);
 
 /**

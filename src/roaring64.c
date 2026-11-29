@@ -550,6 +550,9 @@ static inline roaring64_iterator_t *roaring64_iterator_init_at(
 
 roaring64_bitmap_t *roaring64_bitmap_create(void) {
     roaring64_bitmap_t *r = roaring_typed_malloc(roaring64_bitmap_t);
+    if (r == NULL) {
+        return NULL;
+    }
     art_init_cleared(&r->art);
     r->flags = 0;
     r->capacity = 0;

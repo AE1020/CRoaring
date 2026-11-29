@@ -63,7 +63,7 @@ typedef struct roaring64_bulk_context_s {
 /**
  * Dynamically allocates a new bitmap (initially empty).
  * Client is responsible for calling `roaring64_bitmap_free()`.
- * The returned pointer may be NULL in case of errors.
+ * Returns NULL if the allocation fails.
  */
 roaring64_bitmap_t *roaring64_bitmap_create(void);
 void roaring64_bitmap_free(roaring64_bitmap_t *r);

@@ -4464,6 +4464,21 @@ bool op_add(roaring64_bitmap_t* r, uint64_t x) {
     return roaring64_bitmap_add(r, x);
 }
 
+DEFINE_TEST(test_clear_allocates_nothing) {
+    test_track_memory();
+    roaring64_bitmap_t* r = make_fallible_test_bitmap();
+    test_fail_allocations(1, SIZE_MAX);
+    roaring64_bitmap_clear(r);
+    assert_int_equal(test_memory()->allocations, 0);
+    test_fail_allocations(0, 0);
+    assert_true(roaring64_bitmap_is_empty(r));
+    assert_r64_valid(r);
+    roaring64_bitmap_add(r, 1ULL << 40);  // still usable
+    assert_true(roaring64_bitmap_contains(r, 1ULL << 40));
+    roaring64_bitmap_free(r);
+    assert_int_equal(test_memory()->blocks, 0);
+}
+
 DEFINE_TEST(test_add_fails_cleanly) {
     for (uint64_t x : test_values64) {
         check_value_op_fails_cleanly(op_add, x);
@@ -4694,6 +4709,8 @@ int main() {
         cmocka_unit_test(test_iteration_order_unsigned),
         cmocka_unit_test(test_fallible_flag),
         cmocka_unit_test(test_fallible_inherited),
+        cmocka_unit_test_teardown(test_clear_allocates_nothing,
+                                  test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_add_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_insert_fails_cleanly,

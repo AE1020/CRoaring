@@ -267,23 +267,44 @@ bool roaring_bitmap_contains_bulk(const roaring_bitmap_t *r,
 }
 
 roaring_bitmap_t *roaring_bitmap_of_ptr(size_t n_args, const uint32_t *vals) {
+    // With no bitmap to take a setting from, it reports a failed allocation
+    // as NULL, like roaring_bitmap_create(): r is fallible while it is built.
     roaring_bitmap_t *r = roaring_bitmap_create();
-    roaring_bitmap_add_many(r, n_args, vals);
+    if (r == NULL) {
+        return NULL;
+    }
+    roaring_bitmap_set_fallible(r, true);
+    if (!roaring_bitmap_add_many(r, n_args, vals)) {
+        roaring_bitmap_free(r);
+        return NULL;
+    }
+    roaring_bitmap_set_fallible(r, false);
     return r;
 }
 
 roaring_bitmap_t *roaring_bitmap_of(size_t n_args, ...) {
     // todo: could be greatly optimized but we do not expect this call to ever
     // include long lists
+    // Like roaring_bitmap_of_ptr(): NULL if an allocation fails.
     roaring_bitmap_t *r = roaring_bitmap_create();
+    if (r == NULL) {
+        return NULL;
+    }
+    roaring_bitmap_set_fallible(r, true);
     roaring_bulk_context_t context = needful_struct_0;
+    bool ok = true;
     va_list ap;
     va_start(ap, n_args);
-    for (size_t i = 0; i < n_args; i++) {
+    for (size_t i = 0; ok && i < n_args; i++) {
         uint32_t val = va_arg(ap, uint32_t);
-        roaring_bitmap_add_bulk(r, &context, val);
+        ok = roaring_bitmap_add_bulk(r, &context, val);
     }
     va_end(ap);
+    if (!ok) {
+        roaring_bitmap_free(r);
+        return NULL;
+    }
+    roaring_bitmap_set_fallible(r, false);
     return r;
 }
 

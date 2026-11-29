@@ -81,7 +81,7 @@ roaring_bitmap_t *roaring_bitmap_from_range(uint64_t min, uint64_t max,
 
 /**
  * Creates a new bitmap from a pointer of uint32_t integers
- * The returned pointer may be NULL in case of errors.
+ * Returns NULL if an allocation fails.
  */
 roaring_bitmap_t *roaring_bitmap_of_ptr(size_t n_args, const uint32_t *vals);
 
@@ -188,6 +188,7 @@ void roaring_bitmap_printf_describe(const roaring_bitmap_t *r);
 
 /**
  * Creates a new bitmap from a list of uint32_t integers
+ * Returns NULL if an allocation fails.
  *
  * This function is deprecated, use `roaring_bitmap_from` instead, which
  * doesn't require the number of elements to be passed in.

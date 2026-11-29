@@ -1650,13 +1650,16 @@ bool roaring64_bitmap_run_optimize(roaring64_bitmap_t *r) {
         leaf_t *leaf = (leaf_t *)it.value;
         uint8_t new_typecode;
         // We don't need to free the existing container if a new one was
-        // created, convert_run_optimize does that internally.
+        // created, convert_run_optimize does that internally.  Best effort:
+        // one it can't convert for lack of memory is left as it was.
         container_t *new_container;
-        abort_if_none (
-            new_container = convert_run_optimize(
-                get_container(r, *leaf), get_typecode(*leaf), &new_typecode)
-        );
-        replace_container(r, leaf, new_container, new_typecode);
+        if (!is_none(new_container = convert_run_optimize(
+                         get_container(r, *leaf), get_typecode(*leaf),
+                         &new_typecode))) {
+            replace_container(r, leaf, new_container, new_typecode);
+        } else {
+            new_typecode = get_typecode(*leaf);
+        }
         has_run_container |= new_typecode == RUN_CONTAINER_TYPE;
         art_iterator_next(&it);
     }

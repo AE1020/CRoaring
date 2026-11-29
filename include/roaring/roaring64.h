@@ -467,6 +467,10 @@ bool roaring64_bitmap_remove_run_compression(roaring64_bitmap_t *r);
  * modifications recovers that space.
  *
  * Returns true if the result has at least one run container.
+ *
+ * This never fails: if an allocation fails, the containers it couldn't
+ * convert are left as they are (their values never change), and the result
+ * still says whether there is a run container.
  */
 bool roaring64_bitmap_run_optimize(roaring64_bitmap_t *r);
 

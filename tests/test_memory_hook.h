@@ -66,12 +66,12 @@ static inline int test_reset_memory_hook_teardown(void **state) {
 }
 
 // What the tracking allocator holds, so a test reads what a call gave back.
-// Aligned blocks are the C library's and not counted.
 typedef struct {
     size_t blocks;
     size_t bytes;
-    // Malloc, calloc and realloc calls since test_fail_allocations; those
-    // numbered failing_first to failing_last, from 1, fail.
+    // Malloc, calloc, realloc and aligned malloc calls since
+    // test_fail_allocations; those numbered failing_first to failing_last,
+    // from 1, fail.
     size_t allocations;
     size_t failing_first;
     size_t failing_last;
@@ -135,6 +135,41 @@ static inline void test_tracking_free(void *p) {
     free(h);
 }
 
+// An aligned block keeps its size, and how far it starts into what the C
+// library allocated, just before it.  That gap is a multiple of the
+// alignment and of 16, so the header fits and the block stays aligned.
+typedef union {
+    struct {
+        size_t size;
+        size_t offset;
+    } s;
+    unsigned char padding[16];
+} test_aligned_header_t;
+
+static inline void *test_tracking_aligned_malloc(size_t alignment,
+                                                 size_t size) {
+    if (test_allocation_fails()) return NULL;
+    size_t offset = alignment < sizeof(test_aligned_header_t)
+                        ? sizeof(test_aligned_header_t)
+                        : alignment;
+    char *base = (char *)test_aligned_malloc(offset, offset + size);
+    if (base == NULL) return NULL;
+    test_aligned_header_t *h = (test_aligned_header_t *)(base + offset) - 1;
+    h->s.size = size;
+    h->s.offset = offset;
+    test_memory()->blocks++;
+    test_memory()->bytes += size;
+    return base + offset;
+}
+
+static inline void test_tracking_aligned_free(void *p) {
+    if (p == NULL) return;
+    test_aligned_header_t *h = (test_aligned_header_t *)p - 1;
+    test_memory()->blocks--;
+    test_memory()->bytes -= h->s.size;
+    test_aligned_free((char *)p - h->s.offset);
+}
+
 // Fails the allocations numbered first to last, from 1, after this call;
 // (0, 0) fails none.
 static inline void test_fail_allocations(size_t first, size_t last) {
@@ -151,8 +186,11 @@ static inline void test_track_memory(void) {
     m->blocks = 0;
     m->bytes = 0;
     test_fail_allocations(0, 0);
-    test_set_memory_hook(test_tracking_malloc, test_tracking_realloc,
-                         test_tracking_calloc, test_tracking_free);
+    roaring_memory_t hooks = {
+        test_tracking_malloc,         test_tracking_realloc,
+        test_tracking_calloc,         test_tracking_free,
+        test_tracking_aligned_malloc, test_tracking_aligned_free};
+    roaring_init_memory_hook(hooks);
 }
 
 #endif  // TESTS_TEST_MEMORY_HOOK_H_

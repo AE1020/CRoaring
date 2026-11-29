@@ -654,8 +654,11 @@ bool roaring64_bitmap_xor_inplace(roaring64_bitmap_t *r1,
 
 /**
  * Computes the difference (andnot) between two bitmaps and returns a new
- * bitmap. The caller is responsible for free-ing the result.
- * The returned pointer may be NULL in case of errors.
+ * bitmap. Free the result with `roaring64_bitmap_free()`.
+ *
+ * If an allocation fails, returns NULL when r1 is fallible (see
+ * `roaring64_bitmap_set_fallible()`), with the inputs left as they were;
+ * otherwise the program aborts.
  */
 roaring64_bitmap_t *roaring64_bitmap_andnot(const roaring64_bitmap_t *r1,
                                             const roaring64_bitmap_t *r2);

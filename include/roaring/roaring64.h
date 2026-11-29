@@ -540,15 +540,17 @@ bool roaring64_bitmap_is_strict_subset(const roaring64_bitmap_t *r1,
                                        const roaring64_bitmap_t *r2);
 
 /**
- * Computes the intersection between two bitmaps and returns new bitmap. The
- * caller is responsible for free-ing the result.
+ * Computes the intersection between two bitmaps and returns new bitmap. Free
+ * the result with `roaring64_bitmap_free()`.
  *
  * Performance hint: if you are computing the intersection between several
  * bitmaps, two-by-two, it is best to start with the smallest bitmaps. You may
  * also rely on roaring64_bitmap_and_inplace to avoid creating many temporary
  * bitmaps.
  *
- * The returned pointer may be NULL in case of errors.
+ * If an allocation fails, returns NULL when r1 is fallible (see
+ * `roaring64_bitmap_set_fallible()`), with the inputs left as they were;
+ * otherwise the program aborts.
  */
 roaring64_bitmap_t *roaring64_bitmap_and(const roaring64_bitmap_t *r1,
                                          const roaring64_bitmap_t *r2);

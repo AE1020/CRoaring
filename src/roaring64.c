@@ -450,6 +450,28 @@ static void remove_container(roaring64_bitmap_t *r, leaf_t leaf) {
     free_index(r, get_index(leaf));
 }
 
+// Gives the container a slot and a leaf under `high48`, which no leaf has yet,
+// and returns the leaf: for a container made for a bitmap being built.
+//
+// Returns none if an allocation fails, in which case the container has been
+// freed.
+static Fallible(leaf_t *)
+    insert_container_or_free(roaring64_bitmap_t *r, const uint8_t *high48,
+                             container_t *container, uint8_t typecode) {
+    leaf_t leaf;
+    if (is_none(leaf = add_container(r, container, typecode))) {
+        container_free(container, typecode);
+        return nullptr;
+    }
+    art_val_t *val;
+    if (is_none(val = art_insert(&r->art, high48, (art_val_t)leaf))) {
+        remove_container(r, leaf);
+        container_free(container, typecode);
+        return nullptr;
+    }
+    return (leaf_t *)val;
+}
+
 // Copies the container referenced by `leaf` from `r1` to `r2`.
 //
 // Returns none if an allocation fails, in which case `r2` is unchanged.
@@ -2014,9 +2036,15 @@ bool roaring64_bitmap_is_strict_subset(const roaring64_bitmap_t *r1,
            roaring64_bitmap_is_subset(r1, r2);
 }
 
-roaring64_bitmap_t *roaring64_bitmap_and(const roaring64_bitmap_t *r1,
-                                         const roaring64_bitmap_t *r2) {
+// Returns none if an allocation fails, in which case the inputs are as they
+// were.
+static Fallible(roaring64_bitmap_t *)
+    roaring64_bitmap_and_impl(const roaring64_bitmap_t *r1,
+                              const roaring64_bitmap_t *r2) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
+    if (result == NULL) {
+        return nullptr;
+    }
     inherit_fallible64(result, r1);
 
     art_iterator_t it1 = art_init_iterator((art_t *)&r1->art, /*first=*/true);
@@ -2034,20 +2062,16 @@ roaring64_bitmap_t *roaring64_bitmap_and(const roaring64_bitmap_t *r1,
             leaf_t leaf2 = (leaf_t)*it2.value;
             uint8_t result_typecode;
             container_t *result_container;
-            abort_if_none (
+            return_if_none_freeing64 (result,
                 result_container = container_and(get_container(r1, leaf1),
                             get_typecode(leaf1), get_container(r2, leaf2),
                             get_typecode(leaf2), &result_typecode)
             );
             if (container_nonzero_cardinality(result_container,
                                               result_typecode)) {
-                leaf_t result_leaf;
-                abort_if_none (
-                    result_leaf = add_container(result, result_container,
-                                                result_typecode)
-                );
-                abort_if_none (
-                    art_insert(&result->art, it1.key, (art_val_t)result_leaf)
+                return_if_none_freeing64 (result,
+                    insert_container_or_free(
+                        result, it1.key, result_container, result_typecode)
                 );
             } else {
                 container_free(result_container, result_typecode);
@@ -2062,6 +2086,15 @@ roaring64_bitmap_t *roaring64_bitmap_and(const roaring64_bitmap_t *r1,
             art_iterator_lower_bound(&it2, it1.key);
         }
     }
+    return result;
+}
+
+roaring64_bitmap_t *roaring64_bitmap_and(const roaring64_bitmap_t *r1,
+                                         const roaring64_bitmap_t *r2) {
+    roaring64_bitmap_t *result;
+    report_or_abort_if_none (is_fallible64(r1),
+        result = roaring64_bitmap_and_impl(r1, r2)
+    );
     return result;
 }
 

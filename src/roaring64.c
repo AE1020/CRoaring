@@ -961,7 +961,7 @@ bool roaring64_bitmap_insert(roaring64_bitmap_t *r, uint64_t val,
     return true;
 }
 
-void roaring64_bitmap_add_bulk(roaring64_bitmap_t *r,
+bool roaring64_bitmap_add_bulk(roaring64_bitmap_t *r,
                                roaring64_bulk_context_t *context,
                                uint64_t val) {
     uint8_t high48[ART_KEY_BYTES];
@@ -973,7 +973,7 @@ void roaring64_bitmap_add_bulk(roaring64_bitmap_t *r,
         container_t *container1 = get_container(r, *leaf);
         uint8_t typecode2;
         container_t *container2;
-        abort_if_none (
+        report_or_abort_if_none (is_fallible64(r),
             container2 = container_add(container1, low16, typecode1, &typecode2)
         );
         if (container2 != container1) {
@@ -984,12 +984,15 @@ void roaring64_bitmap_add_bulk(roaring64_bitmap_t *r,
         // We're not positioned anywhere yet or the high bits of the key
         // differ.
         leaf = (leaf_t *)art_find(&r->art, high48);
-        abort_if_none (
-            context->leaf =
-                containerptr_roaring64_bitmap_add(r, high48, low16, leaf)
+        context->leaf = NULL;  // a failed ART insert may move the leaves
+        leaf_t *new_leaf;
+        report_or_abort_if_none (is_fallible64(r),
+            new_leaf = containerptr_roaring64_bitmap_add(r, high48, low16, leaf)
         );
+        context->leaf = new_leaf;
         memcpy(context->high_bytes, high48, ART_KEY_BYTES);
     }
+    return true;
 }
 
 void roaring64_bitmap_add_many(roaring64_bitmap_t *r, size_t n_args,

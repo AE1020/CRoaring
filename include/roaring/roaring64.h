@@ -214,8 +214,13 @@ bool roaring64_bitmap_insert(roaring64_bitmap_t *r, uint64_t val,
  *
  * In order to exploit this optimization, the caller should call this function
  * with values with the same high 48 bits of the value consecutively.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * `roaring64_bitmap_set_fallible()`) is left as it was, `context` is either
+ * left as it was or reset (so the context stays usable), and false is
+ * returned; otherwise the program aborts.
  */
-void roaring64_bitmap_add_bulk(roaring64_bitmap_t *r,
+bool roaring64_bitmap_add_bulk(roaring64_bitmap_t *r,
                                roaring64_bulk_context_t *context, uint64_t val);
 
 /**

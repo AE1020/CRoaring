@@ -4523,6 +4523,47 @@ DEFINE_TEST(test_insert_fails_cleanly) {
     }
 }
 
+// A failed add_bulk() leaves the context usable (see its comment), so the next
+// call with the context's key must work.  Adding a value under a new key can
+// fail after the ART's leaf array has had to grow, moving the leaf the context
+// points to; trying each number of existing keys fills the leaf array at some
+// point.
+DEFINE_TEST(test_add_bulk_context_survives_failure) {
+    test_track_memory();
+    for (uint64_t keys = 1; keys <= 40; keys++) {
+        for (size_t n = 1;; n++) {
+            roaring64_bitmap_t* r = roaring64_bitmap_create();
+            roaring64_bitmap_set_fallible(r, true);
+            roaring64_bulk_context_t context{};
+            for (uint64_t k = 0; k < keys; k++) {
+                assert_true(roaring64_bitmap_add_bulk(r, &context, k << 16));
+            }
+
+            test_fail_allocations(n, n);
+            bool ok = roaring64_bitmap_add_bulk(r, &context, keys << 16);
+            size_t made = test_memory()->allocations;
+            test_fail_allocations(0, 0);
+
+            uint64_t again = ((keys - 1) << 16) + 1;
+            if (ok) {
+                again = (keys << 16) + 1;
+            }
+            assert_true(roaring64_bitmap_add_bulk(r, &context, again));
+            assert_r64_valid(r);
+            assert_true(roaring64_bitmap_contains(r, again));
+            assert_int_equal(roaring64_bitmap_get_cardinality(r),
+                             keys + (ok ? 2 : 1));
+            roaring64_bitmap_free(r);
+            assert_int_equal(test_memory()->blocks, 0);
+            if (made < n) {
+                assert_true(ok);
+                break;  // every allocation it makes has been failed once
+            }
+        }
+    }
+    test_reset_memory_hook();
+}
+
 // Adding isolated values to a run container must not fragment it into more
 // runs than a bitset is worth: it converts on its own, so the bitmap stays
 // compact. run_optimize then returns false and preserves equality.
@@ -4718,6 +4759,8 @@ int main() {
         cmocka_unit_test_teardown(test_remove_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_erase_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_add_bulk_context_survives_failure,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_run_optimize_recovers_space),
         cmocka_unit_test_teardown(test_untracked_holes,

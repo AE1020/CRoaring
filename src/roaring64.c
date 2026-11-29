@@ -3039,13 +3039,53 @@ bool roaring64_bitmap_flip_closed_inplace(roaring64_bitmap_t *r, uint64_t min,
     return true;
 }
 
-roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
-    const roaring64_bitmap_t *r, bool positive, uint64_t offset) {
+// Puts `lo`, the low part of a container shifted to key k, into `answer`:
+// merged into the container at prev_hi_leaf if that has key k, otherwise
+// under a new leaf.  `lo` is consumed either way.
+//
+// Returns none if an allocation fails, in which case `answer` is still valid.
+static Fallible(bool)
+    add_offset_insert_lo(roaring64_bitmap_t *answer, leaf_t *prev_hi_leaf,
+                         int64_t prev_hi_k, int64_t k, container_t *lo,
+                         uint8_t typecode) {
+    if (prev_hi_leaf == NULL || prev_hi_k != k) {
+        uint8_t lo_high48[ART_KEY_BYTES];
+        split_key((uint64_t)k << 16, lo_high48);
+        return_if_none (
+            insert_container_or_free(answer, lo_high48, lo, typecode)
+        );
+        return true;
+    }
+    uint8_t existing_type = get_typecode(*prev_hi_leaf);
+    container_t *existing_c = get_container(answer, *prev_hi_leaf);
+    uint8_t merged_type;
+    container_t *merged_c;
+    if (is_none(merged_c = container_ior(existing_c, existing_type, lo,
+                                         typecode, &merged_type))) {
+        container_free(lo, typecode);
+        return false;
+    }
+    if (merged_c != existing_c) {
+        container_free(existing_c, existing_type);
+    }
+    replace_container(answer, prev_hi_leaf, merged_c, merged_type);
+    container_free(lo, typecode);
+    return true;
+}
+
+// Returns none if an allocation fails, in which case the inputs are as they
+// were.
+static Fallible(roaring64_bitmap_t *)
+    roaring64_bitmap_add_offset_signed_impl(const roaring64_bitmap_t *r,
+                                            bool positive, uint64_t offset) {
     if (offset == 0) {
         return roaring64_bitmap_copy(r);
     }
 
     roaring64_bitmap_t *answer = roaring64_bitmap_create();
+    if (answer == NULL) {
+        return nullptr;
+    }
     inherit_fallible64(answer, r);
 
     // Decompose the offset into a signed container-level shift and an
@@ -3079,16 +3119,13 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
                 split_key((uint64_t)k << 16, new_high48);
                 uint8_t typecode = get_typecode(leaf);
                 container_t *container;
-                abort_if_none (
+                return_if_none_freeing64 (answer,
                     container =
                         container_clone(get_container(r, leaf), typecode)
                 );
-                leaf_t new_leaf;
-                abort_if_none (
-                    new_leaf = add_container(answer, container, typecode)
-                );
-                abort_if_none (
-                    art_insert(&answer->art, new_high48, (art_val_t)new_leaf)
+                return_if_none_freeing64 (answer,
+                    insert_container_or_free(
+                        answer, new_high48, container, typecode)
                 );
             }
             art_iterator_next(&it);
@@ -3121,49 +3158,27 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
 
         uint8_t typecode = get_typecode(leaf);
         const container_t *c = get_container(r, leaf);
-        abort_if_none (
+        return_if_none_freeing64 (answer,
             container_add_offset(c, typecode, lo_ptr, hi_ptr, in_offset)
         );
 
-        if (lo != NULL) {
-            if (prev_hi_leaf != NULL && prev_hi_k == k) {
-                uint8_t existing_type = get_typecode(*prev_hi_leaf);
-                container_t *existing_c = get_container(answer, *prev_hi_leaf);
-                uint8_t merged_type;
-                container_t *merged_c;
-                abort_if_none (
-                    merged_c = container_ior(
-                        existing_c, existing_type, lo, typecode, &merged_type)
-                );
-                if (merged_c != existing_c) {
-                    container_free(existing_c, existing_type);
-                }
-                replace_container(answer, prev_hi_leaf, merged_c, merged_type);
-                container_free(lo, typecode);
-            } else {
-                uint8_t lo_high48[ART_KEY_BYTES];
-                split_key((uint64_t)k << 16, lo_high48);
-                leaf_t new_leaf;
-                abort_if_none (
-                    new_leaf = add_container(answer, lo, typecode)
-                );
-                abort_if_none (
-                    art_insert(&answer->art, lo_high48, (art_val_t)new_leaf)
-                );
+        if (lo != NULL &&
+            is_none(add_offset_insert_lo(answer, prev_hi_leaf, prev_hi_k, k, lo,
+                                         typecode))) {
+            if (hi != NULL) {
+                container_free(hi, typecode);
             }
+            roaring64_bitmap_free(answer);
+            return nullptr;
         }
 
         prev_hi_leaf = NULL;
         if (hi != NULL) {
             uint8_t hi_high48[ART_KEY_BYTES];
             split_key((uint64_t)(k + 1) << 16, hi_high48);
-            leaf_t new_leaf;
-            abort_if_none (
-                new_leaf = add_container(answer, hi, typecode)
-            );
-            abort_if_none (
-                prev_hi_leaf = (leaf_t *)art_insert(&answer->art, hi_high48,
-                                                    (art_val_t)new_leaf)
+            return_if_none_freeing64 (answer,
+                prev_hi_leaf =
+                    insert_container_or_free(answer, hi_high48, hi, typecode)
             );
             prev_hi_k = k + 1;
         }
@@ -3178,7 +3193,7 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
         leaf_t *leaf_ptr = (leaf_t *)repair_it.value;
         uint8_t typecode = get_typecode(*leaf_ptr);
         container_t *repaired;
-        abort_if_none (
+        return_if_none_freeing64 (answer,
             repaired = container_repair_after_lazy(
                 get_container(answer, *leaf_ptr), &typecode)
         );
@@ -3186,6 +3201,15 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
         art_iterator_next(&repair_it);
     }
 
+    return answer;
+}
+
+roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
+    const roaring64_bitmap_t *r, bool positive, uint64_t offset) {
+    roaring64_bitmap_t *answer;
+    report_or_abort_if_none (is_fallible64(r),
+        answer = roaring64_bitmap_add_offset_signed_impl(r, positive, offset)
+    );
     return answer;
 }
 

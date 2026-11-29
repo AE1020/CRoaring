@@ -727,8 +727,12 @@ bool roaring64_bitmap_flip_closed_inplace(roaring64_bitmap_t *r, uint64_t min,
  * Return a copy of the bitmap with all values shifted by offset.
  *
  * If `positive` is true, the shift is added, otherwise subtracted. Values that
- * overflow or underflow uint64_t are dropped. The caller is responsible for
- * freeing the returned bitmap.
+ * overflow or underflow uint64_t are dropped. Free the result with
+ * `roaring64_bitmap_free()`.
+ *
+ * If an allocation fails, returns NULL when r is fallible (see
+ * `roaring64_bitmap_set_fallible()`), with the inputs left as they were;
+ * otherwise the program aborts.
  */
 roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
     const roaring64_bitmap_t *r, bool positive, uint64_t offset);
@@ -736,8 +740,10 @@ roaring64_bitmap_t *roaring64_bitmap_add_offset_signed(
 /**
  * Return a copy of the bitmap with all values shifted up by offset.
  *
- * Values that overflow or underflow uint64_t are dropped. The caller is
- * responsible for freeing the returned bitmap.
+ * Values that overflow or underflow uint64_t are dropped. Free the result with
+ * `roaring64_bitmap_free()`.
+ *
+ * Fails as `roaring64_bitmap_add_offset_signed()` does.
  */
 static inline roaring64_bitmap_t *roaring64_bitmap_add_offset(
     const roaring64_bitmap_t *r, uint64_t offset) {
@@ -747,8 +753,10 @@ static inline roaring64_bitmap_t *roaring64_bitmap_add_offset(
 /**
  * Return a copy of the bitmap with all values shifted down by offset.
  *
- * Values that overflow or underflow uint64_t are dropped. The caller is
- * responsible for freeing the returned bitmap.
+ * Values that overflow or underflow uint64_t are dropped. Free the result with
+ * `roaring64_bitmap_free()`.
+ *
+ * Fails as `roaring64_bitmap_add_offset_signed()` does.
  */
 static inline roaring64_bitmap_t *roaring64_bitmap_sub_offset(
     const roaring64_bitmap_t *r, uint64_t offset) {

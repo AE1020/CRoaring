@@ -878,16 +878,28 @@ static Fallible(bool)
     return true;
 }
 
-roaring64_bitmap_t *roaring64_bitmap_move_from_roaring32(
-    roaring_bitmap_t *bitmap32) {
+// Returns none if an allocation fails, in which case the values not yet moved
+// are left in bitmap32 (those moved go with the freed result).
+static Fallible(roaring64_bitmap_t *)
+    move_from_roaring32_impl(roaring_bitmap_t *bitmap32) {
     roaring64_bitmap_t *result = roaring64_bitmap_create();
+    if (result == NULL) {
+        return nullptr;
+    }
     roaring64_bitmap_set_fallible(result,
                                   roaring_bitmap_get_fallible(bitmap32));
-
-    abort_if_none (
+    return_if_none_freeing64 (result,
         move_from_roaring32_offset(result, bitmap32, 0)
     );
+    return result;
+}
 
+roaring64_bitmap_t *roaring64_bitmap_move_from_roaring32(
+    roaring_bitmap_t *bitmap32) {
+    roaring64_bitmap_t *result;
+    report_or_abort_if_none (roaring_bitmap_get_fallible(bitmap32),
+        result = move_from_roaring32_impl(bitmap32)
+    );
     return result;
 }
 

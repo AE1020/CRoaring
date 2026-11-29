@@ -167,6 +167,11 @@ roaring64_bitmap_t *roaring64_bitmap_of_ptr(size_t n_args,
  *
  * After calling this function, the original bitmap will be empty, and the
  * returned bitmap will contain all the values from the original bitmap.
+ *
+ * If an allocation fails, returns NULL when r is fallible (see
+ * `roaring_bitmap_set_fallible()`), leaving r valid with the values not yet
+ * moved (the others are lost with the freed result); otherwise the program
+ * aborts.
  */
 roaring64_bitmap_t *roaring64_bitmap_move_from_roaring32(roaring_bitmap_t *r);
 

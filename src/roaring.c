@@ -1005,9 +1005,12 @@ roaring_bitmap_t *roaring_bitmap_xor_many(size_t number,
 }
 
 // inplace and (modifies its first argument).
-void roaring_bitmap_and_inplace(roaring_bitmap_t *r1,
-                                const roaring_bitmap_t *r2) {
-    if (r1 == r2) return;
+// Returns none if an allocation fails, in which case r1 is valid and holds
+// some of its old values (the basic guarantee): r1 & r2 and some others, less
+// those of a container that had to be dropped (see container_iand()).
+static Fallible(bool)
+    and_inplace_impl(roaring_bitmap_t *r1, const roaring_bitmap_t *r2) {
+    if (r1 == r2) return true;
 
     roaring_array_t *ra1 = &r1->high_low_container;
     const roaring_array_t *ra2 = &r2->high_low_container;
@@ -1035,15 +1038,28 @@ void roaring_bitmap_and_inplace(roaring_bitmap_t *r1,
             // computation in place which is likely less efficient than avoiding
             // in place entirely and always generating a new container.
             container_t *c;
-            abort_if_none (
-                c = ((type1 == SHARED_CONTAINER_TYPE)
-                    ? container_and(c1, type1, c2, type2, &result_type)
-                    : container_iand(c1, type1, c2, type2, &result_type))
-            );
+            if (is_none(
+                    c = ((type1 == SHARED_CONTAINER_TYPE)
+                             ? container_and(c1, type1, c2, type2, &result_type)
+                             : container_iand(c1, type1, c2, type2,
+                                              &result_type)))) {
+                // container_and() leaves a shared c1 as it was, but
+                // container_iand() has freed c1 (see its comment), so its
+                // slot goes.  Keep the containers after it, sliding them down
+                // over those freed or moved.
+                int keep_from =
+                    (type1 == SHARED_CONTAINER_TYPE) ? pos1 : pos1 + 1;
+                if (keep_from > intersection_size) {
+                    ra_copy_range(ra1, keep_from, length1, intersection_size);
+                }
+                ra_downsize(ra1, intersection_size + (length1 - keep_from));
+                return false;
+            }
 
             if (type1 == SHARED_CONTAINER_TYPE) {  // container_iand() frees c1
                 shared_container_free(downcast c1);  // release
             }
+
             if (container_nonzero_cardinality(c, result_type)) {
                 ra_replace_key_and_container_at_index(ra1, intersection_size,
                                                       s1, c, result_type);
@@ -1069,6 +1085,15 @@ void roaring_bitmap_and_inplace(roaring_bitmap_t *r1,
 
     // all containers after this have either been copied or freed
     ra_downsize(ra1, intersection_size);
+    return true;
+}
+
+bool roaring_bitmap_and_inplace(roaring_bitmap_t *r1,
+                                const roaring_bitmap_t *r2) {
+    report_or_abort_if_none (is_fallible(r1),
+        and_inplace_impl(r1, r2)
+    );
+    return true;
 }
 
 roaring_bitmap_t *roaring_bitmap_or(const roaring_bitmap_t *r1,

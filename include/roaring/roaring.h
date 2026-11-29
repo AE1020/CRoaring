@@ -303,8 +303,12 @@ uint64_t roaring_bitmap_xor_cardinality(const roaring_bitmap_t *r1,
  *
  * Performance hint: if you are computing the intersection between several
  * bitmaps, two-by-two, it is best to start with the smallest bitmap.
+ *
+ * Returns true on success.  If an allocation fails, a fallible r1 (see
+ * roaring_bitmap_set_fallible()) is left valid, holding some of its old
+ * values, and false is returned; otherwise the program aborts.
  */
-void roaring_bitmap_and_inplace(roaring_bitmap_t *r1,
+bool roaring_bitmap_and_inplace(roaring_bitmap_t *r1,
                                 const roaring_bitmap_t *r2);
 
 /**

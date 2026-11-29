@@ -2300,14 +2300,16 @@ static Fallible(bool)
     return true;
 }
 
-void roaring64_bitmap_or_inplace(roaring64_bitmap_t *r1,
+bool roaring64_bitmap_or_inplace(roaring64_bitmap_t *r1,
                                  const roaring64_bitmap_t *r2) {
     if (r1 == r2) {
-        return;
+        return true;
     }
     if (art_is_empty(&r1->art)) {
-        roaring64_bitmap_overwrite(r1, r2);
-        return;
+        report_or_abort_if_none (is_fallible64(r1),
+            overwrite64_impl(r1, r2)
+        );
+        return true;
     }
     art_iterator_t it1 = art_init_iterator(&r1->art, /*first=*/true);
     art_iterator_t it2 = art_init_iterator((art_t *)&r2->art, /*first=*/true);
@@ -2334,7 +2336,7 @@ void roaring64_bitmap_or_inplace(roaring64_bitmap_t *r1,
                 container_t *container1 = get_container(r1, *leaf1);
                 uint8_t typecode2;
                 container_t *container2;
-                abort_if_none (
+                report_or_abort_if_none (is_fallible64(r1),
                     container2 = container_ior(
                         container1, typecode1, get_container(r2, leaf2),
                         get_typecode(leaf2), &typecode2)
@@ -2352,12 +2354,13 @@ void roaring64_bitmap_or_inplace(roaring64_bitmap_t *r1,
             art_iterator_next(&it1);
         } else if ((!it1_present && it2_present) || compare_result > 0) {
             // Cases 2 and 3c: it2 is the only iterator or is before it1.
-            abort_if_none (
+            report_or_abort_if_none (is_fallible64(r1),
                 insert_leaf_copy(r1, &it1, r2, &it2)
             );
             art_iterator_next(&it2);
         }
     }
+    return true;
 }
 
 roaring64_bitmap_t *roaring64_bitmap_xor(const roaring64_bitmap_t *r1,

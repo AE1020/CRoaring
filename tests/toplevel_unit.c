@@ -9347,6 +9347,24 @@ DEFINE_TEST(test_constructors_fail_cleanly) {
     check_constructor_fails_cleanly(make_xor_many_of_none);
 }
 
+// Creating or copying an iterator makes one allocation: when it fails, the
+// call must return NULL and leak nothing.
+DEFINE_TEST(test_iterators_fail_cleanly) {
+    test_track_memory();
+    roaring_bitmap_t *r = roaring_bitmap_from_range(7, 1000, 3);
+    roaring_uint32_iterator_t *it = roaring_iterator_create(r);
+    assert_non_null(it);
+    test_fail_allocations(1, 1);
+    assert_null(roaring_iterator_create(r));
+    test_fail_allocations(1, 1);
+    assert_null(roaring_uint32_iterator_copy(it));
+    test_fail_allocations(0, 0);
+    roaring_uint32_iterator_free(it);
+    roaring_bitmap_free(r);
+    assert_int_equal(test_memory()->blocks, 0);
+    test_reset_memory_hook();
+}
+
 // Fails each allocation an overwrite makes, in turn, into a bitmap holding
 // fewer containers than the source, so that its array must grow: whatever the
 // destination's setting, a failure must leave it valid and empty, and the
@@ -9806,6 +9824,8 @@ int main() {
         cmocka_unit_test_teardown(test_value_preserving_ops_fail_validly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_constructors_fail_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_iterators_fail_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),

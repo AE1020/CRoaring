@@ -1403,6 +1403,7 @@ CROARING_DEPRECATED static inline void roaring_init_iterator_last(
 /**
  * Create an iterator object that can be used to iterate through the values.
  * Caller is responsible for calling `roaring_uint32_iterator_free()`.
+ * Returns NULL if the allocation fails.
  *
  * The iterator is initialized (this function calls `roaring_iterator_init()`)
  * If there is a value, then this iterator points to the first value and
@@ -1468,6 +1469,7 @@ roaring_move_uint32_iterator_equalorlarger(roaring_uint32_iterator_t *it,
 /**
  * Creates a copy of an iterator.
  * Caller must free it.
+ * Returns NULL if the allocation fails.
  */
 roaring_uint32_iterator_t *roaring_uint32_iterator_copy(
     const roaring_uint32_iterator_t *it);

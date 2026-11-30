@@ -9365,11 +9365,10 @@ DEFINE_TEST(test_iterators_fail_cleanly) {
     test_reset_memory_hook();
 }
 
-// Fails each allocation an overwrite makes, in turn, into a bitmap holding
-// fewer containers than the source, so that its array must grow: whatever the
-// destination's setting, a failure must leave it valid and empty, and the
-// source as it was.
-static void check_overwrite_fails_validly(bool copy_on_write, bool fallible) {
+// Fails each allocation an overwrite makes, in turn, into a fallible bitmap
+// holding fewer containers than the source, so that its array must grow: a
+// failure must leave it valid and empty, and the source as it was.
+static void check_overwrite_fails_validly(bool copy_on_write) {
     test_track_memory();
     roaring_bitmap_t *src = roaring_bitmap_from_range(7, 40u << 16, 70000);
     roaring_bitmap_set_copy_on_write(src, copy_on_write);
@@ -9377,7 +9376,7 @@ static void check_overwrite_fails_validly(bool copy_on_write, bool fallible) {
     for (size_t n = 1;; n++) {
         roaring_bitmap_t *dest = roaring_bitmap_create();
         roaring_bitmap_set_copy_on_write(dest, copy_on_write);
-        roaring_bitmap_set_fallible(dest, fallible);
+        roaring_bitmap_set_fallible(dest, true);
         roaring_bitmap_add(dest, 5);
         test_fail_allocations(n, n);
         bool ok = roaring_bitmap_overwrite(dest, src);
@@ -9405,9 +9404,8 @@ static void check_overwrite_fails_validly(bool copy_on_write, bool fallible) {
 }
 
 DEFINE_TEST(test_overwrite_fails_validly) {
-    for (int i = 0; i < 4; i++) {
-        check_overwrite_fails_validly(i & 1, i & 2);
-    }
+    check_overwrite_fails_validly(false);
+    check_overwrite_fails_validly(true);
 }
 
 DEFINE_TEST(test_range_and_many_ops_fail_validly) {

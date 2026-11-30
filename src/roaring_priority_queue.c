@@ -323,15 +323,17 @@ static Fallible(roaring_bitmap_t *)
             roaring_bitmap_set_fallible(newb, fallible);
             pq_add_bitmap(pq, newb, true);
         } else {
-            // lazy_or() would abort for a non-fallible x1, so copy x1 and OR
-            // x2 into the copy, which reports.  It is slower.
-            roaring_bitmap_t *newb = roaring_bitmap_copy(x1.bitmap);
+            // lazy_or() and copy() would abort for a non-fallible x1, so
+            // overwrite a new bitmap that reports with x1, and OR x2 into it.
+            // It is slower.
+            roaring_bitmap_t *newb = roaring_bitmap_create();
             if (newb == NULL) {
                 pq_free_with_temporaries(pq);
                 return nullptr;
             }
             roaring_bitmap_set_fallible(newb, fallible);
-            if (!roaring_bitmap_lazy_or_inplace(newb, x2.bitmap, false)) {
+            if (!roaring_bitmap_overwrite(newb, x1.bitmap) ||
+                !roaring_bitmap_lazy_or_inplace(newb, x2.bitmap, false)) {
                 roaring_bitmap_free(newb);
                 pq_free_with_temporaries(pq);
                 return nullptr;

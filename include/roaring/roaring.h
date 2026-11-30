@@ -239,8 +239,9 @@ CROARING_DEPRECATED roaring_bitmap_t *roaring_bitmap_of(size_t n, ...);
  * Copies a bitmap (this does memory allocation).
  * Free the result with `roaring_bitmap_free()`.
  *
- * Returns NULL if an allocation fails, whether or not r is fallible (see
- * roaring_bitmap_set_fallible()).
+ * If an allocation fails, returns NULL when r is fallible (see
+ * roaring_bitmap_set_fallible()), with r left as it was; otherwise the program
+ * aborts.
  */
 roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r);
 
@@ -252,9 +253,9 @@ roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r);
  * It might be preferable and simpler to call roaring_bitmap_copy except
  * that roaring_bitmap_overwrite can save on memory allocations.
  *
- * Returns true on success.  If an allocation fails, false is returned whether
- * or not dest is fallible (see roaring_bitmap_set_fallible()), and dest is left
- * valid and empty (even if it was not empty before).
+ * Returns true on success.  If an allocation fails, a fallible dest (see
+ * roaring_bitmap_set_fallible()) is left valid and empty (even if it was not
+ * empty before), and false is returned; otherwise the program aborts.
  */
 bool roaring_bitmap_overwrite(roaring_bitmap_t *dest,
                               const roaring_bitmap_t *src);

@@ -710,24 +710,36 @@ bool roaring_bitmap_internal_validate(const roaring_bitmap_t *r,
     return true;
 }
 
-roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r1) {
+// Returns none if an allocation fails, in which case r1 is as it was.  The
+// library's own copies use this: a copy made for an operation fails as the
+// operation's first input says, which needn't be the bitmap copied.
+static Fallible(roaring_bitmap_t *)
+    roaring_bitmap_copy_impl(const roaring_bitmap_t *r1) {
     roaring_bitmap_t *r = roaring_typed_malloc(roaring_bitmap_t);
     if (!r) {
-        return NULL;
+        return nullptr;
     }
     const roaring_array_t *ra1 = &r1->high_low_container;
     roaring_array_t *ra = &r->high_low_container;
 
     if (!ra_init_with_capacity(ra, ra1->size)) {  // container list alloc fail
         roaring_free(r);
-        return NULL;
+        return nullptr;
     }
     if (is_none(ra_overwrite(ra1, ra, is_cow(r1)))) {  // container alloc failed
         roaring_bitmap_free(r);  // overwrite should leave in freeable state
-        return NULL;
+        return nullptr;
     }
     roaring_bitmap_set_copy_on_write(r, is_cow(r1));
     inherit_fallible(r, r1);
+    return r;
+}
+
+roaring_bitmap_t *roaring_bitmap_copy(const roaring_bitmap_t *r1) {
+    roaring_bitmap_t *r;
+    report_or_abort_if_none (is_fallible(r1),
+        r = roaring_bitmap_copy_impl(r1)
+    );
     return r;
 }
 
@@ -749,7 +761,10 @@ static Fallible(bool)
 
 bool roaring_bitmap_overwrite(roaring_bitmap_t *dest,
                               const roaring_bitmap_t *src) {
-    return !is_none(overwrite_impl(dest, src));
+    report_or_abort_if_none (is_fallible(dest),
+        overwrite_impl(dest, src)
+    );
+    return true;
 }
 
 void roaring_bitmap_free(const roaring_bitmap_t *r) {
@@ -1066,11 +1081,7 @@ roaring_bitmap_t *roaring_bitmap_or_many(size_t number,
         return roaring_bitmap_create();
     }
     if (number == 1) {
-        roaring_bitmap_t *r;
-        report_or_abort_if_none (is_fallible(rs[0]),
-            r = roaring_bitmap_copy(rs[0])
-        );
-        return r;
+        return roaring_bitmap_copy(rs[0]);
     }
     // r has rs[0]'s fallible setting, so each step reports a failure or
     // aborts as it says.
@@ -1102,11 +1113,7 @@ roaring_bitmap_t *roaring_bitmap_xor_many(size_t number,
         return roaring_bitmap_create();
     }
     if (number == 1) {
-        roaring_bitmap_t *r;
-        report_or_abort_if_none (is_fallible(rs[0]),
-            r = roaring_bitmap_copy(rs[0])
-        );
-        return r;
+        return roaring_bitmap_copy(rs[0]);
     }
     // r has rs[0]'s fallible setting, so each step reports a failure or
     // aborts as it says.
@@ -1231,10 +1238,14 @@ static Fallible(roaring_bitmap_t *)
     const int length1 = ra1->size;
     const int length2 = ra2->size;
     if (0 == length1) {
-        return inherit_fallible(roaring_bitmap_copy(r2), r1);
+        roaring_bitmap_t *copy;
+        return_if_none (
+            copy = roaring_bitmap_copy_impl(r2)
+        );
+        return inherit_fallible(copy, r1);
     }
     if (0 == length2) {
-        return roaring_bitmap_copy(r1);
+        return roaring_bitmap_copy_impl(r1);
     }
     roaring_bitmap_t *r =
         roaring_bitmap_create_with_capacity(length1 + length2);
@@ -1770,10 +1781,14 @@ static Fallible(roaring_bitmap_t *)
     const int length1 = ra1->size;
     const int length2 = ra2->size;
     if (0 == length1) {
-        return inherit_fallible(roaring_bitmap_copy(r2), r1);
+        roaring_bitmap_t *copy;
+        return_if_none (
+            copy = roaring_bitmap_copy_impl(r2)
+        );
+        return inherit_fallible(copy, r1);
     }
     if (0 == length2) {
-        return roaring_bitmap_copy(r1);
+        return roaring_bitmap_copy_impl(r1);
     }
     roaring_bitmap_t *r =
         roaring_bitmap_create_with_capacity(length1 + length2);
@@ -1984,7 +1999,7 @@ static Fallible(roaring_bitmap_t *)
         return empty_bitmap;
     }
     if (0 == length2) {
-        return roaring_bitmap_copy(r1);
+        return roaring_bitmap_copy_impl(r1);
     }
     roaring_bitmap_t *r = roaring_bitmap_create_with_capacity(length1);
     if (r == NULL) {
@@ -3072,11 +3087,7 @@ roaring_bitmap_t *roaring_bitmap_flip(const roaring_bitmap_t *x1,
         range_end = (uint64_t)UINT32_MAX + 1;
     }
     if (range_start >= range_end) {
-        roaring_bitmap_t *r;
-        report_or_abort_if_none (is_fallible(x1),
-            r = roaring_bitmap_copy(x1)
-        );
-        return r;
+        return roaring_bitmap_copy(x1);
     }
     return roaring_bitmap_flip_closed(x1, (uint32_t)range_start,
                                       (uint32_t)(range_end - 1));
@@ -3088,7 +3099,7 @@ static Fallible(roaring_bitmap_t *)
     roaring_bitmap_flip_closed_impl(const roaring_bitmap_t *r1,
                                     uint32_t range_start, uint32_t range_end) {
     if (range_start > range_end) {
-        return roaring_bitmap_copy(r1);
+        return roaring_bitmap_copy_impl(r1);
     }
 
     const roaring_array_t *ra1 = &r1->high_low_container;
@@ -3265,7 +3276,7 @@ static Fallible(bool) offset_append_with_merge(roaring_array_t *ra, int k,
 static Fallible(roaring_bitmap_t *)
     roaring_bitmap_add_offset_impl(const roaring_bitmap_t *r1, int64_t offset) {
     if (offset == 0) {
-        return roaring_bitmap_copy(r1);
+        return roaring_bitmap_copy_impl(r1);
     }
 
     int64_t container_offset;
@@ -3376,10 +3387,14 @@ static Fallible(roaring_bitmap_t *)
     const int length1 = ra1->size;
     const int length2 = ra2->size;
     if (0 == length1) {
-        return inherit_fallible(roaring_bitmap_copy(r2), r1);
+        roaring_bitmap_t *copy;
+        return_if_none (
+            copy = roaring_bitmap_copy_impl(r2)
+        );
+        return inherit_fallible(copy, r1);
     }
     if (0 == length2) {
-        return roaring_bitmap_copy(r1);
+        return roaring_bitmap_copy_impl(r1);
     }
     roaring_bitmap_t *r =
         roaring_bitmap_create_with_capacity(length1 + length2);
@@ -3576,10 +3591,14 @@ static Fallible(roaring_bitmap_t *)
     const int length1 = ra1->size;
     const int length2 = ra2->size;
     if (0 == length1) {
-        return inherit_fallible(roaring_bitmap_copy(r2), r1);
+        roaring_bitmap_t *copy;
+        return_if_none (
+            copy = roaring_bitmap_copy_impl(r2)
+        );
+        return inherit_fallible(copy, r1);
     }
     if (0 == length2) {
-        return roaring_bitmap_copy(r1);
+        return roaring_bitmap_copy_impl(r1);
     }
     roaring_bitmap_t *r =
         roaring_bitmap_create_with_capacity(length1 + length2);

@@ -944,9 +944,8 @@ void roaring_bitmap_and_inplace(roaring_bitmap_t *r1,
                     : container_iand(c1, type1, c2, type2, &result_type))
             );
 
-            if (c != c1) {  // in this instance a new container was created, and
-                            // we need to free the old one
-                container_free(c1, type1);
+            if (type1 == SHARED_CONTAINER_TYPE) {  // container_iand() frees c1
+                shared_container_free(downcast c1);  // release
             }
             if (container_nonzero_cardinality(c, result_type)) {
                 ra_replace_key_and_container_at_index(ra1, intersection_size,

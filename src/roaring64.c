@@ -1730,9 +1730,6 @@ void roaring64_bitmap_and_inplace(roaring64_bitmap_t *r1,
                         get_typecode(leaf2), &typecode2)
                 );
 
-                if (container2 != container) {
-                    container_free(container, typecode);
-                }
                 if (!container_nonzero_cardinality(container2, typecode2)) {
                     container_free(container2, typecode2);
                     art_iterator_erase(&it1, NULL);

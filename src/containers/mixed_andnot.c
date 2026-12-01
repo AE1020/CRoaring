@@ -105,7 +105,7 @@ Fallible(container_t *)
                                    src_2->array, (uint64_t)src_2->cardinality);
 
     if (src_1->cardinality <= DEFAULT_MAX_SIZE) {
-        return_if_none (
+        tolerate_none (  // freed either way: never left too small to keep
             dst = array_container_from_bitset(src_1)
         );
         bitset_container_free(src_1);
@@ -190,7 +190,7 @@ Fallible(container_t *)
                                  bool *result_is_bitset) {
     // dummy implementation
     container_t *dst;
-    return_if_none (
+    tolerate_none (  // src_1 is freed either way, like the bitset cases
         dst = run_bitset_container_andnot(src_1, src_2, result_is_bitset)
     );
     run_container_free(src_1);
@@ -253,7 +253,7 @@ Fallible(container_t *)
     src_1->cardinality = bitset_container_compute_cardinality(src_1);
 
     if (src_1->cardinality <= DEFAULT_MAX_SIZE) {
-        return_if_none (
+        tolerate_none (  // freed either way: never left too small to keep
             dst = array_container_from_bitset(src_1)
         );
         bitset_container_free(src_1);
@@ -414,11 +414,9 @@ Fallible(container_t *)
         ans = bitset_container_from_run(src_1)
     );
     bool result_is_bitset;
-    if (is_none(dst = bitset_array_container_iandnot(ans, src_2,
-                                                     &result_is_bitset))) {
-        bitset_container_free(ans);
-        return nullptr;
-    }
+    return_if_none (  // ans is freed on failure
+        dst = bitset_array_container_iandnot(ans, src_2, &result_is_bitset)
+    );
     *result_type =
         result_is_bitset ? BITSET_CONTAINER_TYPE : ARRAY_CONTAINER_TYPE;
     return dst;
@@ -436,7 +434,7 @@ Fallible(container_t *)
                                 typecode_t *result_type) {
     // dummy implementation same as June 2016 Java
     container_t *dst;
-    return_if_none (
+    tolerate_none (  // src_1 is freed either way, like the bitset cases
         dst = run_array_container_andnot(src_1, src_2, result_type)
     );
     run_container_free(src_1);
@@ -533,7 +531,7 @@ Fallible(container_t *) run_run_container_iandnot(run_container_t *src_1,
                                                   typecode_t *result_type) {
     // following Java impl as of June 2016 (dummy)
     container_t *dst;
-    return_if_none (
+    tolerate_none (  // src_1 is freed either way, like the bitset cases
         dst = run_run_container_andnot(src_1, src_2, result_type)
     );
     run_container_free(src_1);
@@ -603,7 +601,7 @@ Fallible(container_t *)
     container_t *dst;
     int card = bitset_container_andnot(src_1, src_2, src_1);
     if (card <= DEFAULT_MAX_SIZE) {
-        return_if_none (
+        tolerate_none (  // freed either way: never left too small to keep
             dst = array_container_from_bitset(src_1)
         );
         bitset_container_free(src_1);

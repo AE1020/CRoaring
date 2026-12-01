@@ -991,17 +991,12 @@ static inline bool container_intersect(const container_t *c1, uint8_t type1,
 }
 
 /**
- * Compute intersection between two containers, with result in the first
- container if possible. If the returned pointer is identical to c1,
- then the container has been modified. If the returned pointer is different
- from c1, then a new container has been created and the caller is responsible
- for freeing it.
- The type of the first container may change. Returns the modified
- (and possibly new) container.
-*/
+ * container_iand(), except that when the result is a new container, c1 is
+ * not freed: the caller must free it.
+ */
 static inline Fallible(container_t *)
-    container_iand(container_t *c1, uint8_t type1, const container_t *c2,
-                   uint8_t type2, uint8_t *result_type) {
+    container_iand_impl(container_t *c1, uint8_t type1, const container_t *c2,
+                        uint8_t type2, uint8_t *result_type) {
     assert(type1 != SHARED_CONTAINER_TYPE);
     c2 = container_unwrap_shared(c2, &type2);
     container_t *result = NULL;
@@ -1101,6 +1096,29 @@ static inline Fallible(container_t *)
         default:
             needful_unreachable;
     }
+}
+
+/**
+ * Compute intersection between two containers, with result in the first
+ container if possible. If the returned pointer is identical to c1,
+ then the container has been modified. If the returned pointer is different
+ from c1, then a new container has been created and c1 has been freed.
+ The type of the first container may change. Returns the modified
+ (and possibly new) container.
+*/
+static inline Fallible(container_t *)
+    container_iand(container_t *c1, uint8_t type1, const container_t *c2,
+                   uint8_t type2, uint8_t *result_type) {
+    container_t *result;
+    tolerate_none (
+        result = container_iand_impl(c1, type1, c2, type2, result_type)
+    );
+    // Also when result is none: as with container_iandnot(), a caller never
+    // gets c1 back after a failure, when it might be too small to keep.
+    if (result != c1) {
+        container_free(c1, type1);
+    }
+    return result;
 }
 
 /**

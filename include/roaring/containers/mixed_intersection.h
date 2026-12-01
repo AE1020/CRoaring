@@ -80,7 +80,11 @@ Fallible(container_t *)
 
 /* Same as run_bitset_container_intersection, except that it modifies src_2: if
  * the result is a bitset, it is computed in src_2, which is returned.
- * Otherwise a new array container is returned (src_2 is not freed).  */
+ * Otherwise a new array container is returned (src_2 is not freed).
+ *
+ * Returns none if an allocation fails, in which case src_2 may already have
+ * been changed and left invalid (a bitset too small to be one): the caller
+ * frees it.  */
 Fallible(container_t *)
     run_bitset_container_intersection_inplace(const run_container_t *src_1,
                                               bitset_container_t *src_2,

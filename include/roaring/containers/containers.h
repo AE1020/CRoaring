@@ -542,6 +542,8 @@ static inline int container_to_uint32_array(uint32_t *output,
  * return (possibly different) container.
  * This function may allocate a new container, and caller is responsible for
  * memory deallocation
+ *
+ * Returns none if an allocation fails, in which case c is unchanged.
  */
 static inline Fallible(container_t *)
     container_add(container_t *c, uint16_t val,
@@ -993,6 +995,10 @@ static inline bool container_intersect(const container_t *c1, uint8_t type1,
 /**
  * container_iand(), except that when the result is a new container, c1 is
  * not freed: the caller must free it.
+ *
+ * Returns none if an allocation fails, in which case c1 may have been
+ * changed and left invalid (a bitset too small to be one), for the caller to
+ * free (with type1) rather than keep.
  */
 static inline Fallible(container_t *)
     container_iand_impl(container_t *c1, uint8_t type1, const container_t *c2,
@@ -1105,6 +1111,10 @@ static inline Fallible(container_t *)
  from c1, then a new container has been created and c1 has been freed.
  The type of the first container may change. Returns the modified
  (and possibly new) container.
+ *
+ * Returns none if an allocation fails, in which case c1 has been freed.
+ * Undoing an in-place intersection would need what it removed, so a caller
+ * with a basic guarantee to keep drops the container instead.
 */
 static inline Fallible(container_t *)
     container_iand(container_t *c1, uint8_t type1, const container_t *c2,
@@ -1406,6 +1416,9 @@ static inline Fallible(container_t *)
  * created and the caller is responsible for freeing it.
  * The type of the first container may change. Returns the modified
  * (and possibly new) container
+ *
+ * Returns none if an allocation fails, in which case c1 is unchanged and
+ * still the caller's.
  */
 static inline Fallible(container_t *)
     container_ior(container_t *c1, uint8_t type1, const container_t *c2,
@@ -1528,6 +1541,9 @@ static inline Fallible(container_t *)
  *
  * This lazy version delays some operations such as the maintenance of the
  * cardinality. It requires repair later on the generated containers.
+ *
+ * Returns none if an allocation fails, in which case c1 is unchanged and
+ * still the caller's.
  */
 static inline Fallible(container_t *)
     container_lazy_ior(container_t *c1, uint8_t type1, const container_t *c2,
@@ -1903,6 +1919,9 @@ static inline Fallible(container_t *)
  * created. The original container is freed by container_ixor.
  * The type of the first container may change. Returns the modified (and
  * possibly new) container.
+ *
+ * Returns none if an allocation fails, in which case c1 is unchanged and
+ * not freed.
  */
 static inline Fallible(container_t *)
     container_ixor(container_t *c1, uint8_t type1, const container_t *c2,
@@ -2008,6 +2027,9 @@ static inline Fallible(container_t *)
  *
  * This lazy version delays some operations such as the maintenance of the
  * cardinality. It requires repair later on the generated containers.
+ *
+ * Returns none if an allocation fails, in which case c1 is unchanged and
+ * not freed.
  */
 static inline Fallible(container_t *)
     container_lazy_ixor(container_t *c1, uint8_t type1, const container_t *c2,
@@ -2176,6 +2198,10 @@ static inline Fallible(container_t *)
  * created. The original container is freed by container_iandnot.
  * The type of the first container may change. Returns the modified (and
  * possibly new) container.
+ *
+ * Returns none if an allocation fails, in which case c1 has been freed.
+ * Undoing an andnot would need what it removed, so a caller with a basic
+ * guarantee to keep drops the container instead.
  */
 static inline Fallible(container_t *)
     container_iandnot(container_t *c1, uint8_t type1, const container_t *c2,
@@ -2375,6 +2401,15 @@ static inline Fallible(container_t *)
     }
 }
 
+/**
+ * Negate all values of a container, with the result in the container itself
+ * if possible.  If the returned pointer is different from c, then a new
+ * container has been created and c has been freed.
+ * The type of the container may change.
+ *
+ * Returns none if an allocation fails, in which case c is unchanged and not
+ * freed.
+ */
 static inline Fallible(container_t *)
     container_inot(container_t *c, uint8_t type, uint8_t *result_type) {
     assert(type != SHARED_CONTAINER_TYPE);
@@ -2411,6 +2446,16 @@ static inline Fallible(container_t *)
     }
 }
 
+/**
+ * Negate the values in [range_start, range_end) of a container, with the
+ * result in the container itself if possible.  If the returned pointer is
+ * different from c, then a new container has been created and c has been
+ * freed.
+ * The type of the container may change.
+ *
+ * Returns none if an allocation fails, in which case c is unchanged and not
+ * freed.
+ */
 static inline Fallible(container_t *)
     container_inot_range(container_t *c, uint8_t type, uint32_t range_start,
                          uint32_t range_end, uint8_t *result_type) {
@@ -2615,6 +2660,8 @@ static inline int container_get_index(const container_t *c, uint8_t type,
  * has been created and the caller is responsible for freeing it.
  * The type of the first container may change. Returns the modified
  * (and possibly new) container.
+ *
+ * Returns none if an allocation fails, in which case c is unchanged.
  */
 static inline Fallible(container_t *)
     container_add_range(container_t *c, uint8_t type, uint32_t min,

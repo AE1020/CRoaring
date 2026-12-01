@@ -53,7 +53,10 @@ Fallible(container_t *)
  * src_1 and return it if the result is a bitset. Otherwise, it will free src_1
  * and return a new array container. In both cases, the caller is responsible
  * for deallocating the result. Sets *result_is_bitset true iff the result is a
- * bitset  */
+ * bitset.
+ *
+ * Returns none if an allocation fails, in which case src_1 has been freed
+ * (it may already have been cut down too small to be a bitset).  */
 
 Fallible(container_t *)
     bitset_array_container_iandnot(bitset_container_t *src_1,
@@ -71,6 +74,9 @@ Fallible(container_t *)
 
 /* Compute the andnot of src_1 and src_2 and return the result. Result may be
  * either a bitset or an array container (*result_is_bitset says which).
+ *
+ * Returns none if an allocation fails, in which case src_1 has been freed,
+ * as the bitset versions must do.
  */
 
 Fallible(container_t *)
@@ -91,7 +97,10 @@ Fallible(container_t *)
  * src_1 and return it if the result is a bitset. Otherwise, it will free src_1
  * and return a new array container. In both cases, the caller is responsible
  * for deallocating the result. Sets *result_is_bitset true iff the result is a
- * bitset  */
+ * bitset.
+ *
+ * Returns none if an allocation fails, in which case src_1 has been freed
+ * (it may already have been cut down too small to be a bitset).  */
 
 Fallible(container_t *)
     bitset_run_container_iandnot(bitset_container_t *src_1,
@@ -110,7 +119,11 @@ Fallible(container_t *)
  * src_1 and return it if the result is a bitset. Otherwise, it will free src_1
  * and return a new array container. In both cases, the caller is responsible
  * for deallocating the result. *result_type says what kind of container the
- * result is  */
+ * result is.
+ *
+ * Returns none if an allocation fails, in which case src_1 has been freed,
+ * as the bitset versions must do.
+ */
 
 Fallible(container_t *)
     run_array_container_iandnot(run_container_t *src_1,
@@ -145,7 +158,11 @@ Fallible(container_t *) run_run_container_andnot(const run_container_t *src_1,
  * src_1 and return it if the result is a bitset. Otherwise, it will free src_1
  * and return a new array container. In both cases, the caller is responsible
  * for deallocating the result. *result_type says what kind of container the
- * result is  */
+ * result is.
+ *
+ * Returns none if an allocation fails, in which case src_1 has been freed,
+ * as the bitset versions must do.
+ */
 
 Fallible(container_t *) run_run_container_iandnot(run_container_t *src_1,
                                                   const run_container_t *src_2,
@@ -179,7 +196,10 @@ Fallible(container_t *)
  * src_1 and return it if the result is a bitset. Otherwise, it will free src_1
  * and return a new array container. In both cases, the caller is responsible
  * for deallocating the result. Sets *result_is_bitset true iff the result is a
- * bitset  */
+ * bitset.
+ *
+ * Returns none if an allocation fails, in which case src_1 has been freed
+ * (it may already have been cut down too small to be a bitset).  */
 
 Fallible(container_t *)
     bitset_bitset_container_iandnot(bitset_container_t *src_1,

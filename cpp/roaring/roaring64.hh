@@ -39,21 +39,37 @@ class Roaring64ConstIterator {
 
     explicit Roaring64ConstIterator(const api::roaring64_bitmap_t* r,
                                     bool first = true)
-        : parent(r), it(first ? api::roaring64_iterator_create(r) : nullptr) {}
+        : parent(r), it(first ? api::roaring64_iterator_create(r) : nullptr) {
+        if (first && it == nullptr) {
+            ROARING_THROW_BAD_ALLOC();
+        }
+    }
 
     Roaring64ConstIterator() : parent(nullptr), it(nullptr) {}
 
     Roaring64ConstIterator(const Roaring64ConstIterator& o)
         : parent(o.parent),
-          it(o.it == nullptr ? nullptr : api::roaring64_iterator_copy(o.it)) {}
+          it(o.it == nullptr ? nullptr : api::roaring64_iterator_copy(o.it)) {
+        if (o.it != nullptr && it == nullptr) {
+            ROARING_THROW_BAD_ALLOC();
+        }
+    }
 
+    // On a failed allocation this iterator is unchanged.
     Roaring64ConstIterator& operator=(const Roaring64ConstIterator& o) {
         if (this != &o) {
+            api::roaring64_iterator_t* copy = nullptr;
+            if (o.it != nullptr) {
+                copy = api::roaring64_iterator_copy(o.it);
+                if (copy == nullptr) {
+                    ROARING_THROW_BAD_ALLOC();
+                }
+            }
             if (it != nullptr) {
                 api::roaring64_iterator_free(it);
             }
             parent = o.parent;
-            it = o.it == nullptr ? nullptr : api::roaring64_iterator_copy(o.it);
+            it = copy;
         }
         return *this;
     }
@@ -102,6 +118,9 @@ class Roaring64ConstIterator {
         if (it == nullptr) {
             // End holds no handle yet; create one at the parent's last value
             it = api::roaring64_iterator_create_last(parent);
+            if (it == nullptr) {
+                ROARING_THROW_BAD_ALLOC();
+            }
         } else {
             api::roaring64_iterator_previous(it);
         }
@@ -141,28 +160,44 @@ class Roaring64ConstIterator {
 class Roaring64 {
     typedef api::roaring64_bitmap_t roaring64_bitmap_t;
 
+    // As in Roaring: with exceptions the bitmap is fallible, so that a failed
+    // allocation comes back to be thrown.  Without them it keeps its setting.
+    void initFallible() noexcept {
+#if ROARING_EXCEPTIONS
+        api::roaring64_bitmap_set_fallible(roaring, true);
+#endif
+    }
+
    public:
     /**
      * Create an empty bitmap.
+     * May throw std::bad_alloc.
      */
     Roaring64() : roaring(api::roaring64_bitmap_create()) {
         if (roaring == nullptr) {
-            ROARING_TERMINATE("failed memory alloc in roaring64_bitmap_create");
+            ROARING_THROW_BAD_ALLOC();
         }
+        initFallible();
     }
 
     /**
      * Construct a bitmap from a list of 64-bit integer values.
+     * May throw std::bad_alloc.
      */
     Roaring64(size_t n, const uint64_t* data) : Roaring64() {
-        addMany(n, data);
+        if (!addMany(n, data)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
     }
 
     /**
      * Construct a bitmap from an initializer list.
+     * May throw std::bad_alloc.
      */
     Roaring64(std::initializer_list<uint64_t> l) : Roaring64() {
-        addMany(l.size(), l.begin());
+        if (!addMany(l.size(), l.begin())) {
+            ROARING_THROW_BAD_ALLOC();
+        }
     }
 
     /**
@@ -171,15 +206,19 @@ class Roaring64 {
      * Passing a NULL pointer is unsafe.
      * The pointer to the C struct will be invalid after the call.
      */
-    explicit Roaring64(roaring64_bitmap_t* s) noexcept : roaring(s) {}
+    explicit Roaring64(roaring64_bitmap_t* s) noexcept : roaring(s) {
+        initFallible();
+    }
 
     /**
-     * Copy constructor.
+     * Copy constructor.  The copy gets r's fallible setting, as
+     * roaring64_bitmap_copy() gives its result.
+     * May throw std::bad_alloc.
      */
     Roaring64(const Roaring64& r)
         : roaring(api::roaring64_bitmap_copy(r.roaring)) {
         if (roaring == nullptr) {
-            ROARING_TERMINATE("failed roaring64_bitmap_copy in constructor");
+            ROARING_THROW_BAD_ALLOC();
         }
     }
 
@@ -192,18 +231,26 @@ class Roaring64 {
     }
 
     /**
-     * Copy assignment operator.
+     * Copy assignment operator.  This bitmap keeps its fallible setting.
+     * May throw std::bad_alloc, leaving this bitmap as it was.
      */
     Roaring64& operator=(const Roaring64& r) {
         if (this != &r) {
-            roaring64_bitmap_t* copy = api::roaring64_bitmap_copy(r.roaring);
-            if (copy == nullptr) {
-                ROARING_TERMINATE("failed roaring64_bitmap_copy in assignment");
+            if (roaring != nullptr && !getFallible()) {
+                // A failure aborts, as for this bitmap.
+                api::roaring64_bitmap_overwrite(roaring, r.roaring);
+                return *this;
             }
+            // Copied into a new bitmap with this one's setting, so that a
+            // failure leaves this bitmap as it was.
+            Roaring64 copy;
             if (roaring != nullptr) {
-                api::roaring64_bitmap_free(roaring);
+                copy.setFallible(getFallible());
             }
-            roaring = copy;
+            if (!api::roaring64_bitmap_overwrite(copy.roaring, r.roaring)) {
+                ROARING_THROW_BAD_ALLOC();
+            }
+            std::swap(roaring, copy.roaring);
         }
         return *this;
     }
@@ -236,7 +283,10 @@ class Roaring64 {
         va_list vl;
         va_start(vl, n);
         for (size_t i = 0; i < n; i++) {
-            ans.add(va_arg(vl, uint64_t));
+            if (!ans.add(va_arg(vl, uint64_t))) {
+                va_end(vl);
+                ROARING_THROW_BAD_ALLOC();
+            }
         }
         va_end(vl);
         return ans;
@@ -248,73 +298,109 @@ class Roaring64 {
      */
     static Roaring64 bitmapOfList(std::initializer_list<uint64_t> l) {
         Roaring64 ans;
-        ans.addMany(l.size(), l.begin());
+        if (!ans.addMany(l.size(), l.begin())) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return ans;
     }
 
     /**
-     * Adds value x.
+     * Whether a failed allocation is reported, instead of aborting the
+     * program: see Roaring::setFallible(), which works the same way.
      */
-    void add(uint64_t x) noexcept { api::roaring64_bitmap_add(roaring, x); }
+    void setFallible(bool fallible) noexcept {
+        api::roaring64_bitmap_set_fallible(roaring, fallible);
+    }
+
+    bool getFallible() const noexcept {
+        return api::roaring64_bitmap_get_fallible(roaring);
+    }
+
+    /**
+     * Adds value x.
+     * Returns true, unless an allocation fails: see setFallible().
+     */
+    bool add(uint64_t x) ROARING_THROWS {
+        return detail::reported(api::roaring64_bitmap_add(roaring, x));
+    }
 
     /**
      * Adds value x.
      * Returns true if a new value was added, false if the value was already
-     * present.
+     * present.  May throw std::bad_alloc.
      */
-    bool addChecked(uint64_t x) noexcept {
-        return api::roaring64_bitmap_add_checked(roaring, x);
+    bool addChecked(uint64_t x) ROARING_THROWS {
+        bool inserted = false;
+        if (!api::roaring64_bitmap_insert(roaring, x, &inserted)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
+        return inserted;
     }
 
     /**
      * Adds all values in the half-open interval [min, max).
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void addRange(uint64_t min, uint64_t max) noexcept {
-        api::roaring64_bitmap_add_range(roaring, min, max);
+    bool addRange(uint64_t min, uint64_t max) ROARING_THROWS {
+        return detail::reported(
+            api::roaring64_bitmap_add_range(roaring, min, max));
     }
 
     /**
      * Adds all values in the closed interval [min, max].
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void addRangeClosed(uint64_t min, uint64_t max) noexcept {
-        api::roaring64_bitmap_add_range_closed(roaring, min, max);
+    bool addRangeClosed(uint64_t min, uint64_t max) ROARING_THROWS {
+        return detail::reported(
+            api::roaring64_bitmap_add_range_closed(roaring, min, max));
     }
 
     /**
      * Adds 'n_args' values from the contiguous memory range starting at 'vals'.
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void addMany(size_t n_args, const uint64_t* vals) noexcept {
-        api::roaring64_bitmap_add_many(roaring, n_args, vals);
+    bool addMany(size_t n_args, const uint64_t* vals) ROARING_THROWS {
+        return detail::reported(
+            api::roaring64_bitmap_add_many(roaring, n_args, vals));
     }
 
     /**
      * Removes value x.
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void remove(uint64_t x) noexcept {
-        api::roaring64_bitmap_remove(roaring, x);
+    bool remove(uint64_t x) ROARING_THROWS {
+        return detail::reported(api::roaring64_bitmap_remove(roaring, x));
     }
 
     /**
      * Removes value x.
      * Returns true if the value was removed, false if the value was not
-     * present.
+     * present.  May throw std::bad_alloc.
      */
-    bool removeChecked(uint64_t x) noexcept {
-        return api::roaring64_bitmap_remove_checked(roaring, x);
+    bool removeChecked(uint64_t x) ROARING_THROWS {
+        bool erased = false;
+        if (!api::roaring64_bitmap_erase(roaring, x, &erased)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
+        return erased;
     }
 
     /**
      * Removes all values in the half-open interval [min, max).
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void removeRange(uint64_t min, uint64_t max) noexcept {
-        api::roaring64_bitmap_remove_range(roaring, min, max);
+    bool removeRange(uint64_t min, uint64_t max) ROARING_THROWS {
+        return detail::reported(
+            api::roaring64_bitmap_remove_range(roaring, min, max));
     }
 
     /**
      * Removes all values in the closed interval [min, max].
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void removeRangeClosed(uint64_t min, uint64_t max) noexcept {
-        api::roaring64_bitmap_remove_range_closed(roaring, min, max);
+    bool removeRangeClosed(uint64_t min, uint64_t max) ROARING_THROWS {
+        return detail::reported(
+            api::roaring64_bitmap_remove_range_closed(roaring, min, max));
     }
 
     /**
@@ -363,9 +449,15 @@ class Roaring64 {
      * Compute the intersection of the current bitmap and the provided bitmap,
      * writing the result in the current bitmap. The provided bitmap is not
      * modified.
+
+     *
+     * May throw std::bad_alloc, leaving this bitmap valid and holding some
+     * of its old values (see roaring64_bitmap_and_inplace()).
      */
-    Roaring64& operator&=(const Roaring64& r) noexcept {
-        api::roaring64_bitmap_and_inplace(roaring, r.roaring);
+    Roaring64& operator&=(const Roaring64& r) ROARING_THROWS {
+        if (!api::roaring64_bitmap_and_inplace(roaring, r.roaring)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return *this;
     }
 
@@ -373,18 +465,30 @@ class Roaring64 {
      * Compute the difference between the current bitmap and the provided
      * bitmap, writing the result in the current bitmap. The provided bitmap is
      * not modified, unless it is the current one (`r -= r` empties it).
+
+     *
+     * May throw std::bad_alloc, leaving this bitmap valid and holding some
+     * of its old values (see roaring64_bitmap_andnot_inplace()).
      */
-    Roaring64& operator-=(const Roaring64& r) noexcept {
-        api::roaring64_bitmap_andnot_inplace(roaring, r.roaring);
+    Roaring64& operator-=(const Roaring64& r) ROARING_THROWS {
+        if (!api::roaring64_bitmap_andnot_inplace(roaring, r.roaring)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return *this;
     }
 
     /**
      * Compute the union of the current bitmap and the provided bitmap, writing
      * the result in the current bitmap. The provided bitmap is not modified.
+
+     *
+     * May throw std::bad_alloc (see roaring64_bitmap_or_inplace() for what
+     * this bitmap then holds).
      */
-    Roaring64& operator|=(const Roaring64& r) noexcept {
-        api::roaring64_bitmap_or_inplace(roaring, r.roaring);
+    Roaring64& operator|=(const Roaring64& r) ROARING_THROWS {
+        if (!api::roaring64_bitmap_or_inplace(roaring, r.roaring)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return *this;
     }
 
@@ -392,9 +496,15 @@ class Roaring64 {
      * Compute the XOR of the current bitmap and the provided bitmap, writing
      * the result in the current bitmap. The provided bitmap is not modified,
      * unless it is the current one (`r ^= r` empties it).
+
+     *
+     * May throw std::bad_alloc (see roaring64_bitmap_xor_inplace() for what
+     * this bitmap then holds).
      */
-    Roaring64& operator^=(const Roaring64& r) noexcept {
-        api::roaring64_bitmap_xor_inplace(roaring, r.roaring);
+    Roaring64& operator^=(const Roaring64& r) ROARING_THROWS {
+        if (!api::roaring64_bitmap_xor_inplace(roaring, r.roaring)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return *this;
     }
 
@@ -554,12 +664,13 @@ class Roaring64 {
     /**
      * Computes the intersection between two bitmaps and returns new bitmap.
      * The current bitmap and the provided bitmap are unchanged.
+     * May throw std::bad_alloc.
      */
     Roaring64 operator&(const Roaring64& o) const {
         roaring64_bitmap_t* result =
             api::roaring64_bitmap_and(roaring, o.roaring);
         if (result == nullptr) {
-            ROARING_TERMINATE("failed materialization in and");
+            ROARING_THROW_BAD_ALLOC();
         }
         return Roaring64(result);
     }
@@ -567,12 +678,13 @@ class Roaring64 {
     /**
      * Computes the difference between two bitmaps and returns new bitmap.
      * The current bitmap and the provided bitmap are unchanged.
+     * May throw std::bad_alloc.
      */
     Roaring64 operator-(const Roaring64& o) const {
         roaring64_bitmap_t* result =
             api::roaring64_bitmap_andnot(roaring, o.roaring);
         if (result == nullptr) {
-            ROARING_TERMINATE("failed materialization in andnot");
+            ROARING_THROW_BAD_ALLOC();
         }
         return Roaring64(result);
     }
@@ -580,12 +692,13 @@ class Roaring64 {
     /**
      * Computes the union between two bitmaps and returns new bitmap.
      * The current bitmap and the provided bitmap are unchanged.
+     * May throw std::bad_alloc.
      */
     Roaring64 operator|(const Roaring64& o) const {
         roaring64_bitmap_t* result =
             api::roaring64_bitmap_or(roaring, o.roaring);
         if (result == nullptr) {
-            ROARING_TERMINATE("failed materialization in or");
+            ROARING_THROW_BAD_ALLOC();
         }
         return Roaring64(result);
     }
@@ -593,12 +706,13 @@ class Roaring64 {
     /**
      * Computes the symmetric union between two bitmaps and returns new bitmap.
      * The current bitmap and the provided bitmap are unchanged.
+     * May throw std::bad_alloc.
      */
     Roaring64 operator^(const Roaring64& o) const {
         roaring64_bitmap_t* result =
             api::roaring64_bitmap_xor(roaring, o.roaring);
         if (result == nullptr) {
-            ROARING_TERMINATE("failed materialization in xor");
+            ROARING_THROW_BAD_ALLOC();
         }
         return Roaring64(result);
     }
@@ -606,25 +720,33 @@ class Roaring64 {
     /**
      * Computes the negation of the bitmap within the half-open interval
      * [min, max). Areas outside the interval are unchanged.
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void flip(uint64_t min, uint64_t max) noexcept {
-        api::roaring64_bitmap_flip_inplace(roaring, min, max);
+    bool flip(uint64_t min, uint64_t max) ROARING_THROWS {
+        return detail::reported(
+            api::roaring64_bitmap_flip_inplace(roaring, min, max));
     }
 
     /**
      * Computes the negation of the bitmap within the closed interval
      * [min, max]. Areas outside the interval are unchanged.
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void flipClosed(uint64_t min, uint64_t max) noexcept {
-        api::roaring64_bitmap_flip_closed_inplace(roaring, min, max);
+    bool flipClosed(uint64_t min, uint64_t max) ROARING_THROWS {
+        return detail::reported(
+            api::roaring64_bitmap_flip_closed_inplace(roaring, min, max));
     }
 
     /**
      * Remove run-length encoding even when it is more space efficient.
-     * Return whether a change was applied.
+     * Return whether a change was applied.  May throw std::bad_alloc.
      */
-    bool removeRunCompression() noexcept {
-        return api::roaring64_bitmap_remove_run_compression(roaring);
+    bool removeRunCompression() ROARING_THROWS {
+        bool changed = false;
+        if (!api::roaring64_bitmap_erase_run_compression(roaring, &changed)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
+        return changed;
     }
 
     /**
@@ -656,21 +778,32 @@ class Roaring64 {
      * Write a bitmap to a char buffer, which should refer to at least
      * getSizeInBytes() allocated bytes. Returns how many bytes were written.
      * Only the portable format is supported.
+     *
+     * Writing needs a small working array: if allocating it fails, returns 0
+     * (see setFallible()).
      */
-    size_t write(char* buf) const noexcept {
-        return api::roaring64_bitmap_portable_serialize(roaring, buf);
+    size_t write(char* buf) const ROARING_THROWS {
+        size_t written = api::roaring64_bitmap_portable_serialize(roaring, buf);
+#if ROARING_EXCEPTIONS
+        if (written == 0) {  // a serialized bitmap is never empty
+            ROARING_THROW_BAD_ALLOC();
+        }
+#endif
+        return written;
     }
 
     /**
      * Read a bitmap from a serialized version, placing no limit on how many
-     * bytes are read. See also readSafe. May throw std::runtime_error.
+     * bytes are read. See also readSafe. May throw std::runtime_error, for
+     * malformed data or a failed allocation.
      */
     static Roaring64 read(const char* buf) { return readSafe(buf, SIZE_MAX); }
 
     /**
      * Read a bitmap from a serialized version, reading no more than maxbytes
      * bytes. The result is usable only if the input follows the format
-     * specification. May throw std::runtime_error.
+     * specification. May throw std::runtime_error, for malformed data or a
+     * failed allocation (the C function doesn't say which).
      */
     static Roaring64 readSafe(const char* buf, size_t maxbytes) {
         roaring64_bitmap_t* result =

@@ -30,6 +30,25 @@ A C++ header for Roaring Bitmaps.
 #endif
 #endif
 
+// A failed allocation that a wrapper can't report through a result (a
+// constructor, a copy, an operator returning a bitmap): std::bad_alloc, as
+// the standard library throws, or std::terminate() without exceptions.
+#ifndef ROARING_THROW_BAD_ALLOC
+#if ROARING_EXCEPTIONS
+#define ROARING_THROW_BAD_ALLOC() throw std::bad_alloc()
+#else
+#define ROARING_THROW_BAD_ALLOC() std::terminate()
+#endif
+#endif
+
+// On a method that can fail to allocate: it may throw std::bad_alloc with
+// exceptions, and is noexcept without them.
+#if ROARING_EXCEPTIONS
+#define ROARING_THROWS
+#else
+#define ROARING_THROWS noexcept
+#endif
+
 #define ROARING_API_NOT_IN_GLOBAL_NAMESPACE  // see remarks in roaring.h
 #include <roaring/roaring.h>
 #undef ROARING_API_NOT_IN_GLOBAL_NAMESPACE

@@ -2460,13 +2460,19 @@ roaring_bitmap_t *roaring_bitmap_deserialize(const void *buf) {
         if (bitmap == NULL) {
             return NULL;
         }
+        // Like the other format: NULL if an allocation fails.
+        roaring_bitmap_set_fallible(bitmap, true);
         roaring_bulk_context_t context = needful_struct_0;
         for (uint32_t i = 0; i < card; i++) {
             uint32_t elem;
             memcpy(&elem, elems + i * sizeof(uint32_t), sizeof(elem));
             elem = croaring_letoh32(elem);
-            roaring_bitmap_add_bulk(bitmap, &context, elem);
+            if (!roaring_bitmap_add_bulk(bitmap, &context, elem)) {
+                roaring_bitmap_free(bitmap);
+                return NULL;
+            }
         }
+        roaring_bitmap_set_fallible(bitmap, false);
         return bitmap;
 
     } else if (bufaschar[0] == CROARING_SERIALIZATION_CONTAINER) {
@@ -2505,13 +2511,19 @@ roaring_bitmap_t *roaring_bitmap_deserialize_safe(const void *buf,
         if (bitmap == NULL) {
             return NULL;
         }
+        // Like the other format: NULL if an allocation fails.
+        roaring_bitmap_set_fallible(bitmap, true);
         roaring_bulk_context_t context = needful_struct_0;
         for (uint32_t i = 0; i < card; i++) {
             uint32_t elem;
             memcpy(&elem, elems + i * sizeof(uint32_t), sizeof(elem));
             elem = croaring_letoh32(elem);
-            roaring_bitmap_add_bulk(bitmap, &context, elem);
+            if (!roaring_bitmap_add_bulk(bitmap, &context, elem)) {
+                roaring_bitmap_free(bitmap);
+                return NULL;
+            }
         }
+        roaring_bitmap_set_fallible(bitmap, false);
         return bitmap;
 
     } else if (bufaschar[0] == CROARING_SERIALIZATION_CONTAINER) {

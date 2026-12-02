@@ -1689,15 +1689,23 @@ class Roaring64Map {
     }
 
     /**
-     * Whether or not we apply copy and write.
+     * Whether or not we apply copy and write.  Turning it off unshares any
+     * shared containers; if that fails, it stays on.
+     * May throw std::bad_alloc, leaving the map as it was.
      */
     void setCopyOnWrite(bool val) {
         if (copyOnWrite == val) return;
+        for (auto it = roarings.begin(); it != roarings.end(); ++it) {
+            if (!roaring_bitmap_set_copy_on_write(&it->second.roaring, val)) {
+                // Only turning it off can fail, and turning it back on can't.
+                for (auto done = roarings.begin(); done != it; ++done) {
+                    roaring_bitmap_set_copy_on_write(&done->second.roaring,
+                                                     true);
+                }
+                ROARING_THROW_BAD_ALLOC();
+            }
+        }
         copyOnWrite = val;
-        std::for_each(roarings.begin(), roarings.end(),
-                      [=](std::pair<const uint32_t, Roaring> &map_entry) {
-                          map_entry.second.setCopyOnWrite(val);
-                      });
     }
 
     /**

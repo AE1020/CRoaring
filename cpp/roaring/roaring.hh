@@ -105,7 +105,29 @@ class BulkContext {
     roaring_bitmap_bulk_context_t context_;
 };
 
+namespace detail {
+// The result of a C function that returns false if an allocation fails on a
+// fallible bitmap: thrown with exceptions, returned without them.
+inline bool reported(bool ok) ROARING_THROWS {
+#if ROARING_EXCEPTIONS
+    if (!ok) {
+        ROARING_THROW_BAD_ALLOC();
+    }
+#endif
+    return ok;
+}
+}  // namespace detail
+
 class Roaring {
+    // With exceptions, a failed allocation must come back from the C function
+    // to be thrown, so the bitmap is fallible.  Without them it keeps its
+    // setting: off, unless its owner turns it on (see setFallible()).
+    void initFallible() noexcept {
+#if ROARING_EXCEPTIONS
+        roaring_bitmap_set_fallible(&roaring, true);
+#endif
+    }
+
    public:
     /**
      * Create an empty bitmap in the existing memory for the class.
@@ -115,20 +137,27 @@ class Roaring {
         // The empty constructor roaring{} silences warnings from pedantic
         // static analyzers.
         roaring_bitmap_init_cleared(&roaring);
+        initFallible();
     }
 
     /**
      * Construct a bitmap from a list of 32-bit integer values.
+     * May throw std::bad_alloc.
      */
     Roaring(size_t n, const uint32_t *data) : Roaring() {
-        roaring_bitmap_add_many(&roaring, n, data);
+        if (!addMany(n, data)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
     }
 
     /**
      * Construct a bitmap from an initializer list.
+     * May throw std::bad_alloc.
      */
     Roaring(std::initializer_list<uint32_t> l) : Roaring() {
-        addMany(l.size(), l.begin());
+        if (!addMany(l.size(), l.begin())) {
+            ROARING_THROW_BAD_ALLOC();
+        }
     }
 
     /**
@@ -139,18 +168,22 @@ class Roaring {
      */
     explicit Roaring(roaring_bitmap_t *s) noexcept : roaring(*s) {
         roaring_free(s);  // deallocate the passed-in pointer
+        initFallible();
     }
 
     /**
-     * Copy constructor.
-     * It may throw std::runtime_error if there is insufficient memory.
+     * Copy constructor.  The copy gets r's fallible setting, as
+     * roaring_bitmap_copy() gives its result.
+     * May throw std::bad_alloc.
      */
     Roaring(const Roaring &r) : Roaring() {
-        if (!roaring_bitmap_overwrite(&roaring, &r.roaring)) {
-            ROARING_TERMINATE("failed roaring_bitmap_overwrite in constructor");
+        // First, so that a failure is handled as r's would be.
+        setFallible(r.getFallible());
+        if (!roaring_bitmap_overwrite(&roaring, &r.roaring) ||
+            !roaring_bitmap_set_copy_on_write(
+                &roaring, roaring_bitmap_get_copy_on_write(&r.roaring))) {
+            ROARING_THROW_BAD_ALLOC();
         }
-        roaring_bitmap_set_copy_on_write(
-            &roaring, roaring_bitmap_get_copy_on_write(&r.roaring));
     }
 
     /**
@@ -166,17 +199,22 @@ class Roaring {
         // things were possible, a roaring_bitmap_move() API would be needed.
         //
         roaring_bitmap_init_cleared(&r.roaring);
+        r.initFallible();
     }
 
     /**
      * Construct a bitmap from a list of uint32_t values.
+     * May throw std::bad_alloc.
      */
     static Roaring bitmapOf(size_t n, ...) {
         Roaring ans;
         va_list vl;
         va_start(vl, n);
         for (size_t i = 0; i < n; i++) {
-            ans.add(va_arg(vl, uint32_t));
+            if (!ans.add(va_arg(vl, uint32_t))) {
+                va_end(vl);
+                ROARING_THROW_BAD_ALLOC();
+            }
         }
         va_end(vl);
         return ans;
@@ -184,15 +222,16 @@ class Roaring {
 
     /**
      * Copies the content of the provided bitmap, and
-     * discard the current content.
-     * It may throw std::runtime_error if there is insufficient memory.
+     * discard the current content.  This bitmap keeps its fallible setting,
+     * as with roaring_bitmap_overwrite().
+     * May throw std::bad_alloc, leaving this bitmap valid but maybe empty.
      */
     Roaring &operator=(const Roaring &r) {
-        if (!roaring_bitmap_overwrite(&roaring, &r.roaring)) {
-            ROARING_TERMINATE("failed memory alloc in assignment");
+        if (!roaring_bitmap_overwrite(&roaring, &r.roaring) ||
+            !roaring_bitmap_set_copy_on_write(
+                &roaring, roaring_bitmap_get_copy_on_write(&r.roaring))) {
+            ROARING_THROW_BAD_ALLOC();
         }
-        roaring_bitmap_set_copy_on_write(
-            &roaring, roaring_bitmap_get_copy_on_write(&r.roaring));
         return *this;
     }
 
@@ -207,6 +246,7 @@ class Roaring {
         //
         roaring = r.roaring;
         roaring_bitmap_init_cleared(&r.roaring);
+        r.initFallible();
 
         return *this;
     }
@@ -226,43 +266,82 @@ class Roaring {
      */
     static Roaring bitmapOfList(std::initializer_list<uint32_t> l) {
         Roaring ans;
-        ans.addMany(l.size(), l.begin());
+        if (!ans.addMany(l.size(), l.begin())) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return ans;
     }
 
     /**
-     * Add value x
+     * Whether a failed allocation is reported, instead of aborting the
+     * program.
+     *
+     * With exceptions (ROARING_EXCEPTIONS) it is on, and a failure throws
+     * std::bad_alloc.  The bitmap is then left as the comment of the C
+     * function the method calls says: as it was (the strong guarantee), or
+     * valid with its changes partly made (the basic guarantee).
+     *
+     * Without exceptions it is off, so a failure aborts.  Turned on, a method
+     * that returns bool returns false, leaving the bitmap as above, and a
+     * method with no such result to report it in (a constructor, an operator,
+     * addChecked(), removeChecked()) calls std::terminate().  To survive a
+     * failed construction without exceptions, build the bitmap with the C
+     * functions, which return NULL, and adopt it with
+     * Roaring(roaring_bitmap_t *).
      */
-    void add(uint32_t x) noexcept { roaring_bitmap_add(&roaring, x); }
+    void setFallible(bool fallible) noexcept {
+        roaring_bitmap_set_fallible(&roaring, fallible);
+    }
+
+    bool getFallible() const noexcept {
+        return roaring_bitmap_get_fallible(&roaring);
+    }
+
+    /**
+     * Add value x
+     * Returns true, unless an allocation fails: see setFallible().
+     */
+    bool add(uint32_t x) ROARING_THROWS {
+        return detail::reported(roaring_bitmap_add(&roaring, x));
+    }
 
     /**
      * Add value x
      * Returns true if a new value was added, false if the value was already
-     * existing.
+     * existing.  May throw std::bad_alloc.
      */
-    bool addChecked(uint32_t x) noexcept {
-        return roaring_bitmap_add_checked(&roaring, x);
+    bool addChecked(uint32_t x) ROARING_THROWS {
+        bool inserted = false;
+        if (!roaring_bitmap_insert(&roaring, x, &inserted)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
+        return inserted;
     }
 
     /**
      * Add all values in range [min, max)
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void addRange(const uint64_t min, const uint64_t max) noexcept {
-        roaring_bitmap_add_range(&roaring, min, max);
+    bool addRange(const uint64_t min, const uint64_t max) ROARING_THROWS {
+        return detail::reported(roaring_bitmap_add_range(&roaring, min, max));
     }
 
     /**
      * Add all values in range [min, max]
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void addRangeClosed(const uint32_t min, const uint32_t max) noexcept {
-        roaring_bitmap_add_range_closed(&roaring, min, max);
+    bool addRangeClosed(const uint32_t min, const uint32_t max) ROARING_THROWS {
+        return detail::reported(
+            roaring_bitmap_add_range_closed(&roaring, min, max));
     }
 
     /**
      * Add value n_args from pointer vals
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void addMany(size_t n_args, const uint32_t *vals) noexcept {
-        roaring_bitmap_add_many(&roaring, n_args, vals);
+    bool addMany(size_t n_args, const uint32_t *vals) ROARING_THROWS {
+        return detail::reported(
+            roaring_bitmap_add_many(&roaring, n_args, vals));
     }
 
     /**
@@ -272,9 +351,13 @@ class Roaring {
      * `context` will be used to store information between calls to make bulk
      * operations faster. `context` should be default-initialized before the
      * first call to this function.
+     *
+     * Returns true, unless an allocation fails: see setFallible().  The
+     * context stays usable after a failure.
      */
-    void addBulk(BulkContext &context, uint32_t x) noexcept {
-        roaring_bitmap_add_bulk(&roaring, &context.context_, x);
+    bool addBulk(BulkContext &context, uint32_t x) ROARING_THROWS {
+        return detail::reported(
+            roaring_bitmap_add_bulk(&roaring, &context.context_, x));
     }
 
     /**
@@ -291,52 +374,73 @@ class Roaring {
 
     /**
      * Remove value x
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void remove(uint32_t x) noexcept { roaring_bitmap_remove(&roaring, x); }
+    bool remove(uint32_t x) ROARING_THROWS {
+        return detail::reported(roaring_bitmap_remove(&roaring, x));
+    }
 
     /**
      * Remove value x
      * Returns true if a new value was removed, false if the value was not
-     * existing.
+     * existing.  May throw std::bad_alloc.
      */
-    bool removeChecked(uint32_t x) noexcept {
-        return roaring_bitmap_remove_checked(&roaring, x);
+    bool removeChecked(uint32_t x) ROARING_THROWS {
+        bool erased = false;
+        if (!roaring_bitmap_erase(&roaring, x, &erased)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
+        return erased;
     }
 
     /**
      * Remove all values in range [min, max)
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void removeRange(uint64_t min, uint64_t max) noexcept {
-        roaring_bitmap_remove_range(&roaring, min, max);
+    bool removeRange(uint64_t min, uint64_t max) ROARING_THROWS {
+        return detail::reported(
+            roaring_bitmap_remove_range(&roaring, min, max));
     }
 
     /**
      * Remove all values in range [min, max]
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void removeRangeClosed(uint32_t min, uint32_t max) noexcept {
-        roaring_bitmap_remove_range_closed(&roaring, min, max);
+    bool removeRangeClosed(uint32_t min, uint32_t max) ROARING_THROWS {
+        return detail::reported(
+            roaring_bitmap_remove_range_closed(&roaring, min, max));
     }
 
     /**
      * Keep only values in the half-open interval [min, max).
      * Equivalent to two consecutive removeRange calls.
+     * Returns true, unless an allocation fails: see setFallible().  Then
+     * the first removal may have been made.
      */
-    void mask(uint64_t min, uint64_t max) noexcept {
-        removeRange(0, min);
-        if (!isEmpty()) {
-            removeRange(max, (uint64_t)maximum() + 1);
+    bool mask(uint64_t min, uint64_t max) ROARING_THROWS {
+        if (!removeRange(0, min)) {
+            return false;
         }
+        if (!isEmpty()) {
+            return removeRange(max, (uint64_t)maximum() + 1);
+        }
+        return true;
     }
 
     /**
      * Keep only values in the closed interval [min, max].
      * Equivalent to two consecutive removeRangeClosed calls.
+     * Returns true, unless an allocation fails: see setFallible().  Then
+     * the first removal may have been made.
      */
-    void maskClosed(uint32_t min, uint32_t max) noexcept {
-        if (min > 0) removeRangeClosed(0, min - 1);
-        if (!isEmpty() && max < maximum()) {
-            removeRangeClosed(max + 1, maximum());
+    bool maskClosed(uint32_t min, uint32_t max) ROARING_THROWS {
+        if (min > 0 && !removeRangeClosed(0, min - 1)) {
+            return false;
         }
+        if (!isEmpty() && max < maximum()) {
+            return removeRangeClosed(max + 1, maximum());
+        }
+        return true;
     }
 
     /**
@@ -387,9 +491,14 @@ class Roaring {
      *
      * Performance hint: if you are computing the intersection between several
      * bitmaps, two-by-two, it is best to start with the smallest bitmap.
+     *
+     * May throw std::bad_alloc, leaving this bitmap valid and holding some
+     * of its old values (see roaring_bitmap_and_inplace()).
      */
-    Roaring &operator&=(const Roaring &r) noexcept {
-        roaring_bitmap_and_inplace(&roaring, &r.roaring);
+    Roaring &operator&=(const Roaring &r) ROARING_THROWS {
+        if (!roaring_bitmap_and_inplace(&roaring, &r.roaring)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return *this;
     }
 
@@ -397,9 +506,14 @@ class Roaring {
      * Compute the difference between the current bitmap and the provided
      * bitmap, writing the result in the current bitmap. The provided bitmap
      * is not modified, unless it is the current one (`r -= r` empties it).
+     *
+     * May throw std::bad_alloc, leaving this bitmap valid and holding some
+     * of its old values (see roaring_bitmap_andnot_inplace()).
      */
-    Roaring &operator-=(const Roaring &r) noexcept {
-        roaring_bitmap_andnot_inplace(&roaring, &r.roaring);
+    Roaring &operator-=(const Roaring &r) ROARING_THROWS {
+        if (!roaring_bitmap_andnot_inplace(&roaring, &r.roaring)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return *this;
     }
 
@@ -409,9 +523,14 @@ class Roaring {
      * modified.
      *
      * See also the fastunion function to aggregate many bitmaps more quickly.
+     *
+     * May throw std::bad_alloc (see roaring_bitmap_or_inplace() for what
+     * this bitmap then holds).
      */
-    Roaring &operator|=(const Roaring &r) noexcept {
-        roaring_bitmap_or_inplace(&roaring, &r.roaring);
+    Roaring &operator|=(const Roaring &r) ROARING_THROWS {
+        if (!roaring_bitmap_or_inplace(&roaring, &r.roaring)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return *this;
     }
 
@@ -419,9 +538,14 @@ class Roaring {
      * Compute the symmetric union between the current bitmap and the provided
      * bitmap, writing the result in the current bitmap. The provided bitmap
      * is not modified, unless it is the current one (`r ^= r` empties it).
+     *
+     * May throw std::bad_alloc (see roaring_bitmap_xor_inplace() for what
+     * this bitmap then holds).
      */
-    Roaring &operator^=(const Roaring &r) noexcept {
-        roaring_bitmap_xor_inplace(&roaring, &r.roaring);
+    Roaring &operator^=(const Roaring &r) ROARING_THROWS {
+        if (!roaring_bitmap_xor_inplace(&roaring, &r.roaring)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
         return *this;
     }
 
@@ -495,25 +619,33 @@ class Roaring {
     /**
      * Compute the negation of the roaring bitmap within the half-open interval
      * [range_start, range_end). Areas outside the interval are unchanged.
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void flip(uint64_t range_start, uint64_t range_end) noexcept {
-        roaring_bitmap_flip_inplace(&roaring, range_start, range_end);
+    bool flip(uint64_t range_start, uint64_t range_end) ROARING_THROWS {
+        return detail::reported(
+            roaring_bitmap_flip_inplace(&roaring, range_start, range_end));
     }
 
     /**
      * Compute the negation of the roaring bitmap within the closed interval
      * [range_start, range_end]. Areas outside the interval are unchanged.
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void flipClosed(uint32_t range_start, uint32_t range_end) noexcept {
-        roaring_bitmap_flip_inplace_closed(&roaring, range_start, range_end);
+    bool flipClosed(uint32_t range_start, uint32_t range_end) ROARING_THROWS {
+        return detail::reported(roaring_bitmap_flip_inplace_closed(
+            &roaring, range_start, range_end));
     }
 
     /**
      * Remove run-length encoding even when it is more space efficient.
-     * Return whether a change was applied.
+     * Return whether a change was applied.  May throw std::bad_alloc.
      */
-    bool removeRunCompression() noexcept {
-        return roaring_bitmap_remove_run_compression(&roaring);
+    bool removeRunCompression() ROARING_THROWS {
+        bool changed = false;
+        if (!roaring_bitmap_erase_run_compression(&roaring, &changed)) {
+            ROARING_THROW_BAD_ALLOC();
+        }
+        return changed;
     }
 
     /**
@@ -715,10 +847,12 @@ class Roaring {
      * This function is unsafe in the sense that if you provide bad data,
      * many, many bytes could be read. See also readSafe.
      *
-     * The function may throw std::runtime_error if a bitmap could not be read.
-     * Note that even if it does not throw, the bitmap could still be unusable
-     * if the loaded data does not match the portable Roaring specification: you
-     * should ensure that the data you load come from a serialized bitmap.
+     * The function may throw std::runtime_error if a bitmap could not be read,
+     * for malformed data or a failed allocation (the C function doesn't say
+     * which). Note that even if it does not throw, the bitmap could still be
+     * unusable if the loaded data does not match the portable Roaring
+     * specification: you should ensure that the data you load come from a
+     * serialized bitmap.
      */
     static Roaring read(const char *buf, bool portable = true) {
         roaring_bitmap_t *r = portable
@@ -748,10 +882,12 @@ class Roaring {
      * was serialized in *portable* mode (which is the default with the 'write'
      * method).
      *
-     * The function may throw std::runtime_error if a bitmap could not be read.
-     * Note that even if it does not throw, the bitmap could still be unusable
-     * if the loaded data does not match the portable Roaring specification: you
-     * should ensure that the data you load come from a serialized bitmap.
+     * The function may throw std::runtime_error if a bitmap could not be read,
+     * for malformed data or a failed allocation (the C function doesn't say
+     * which). Note that even if it does not throw, the bitmap could still be
+     * unusable if the loaded data does not match the portable Roaring
+     * specification: you should ensure that the data you load come from a
+     * serialized bitmap.
      */
     static Roaring readSafe(const char *buf, size_t maxbytes) {
         roaring_bitmap_t *r =
@@ -798,6 +934,7 @@ class Roaring {
         }
         Roaring r;
         r.roaring = *s;
+        r.initFallible();
         return r;
     }
 
@@ -813,6 +950,7 @@ class Roaring {
         }
         Roaring r;
         r.roaring = *s;
+        r.initFallible();
         return r;
     }
 
@@ -838,12 +976,12 @@ class Roaring {
      * bitmaps, two-by-two, it is best to start with the smallest bitmap.
      * Consider also using the operator &= to avoid needlessly creating
      * many temporary bitmaps.
-     * This function may throw std::runtime_error.
+     * This function may throw std::bad_alloc.
      */
     Roaring operator&(const Roaring &o) const {
         roaring_bitmap_t *r = roaring_bitmap_and(&roaring, &o.roaring);
         if (r == NULL) {
-            ROARING_TERMINATE("failed materialization in and");
+            ROARING_THROW_BAD_ALLOC();
         }
         return Roaring(r);
     }
@@ -851,12 +989,12 @@ class Roaring {
     /**
      * Computes the difference between two bitmaps and returns new bitmap.
      * The current bitmap and the provided bitmap are unchanged.
-     * This function may throw std::runtime_error.
+     * This function may throw std::bad_alloc.
      */
     Roaring operator-(const Roaring &o) const {
         roaring_bitmap_t *r = roaring_bitmap_andnot(&roaring, &o.roaring);
         if (r == NULL) {
-            ROARING_TERMINATE("failed materialization in andnot");
+            ROARING_THROW_BAD_ALLOC();
         }
         return Roaring(r);
     }
@@ -864,12 +1002,12 @@ class Roaring {
     /**
      * Computes the union between two bitmaps and returns new bitmap.
      * The current bitmap and the provided bitmap are unchanged.
-     * This function may throw std::runtime_error.
+     * This function may throw std::bad_alloc.
      */
     Roaring operator|(const Roaring &o) const {
         roaring_bitmap_t *r = roaring_bitmap_or(&roaring, &o.roaring);
         if (r == NULL) {
-            ROARING_TERMINATE("failed materialization in or");
+            ROARING_THROW_BAD_ALLOC();
         }
         return Roaring(r);
     }
@@ -877,21 +1015,24 @@ class Roaring {
     /**
      * Computes the symmetric union between two bitmaps and returns new bitmap.
      * The current bitmap and the provided bitmap are unchanged.
-     * This function may throw std::runtime_error.
+     * This function may throw std::bad_alloc.
      */
     Roaring operator^(const Roaring &o) const {
         roaring_bitmap_t *r = roaring_bitmap_xor(&roaring, &o.roaring);
         if (r == NULL) {
-            ROARING_TERMINATE("failed materialization in xor");
+            ROARING_THROW_BAD_ALLOC();
         }
         return Roaring(r);
     }
 
     /**
-     * Whether or not we apply copy and write.
+     * Whether or not we apply copy and write.  Turning it off unshares any
+     * shared containers; if that fails, it stays on.
+     * Returns true, unless an allocation fails: see setFallible().
      */
-    void setCopyOnWrite(bool val) noexcept {
-        roaring_bitmap_set_copy_on_write(&roaring, val);
+    bool setCopyOnWrite(bool val) ROARING_THROWS {
+        return detail::reported(
+            roaring_bitmap_set_copy_on_write(&roaring, val));
     }
 
     /**
@@ -901,28 +1042,26 @@ class Roaring {
 
     /**
      * Print the content of the bitmap into a string
+     * May throw std::bad_alloc.
      */
-    std::string toString() const noexcept {
-        struct iter_data {
-            std::string str{};  // The empty constructor silences warnings from
-                                // pedantic static analyzers.
-            char first_char = '{';
-        } outer_iter_data;
-        if (!isEmpty()) {
-            iterate(
-                [](uint32_t value, void *inner_iter_data) -> bool {
-                    ((iter_data *)inner_iter_data)->str +=
-                        ((iter_data *)inner_iter_data)->first_char;
-                    ((iter_data *)inner_iter_data)->str +=
-                        std::to_string(value);
-                    ((iter_data *)inner_iter_data)->first_char = ',';
-                    return true;
-                },
-                (void *)&outer_iter_data);
-        } else
-            outer_iter_data.str = '{';
-        outer_iter_data.str += '}';
-        return outer_iter_data.str;
+    std::string toString() const ROARING_THROWS {
+        // A loop rather than iterate(), so that a std::bad_alloc from the
+        // string doesn't have to unwind through C code.
+        std::string str{};  // The empty constructor silences warnings from
+                            // pedantic static analyzers.
+        char first_char = '{';
+        roaring_uint32_iterator_t it;
+        roaring_iterator_init(&roaring, &it);
+        for (; it.has_value; roaring_uint32_iterator_advance(&it)) {
+            str += first_char;
+            str += std::to_string(it.current_value);
+            first_char = ',';
+        }
+        if (first_char == '{') {
+            str = '{';
+        }
+        str += '}';
+        return str;
     }
 
     /**
@@ -935,20 +1074,20 @@ class Roaring {
     /**
      * Computes the logical or (union) between "n" bitmaps (referenced by a
      * pointer).
-     * This function may throw std::runtime_error.
+     * This function may throw std::bad_alloc.
      */
     static Roaring fastunion(size_t n, const Roaring **inputs) {
         const roaring_bitmap_t **x =
             roaring_typed_malloc_n(const roaring_bitmap_t *, n);
         if (x == NULL) {
-            ROARING_TERMINATE("failed memory alloc in fastunion");
+            ROARING_THROW_BAD_ALLOC();
         }
         for (size_t k = 0; k < n; ++k) x[k] = &inputs[k]->roaring;
 
         roaring_bitmap_t *c_ans = roaring_bitmap_or_many(n, x);
         if (c_ans == NULL) {
             roaring_free(x);
-            ROARING_TERMINATE("failed memory alloc in fastunion");
+            ROARING_THROW_BAD_ALLOC();
         }
         Roaring ans(c_ans);
         roaring_free(x);

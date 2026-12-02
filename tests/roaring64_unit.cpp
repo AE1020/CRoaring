@@ -4470,6 +4470,20 @@ DEFINE_TEST(test_add_fails_cleanly) {
     }
 }
 
+bool op_insert(roaring64_bitmap_t* r, uint64_t x) {
+    bool absent = !roaring64_bitmap_contains(r, x);
+    bool inserted = !absent;  // as a failure must leave it
+    bool ok = roaring64_bitmap_insert(r, x, &inserted);
+    assert_true(inserted == (ok ? absent : !absent));
+    return ok;
+}
+
+DEFINE_TEST(test_insert_fails_cleanly) {
+    for (uint64_t x : test_values64) {
+        check_value_op_fails_cleanly(op_insert, x);
+    }
+}
+
 // Adding isolated values to a run container must not fragment it into more
 // runs than a bitset is worth: it converts on its own, so the bitmap stays
 // compact. run_optimize then returns false and preserves equality.
@@ -4604,6 +4618,8 @@ int main() {
         cmocka_unit_test(test_fallible_flag),
         cmocka_unit_test(test_fallible_inherited),
         cmocka_unit_test_teardown(test_add_fails_cleanly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_insert_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_run_optimize_recovers_space),
     };

@@ -921,6 +921,7 @@ static inline Fallible(leaf_t *)
     }
 }
 
+// duplicates roaring64_bitmap_insert(): factored function too big to inline
 bool roaring64_bitmap_add(roaring64_bitmap_t *r, uint64_t val) {
     uint8_t high48[ART_KEY_BYTES];
     uint16_t low16 = split_key(val, high48);
@@ -932,6 +933,16 @@ bool roaring64_bitmap_add(roaring64_bitmap_t *r, uint64_t val) {
 }
 
 bool roaring64_bitmap_add_checked(roaring64_bitmap_t *r, uint64_t val) {
+    bool inserted;
+    if (!roaring64_bitmap_insert(r, val, &inserted)) {
+        NEEDFUL_ABORT_HOOK();  // false already has a meaning: see insert()
+    }
+    return inserted;
+}
+
+// duplicates roaring64_bitmap_add(): factored function too big to inline
+bool roaring64_bitmap_insert(roaring64_bitmap_t *r, uint64_t val,
+                             bool *inserted) {
     uint8_t high48[ART_KEY_BYTES];
     uint16_t low16 = split_key(val, high48);
     leaf_t *leaf = (leaf_t *)art_find(&r->art, high48);
@@ -941,12 +952,13 @@ bool roaring64_bitmap_add_checked(roaring64_bitmap_t *r, uint64_t val) {
         old_cardinality = container_get_cardinality(get_container(r, *leaf),
                                                     get_typecode(*leaf));
     }
-    abort_if_none (
+    report_or_abort_if_none (is_fallible64(r),
         leaf = containerptr_roaring64_bitmap_add(r, high48, low16, leaf)
     );
     int new_cardinality =
         container_get_cardinality(get_container(r, *leaf), get_typecode(*leaf));
-    return old_cardinality != new_cardinality;
+    *inserted = old_cardinality != new_cardinality;
+    return true;
 }
 
 void roaring64_bitmap_add_bulk(roaring64_bitmap_t *r,

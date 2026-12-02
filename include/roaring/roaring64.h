@@ -183,8 +183,23 @@ bool roaring64_bitmap_add(roaring64_bitmap_t *r, uint64_t val);
 /**
  * Adds the provided value to the bitmap.
  * Returns true if a new value was added, false if the value already existed.
+ *
+ * Since false already has a meaning, a failed allocation aborts the program,
+ * whatever `roaring64_bitmap_set_fallible()` says.
+ * `roaring64_bitmap_insert()` does the same and can report it.
  */
 bool roaring64_bitmap_add_checked(roaring64_bitmap_t *r, uint64_t val);
+
+/**
+ * Adds the provided value to the bitmap, setting `*inserted` to whether it was
+ * absent.
+ *
+ * Returns true on success.  If an allocation fails, a fallible bitmap (see
+ * `roaring64_bitmap_set_fallible()`) and `*inserted` are left as they were, and
+ * false is returned; otherwise the program aborts.
+ */
+bool roaring64_bitmap_insert(roaring64_bitmap_t *r, uint64_t val,
+                             bool *inserted);
 
 /**
  * Add an item, using context from a previous insert for faster insertion.

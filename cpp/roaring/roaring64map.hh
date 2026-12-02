@@ -1736,6 +1736,7 @@ class Roaring64Map {
     /**
      * Computes the logical or (union) between "n" bitmaps (referenced by a
      * pointer).
+     * May throw std::bad_alloc.
      */
     static Roaring64Map fastunion(size_t n, const Roaring64Map **inputs) {
         // The strategy here is to basically do a "group by" operation.
@@ -1851,6 +1852,9 @@ class Roaring64Map {
             // Use the fast inner union to combine these.
             auto *inner_result = roaring_bitmap_or_many(group_bitmaps.size(),
                                                         group_bitmaps.data());
+            if (inner_result == nullptr) {
+                ROARING_THROW_BAD_ALLOC();
+            }
             // Insert the 32-bit result at end of the 'roarings' map of the
             // result we are building.
             result.roarings.insert(

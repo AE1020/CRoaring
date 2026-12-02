@@ -4894,6 +4894,60 @@ DEFINE_TEST(test_value_preserving_ops_fail_validly) {
     test_reset_memory_hook();
 }
 
+// Fails each allocation `make()` makes, in turn: having no input bitmap to
+// take a setting from, it must return NULL and leak nothing.  When it
+// succeeds, the result must be what it is without failures, with the default
+// (aborting) setting.
+template <typename Make>
+void check_constructor_fails_cleanly(Make make) {
+    test_track_memory();
+    roaring64_bitmap_t* expected = make();
+    assert_non_null(expected);
+    for (size_t n = 1;; n++) {
+        test_fail_allocations(n, n);
+        roaring64_bitmap_t* r = make();
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+        if (r != nullptr) {
+            assert_r64_valid(r);
+            assert_true(roaring64_bitmap_equals(r, expected));
+            assert_false(roaring64_bitmap_get_fallible(r));
+            roaring64_bitmap_free(r);
+        }
+        if (made < n) {
+            assert_non_null(r);
+            break;
+        }
+    }
+    roaring64_bitmap_free(expected);
+    assert_int_equal(test_memory()->blocks, 0);
+    test_reset_memory_hook();
+}
+
+DEFINE_TEST(test_constructors_fail_cleanly) {
+    check_constructor_fails_cleanly(
+        [] { return roaring64_bitmap_from_range(7, (5ULL << 16) + 100, 3); });
+    check_constructor_fails_cleanly([] {  // one value per container
+        return roaring64_bitmap_from_range(7, 40ULL << 16, 70000);
+    });
+    check_constructor_fails_cleanly([] {
+        return roaring64_bitmap_of_ptr(
+            sizeof(many_values64) / sizeof(many_values64[0]), many_values64);
+    });
+    // Deserializing a serialized test bitmap, with containers of every kind.
+    roaring64_bitmap_t* source = make_fallible_test_bitmap();
+    static std::vector<char> buf;
+    buf.resize(roaring64_bitmap_portable_size_in_bytes(source));
+    roaring64_bitmap_portable_serialize(source, buf.data());
+    roaring64_bitmap_free(source);
+    check_constructor_fails_cleanly([] {
+        return roaring64_bitmap_portable_deserialize_safe(buf.data(),
+                                                          buf.size());
+    });
+    buf.clear();
+    buf.shrink_to_fit();
+}
+
 DEFINE_TEST(test_range_and_many_ops_fail_validly) {
     for (bitmap_op64_t op : {op_add_range, op_remove_range, op_flip_inplace,
                              op_add_many, op_remove_many}) {
@@ -5151,6 +5205,8 @@ int main() {
         cmocka_unit_test_teardown(test_portable_serialize_fails_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_value_preserving_ops_fail_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_constructors_fail_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_add_bulk_context_survives_failure,
                                   test_reset_memory_hook_teardown),

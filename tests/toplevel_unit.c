@@ -9269,6 +9269,84 @@ DEFINE_TEST(test_value_preserving_ops_fail_validly) {
                               check_stop_copy_on_write);
 }
 
+typedef roaring_bitmap_t *(*constructor_t)(void);
+
+// Fails each allocation `make()` makes, in turn: having no input bitmap to
+// take a setting from, it must return NULL and leak nothing.  When it
+// succeeds, the result must be what it is without failures, with the default
+// (aborting) setting.
+static void check_constructor_fails_cleanly(constructor_t make) {
+    test_track_memory();
+    roaring_bitmap_t *expected = make();
+    assert_non_null(expected);
+    for (size_t n = 1;; n++) {
+        test_fail_allocations(n, n);
+        roaring_bitmap_t *r = make();
+        size_t made = test_memory()->allocations;
+        test_fail_allocations(0, 0);
+        if (r != NULL) {
+            assert_true(roaring_bitmap_internal_validate(r, NULL));
+            assert_true(roaring_bitmap_equals(r, expected));
+            assert_false(roaring_bitmap_get_fallible(r));
+            roaring_bitmap_free(r);
+        }
+        if (made < n) {
+            assert_non_null(r);
+            break;
+        }
+    }
+    roaring_bitmap_free(expected);
+    assert_int_equal(test_memory()->blocks, 0);
+    test_reset_memory_hook();
+}
+
+static roaring_bitmap_t *make_from_range(void) {
+    return roaring_bitmap_from_range(7, (5u << 16) + 100, 3);
+}
+static roaring_bitmap_t *make_from_sparse_range(void) {
+    return roaring_bitmap_from_range(7, 40u << 16, 70000);  // one per key
+}
+static roaring_bitmap_t *make_of_ptr(void) {
+    return roaring_bitmap_of_ptr(sizeof(many_values) / sizeof(many_values[0]),
+                                 many_values);
+}
+static roaring_bitmap_t *make_of(void) {
+    return roaring_bitmap_of(4, 1, 70000, 5000000, 5000001);
+}
+// roaring_bitmap_serialize()'s array of uint32_t format, of the values above.
+static const char serialized_array[] = {
+    1,    4,    0,    0, 0,                     // format, count
+    1,    0,    0,    0, 0x70, 0x11, 1,    0,   // 1, 70000
+    0x40, 0x4B, 0x4C, 0, 0x41, 0x4B, 0x4C, 0};  // 5000000, 5000001
+static roaring_bitmap_t *make_deserialize_array(void) {
+    return roaring_bitmap_deserialize(serialized_array);
+}
+static roaring_bitmap_t *make_deserialize_array_safe(void) {
+    return roaring_bitmap_deserialize_safe(serialized_array,
+                                           sizeof(serialized_array));
+}
+static roaring_bitmap_t *make_or_many_of_none(void) {
+    return roaring_bitmap_or_many(0, NULL);
+}
+static roaring_bitmap_t *make_or_many_heap_of_none(void) {
+    return roaring_bitmap_or_many_heap(0, NULL);
+}
+static roaring_bitmap_t *make_xor_many_of_none(void) {
+    return roaring_bitmap_xor_many(0, NULL);
+}
+
+DEFINE_TEST(test_constructors_fail_cleanly) {
+    check_constructor_fails_cleanly(make_from_range);
+    check_constructor_fails_cleanly(make_from_sparse_range);
+    check_constructor_fails_cleanly(make_of_ptr);
+    check_constructor_fails_cleanly(make_of);
+    check_constructor_fails_cleanly(make_deserialize_array);
+    check_constructor_fails_cleanly(make_deserialize_array_safe);
+    check_constructor_fails_cleanly(make_or_many_of_none);
+    check_constructor_fails_cleanly(make_or_many_heap_of_none);
+    check_constructor_fails_cleanly(make_xor_many_of_none);
+}
+
 // Fails each allocation an overwrite makes, in turn, into a bitmap holding
 // fewer containers than the source, so that its array must grow: whatever the
 // destination's setting, a failure must leave it valid and empty, and the
@@ -9726,6 +9804,8 @@ int main() {
         cmocka_unit_test_teardown(test_new_bitmap_ops_fail_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test_teardown(test_value_preserving_ops_fail_validly,
+                                  test_reset_memory_hook_teardown),
+        cmocka_unit_test_teardown(test_constructors_fail_cleanly,
                                   test_reset_memory_hook_teardown),
         cmocka_unit_test(test_stats_per_container_type),
         cmocka_unit_test(test_run_container_too_many_runs_add),

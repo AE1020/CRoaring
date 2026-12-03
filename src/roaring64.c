@@ -592,6 +592,22 @@ void roaring64_bitmap_free(roaring64_bitmap_t *r) {
     roaring_free(r);
 }
 
+// Frees every container of `r` and its ART, leaving `r` empty but keeping its
+// slot arrays.  Goes by the slots, so a container that has a slot but no leaf
+// yet is freed too.
+static void clear_contents(roaring64_bitmap_t *r) {
+    free_containers(r);
+    // Slots at or above end are already NULL.
+    if (r->end > 0) {
+        memset(r->containers, 0, sizeof(r->containers[0]) * r->end);
+    }
+    art_free(&r->art);
+    art_init_cleared(&r->art);
+    r->first_free = 0;
+    r->end = 0;
+    holes_clear(r);
+}
+
 // Makes `dst`, whose ART holds no nodes and whose container slots are all
 // NULL, a copy of `src` by inserting every key into a new ART. The result is
 // compact.
@@ -690,14 +706,8 @@ void roaring64_bitmap_overwrite(roaring64_bitmap_t *dest,
         return;
     }
 
-    free_containers(dest);
-    art_free(&dest->art);
-
+    clear_contents(dest);
     dest->flags = 0;
-    // Slots at or above end are already NULL.
-    if (dest->end > 0) {
-        memset(dest->containers, 0, sizeof(dest->containers[0]) * dest->end);
-    }
     copy_into_empty(dest, src);
 }
 

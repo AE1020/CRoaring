@@ -1094,44 +1094,54 @@ typedef enum {
     ROARING_MERGE_LAZY_XOR,
 } roaring_merge_op_t;
 
-// Lazy in-place union of c2 into c1, which must not be full. Takes ownership
-// of c1 and returns the result, as roaring_bitmap_lazy_or_inplace does.
-static container_t *roaring_lazy_ior_pair(container_t *c1, uint8_t type1,
-                                          const container_t *c2, uint8_t type2,
-                                          bool bitsetconversion,
-                                          uint8_t *result_type) {
+// Lazy in-place union of c2 into *c1, which must not be full. Takes ownership
+// of *c1 and returns the result, as roaring_bitmap_lazy_or_inplace does.
+//
+// Returns none if an allocation fails, in which case *c1 and *type1 are what
+// to keep in its place: the same values, maybe as an unshared copy or as a
+// bitset.
+static Fallible(container_t *)
+    roaring_lazy_ior_pair(container_t **c1, uint8_t *type1,
+                          const container_t *c2, uint8_t type2,
+                          bool bitsetconversion, uint8_t *result_type) {
+    container_t *w;
     if ((bitsetconversion == false) ||
-        (get_container_type(c1, type1) == BITSET_CONTAINER_TYPE)) {
-        abort_if_none (
-            c1 = get_writable_copy_if_shared(c1, &type1)
+        (get_container_type(*c1, *type1) == BITSET_CONTAINER_TYPE)) {
+        return_if_none (
+            w = get_writable_copy_if_shared(*c1, type1)
         );
     } else {
         // convert to bitset
-        container_t *old_c1 = c1;
-        uint8_t old_type1 = type1;
-        c1 = container_mutable_unwrap_shared(c1, &type1);
-        abort_if_none (
-            c1 = container_to_bitset(c1, type1)
+        uint8_t unwrapped_type = *type1;
+        container_t *unwrapped =
+            container_mutable_unwrap_shared(*c1, &unwrapped_type);
+        return_if_none (
+            w = container_to_bitset(unwrapped, unwrapped_type)
         );
-        container_free(old_c1, old_type1);
-        type1 = BITSET_CONTAINER_TYPE;
+        container_free(*c1, *type1);
+        *type1 = BITSET_CONTAINER_TYPE;
     }
+    *c1 = w;
     container_t *c;
-    abort_if_none (
-        c = container_lazy_ior(c1, type1, c2, type2, result_type)
+    return_if_none (
+        c = container_lazy_ior(*c1, *type1, c2, type2, result_type)
     );
-    if (c != c1) {  // in this instance a new container was created,
-                    // and we need to free the old one
-        container_free(c1, type1);
+    if (c != *c1) {  // in this instance a new container was created,
+                     // and we need to free the old one
+        container_free(*c1, *type1);
     }
     return c;
 }
 
 // Lazy in-place symmetric difference of c1 and c2. Takes ownership of c1 and
 // returns the result, which may be empty.
-static container_t *roaring_lazy_ixor_pair(container_t *c1, uint8_t type1,
-                                           const container_t *c2, uint8_t type2,
-                                           uint8_t *result_type) {
+//
+// Returns none if an allocation fails, in which case c1 is still the
+// caller's, valid but its value unspecified.
+static Fallible(container_t *)
+    roaring_lazy_ixor_pair(container_t *c1, uint8_t type1,
+                           const container_t *c2, uint8_t type2,
+                           uint8_t *result_type) {
     // We do the computation "in place" only when c1 is not a shared
     // container. Rationale: using a shared container safely with in
     // place computation would require making a copy and then doing the
@@ -1139,12 +1149,12 @@ static container_t *roaring_lazy_ixor_pair(container_t *c1, uint8_t type1,
     // in place entirely and always generating a new container.
     container_t *c;
     if (type1 == SHARED_CONTAINER_TYPE) {
-        abort_if_none (
+        return_if_none (
             c = container_lazy_xor(c1, type1, c2, type2, result_type)
         );
         shared_container_free(downcast c1);  // release
     } else {
-        abort_if_none (
+        return_if_none (
             c = container_lazy_ixor(c1, type1, c2, type2, result_type)
         );
     }
@@ -1158,10 +1168,14 @@ static container_t *roaring_lazy_ixor_pair(container_t *c1, uint8_t type1,
 // rest is merged into a new array in one pass instead. [0, dst) of x1 is
 // final; left and right are the positions in x1 and x2 where the merge
 // resumes. Xor may pass dst < left to drop the emptied container at dst.
-static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
-                                       const roaring_bitmap_t *x2, int dst,
-                                       int left, int right,
-                                       roaring_merge_op_t op) {
+//
+// Returns none if an allocation fails, in which case x1 is valid but its
+// value is unspecified (the basic guarantee): the containers not yet merged
+// are kept as they were.
+static Fallible(bool)
+    roaring_inplace_merge_bulk(roaring_bitmap_t *x1, const roaring_bitmap_t *x2,
+                               int dst, int left, int right,
+                               roaring_merge_op_t op) {
     roaring_array_t *ra1 = &x1->high_low_container;
     const roaring_array_t *ra2 = &x2->high_low_container;
     const bool cow2 = is_cow(x2);
@@ -1188,22 +1202,32 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
     }
     const int total = dst + distinct;
 
+    // Every ra_append() into merged below stays within this capacity, so
+    // none of them can fail.
     roaring_array_t merged;
-    ra_init_with_capacity(&merged, total > 0 ? (uint32_t)total : 1);
+    if (!ra_init_with_capacity(&merged, total > 0 ? (uint32_t)total : 1)) {
+        if (left > dst) {  // drop the slots the caller emptied
+            ra_copy_range(ra1, (uint32_t)left, (uint32_t)length1,
+                          (uint32_t)dst);
+            ra_downsize(ra1, length1 - (left - dst));
+        }
+        return false;
+    }
 
     for (int i = 0; i < dst; i++) {
-        abort_if_none (
+        assert_not_none (
             ra_append(&merged, ra1->keys[i], ra1->containers[i],
                       ra1->typecodes[i])
         );
     }
 
+    bool ok = true;
     uint8_t result_type = 0;
     while (left < length1 && right < length2) {
         uint16_t k1 = ra1->keys[left];
         uint16_t k2 = ra2->keys[right];
         if (k1 < k2) {
-            abort_if_none (
+            assert_not_none (
                 ra_append(&merged, k1, ra1->containers[left],
                           ra1->typecodes[left])
             );
@@ -1211,14 +1235,15 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
         } else if (k1 > k2) {
             uint8_t type2 = ra2->typecodes[right];
             container_t *c2;
-            abort_if_none (
-                c2 = get_copy_of_container(ra2->containers[right], &type2,
-                                           cow2)
-            );
+            if (is_none(c2 = get_copy_of_container(ra2->containers[right],
+                                                   &type2, cow2))) {
+                ok = false;
+                break;
+            }
             if (cow2) {
                 ra_set_container_at_index(ra2, right, c2, type2);
             }
-            abort_if_none (
+            assert_not_none (
                 ra_append(&merged, k2, c2, type2)
             );
             right++;
@@ -1230,47 +1255,62 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
             if (op == ROARING_MERGE_XOR || op == ROARING_MERGE_LAZY_XOR) {
                 container_t *c;
                 if (op == ROARING_MERGE_LAZY_XOR) {
-                    c = roaring_lazy_ixor_pair(c1, type1, c2, type2,
-                                               &result_type);
+                    if (is_none(c = roaring_lazy_ixor_pair(c1, type1, c2, type2,
+                                                           &result_type))) {
+                        ok = false;
+                        break;
+                    }
                 } else if (type1 == SHARED_CONTAINER_TYPE) {
-                    abort_if_none (
-                        c = container_xor(c1, type1, c2, type2, &result_type)
-                    );
+                    if (is_none(c = container_xor(c1, type1, c2, type2,
+                                                  &result_type))) {
+                        ok = false;
+                        break;
+                    }
                     shared_container_free(downcast c1);
-                } else {
-                    abort_if_none (
-                        c = container_ixor(c1, type1, c2, type2, &result_type)
-                    );
+                } else if (is_none(c = container_ixor(c1, type1, c2, type2,
+                                                      &result_type))) {
+                    ok = false;
+                    break;
                 }
                 if (container_nonzero_cardinality(c, result_type)) {
-                    abort_if_none (
+                    assert_not_none (
                         ra_append(&merged, k1, c, result_type)
                     );
                 } else {
                     container_free(c, result_type);
                 }
             } else if (container_is_full(c1, type1)) {
-                abort_if_none (
+                assert_not_none (
                     ra_append(&merged, k1, c1, type1)
                 );
             } else if (op == ROARING_MERGE_OR) {
                 container_t *c;
-                abort_if_none (
-                    c = ((type1 == SHARED_CONTAINER_TYPE)
-                        ? container_or(c1, type1, c2, type2, &result_type)
-                        : container_ior(c1, type1, c2, type2, &result_type))
-                );
+                if (is_none(c = ((type1 == SHARED_CONTAINER_TYPE)
+                                     ? container_or(c1, type1, c2, type2,
+                                                    &result_type)
+                                     : container_ior(c1, type1, c2, type2,
+                                                     &result_type)))) {
+                    ok = false;
+                    break;
+                }
                 if (c != c1) {
                     container_free(c1, type1);
                 }
-                abort_if_none (
+                assert_not_none (
                     ra_append(&merged, k1, c, result_type)
                 );
             } else {
-                container_t *c = roaring_lazy_ior_pair(
-                    c1, type1, c2, type2, op == ROARING_MERGE_LAZY_OR_BITSET,
-                    &result_type);
-                abort_if_none (
+                container_t *c;
+                if (is_none(c = roaring_lazy_ior_pair(
+                                &c1, &type1, c2, type2,
+                                op == ROARING_MERGE_LAZY_OR_BITSET,
+                                &result_type))) {
+                    ra1->containers[left] = c1;  // moved over as it is now
+                    ra1->typecodes[left] = type1;
+                    ok = false;
+                    break;
+                }
+                assert_not_none (
                     ra_append(&merged, k1, c, result_type)
                 );
             }
@@ -1279,21 +1319,23 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
         }
     }
     for (; left < length1; left++) {
-        abort_if_none (
+        assert_not_none (
             ra_append(&merged, ra1->keys[left], ra1->containers[left],
                       ra1->typecodes[left])
         );
     }
-    for (; right < length2; right++) {
+    for (; ok && right < length2; right++) {
         uint8_t type2 = ra2->typecodes[right];
         container_t *c2;
-        abort_if_none (
-            c2 = get_copy_of_container(ra2->containers[right], &type2, cow2)
-        );
+        if (is_none(c2 = get_copy_of_container(ra2->containers[right], &type2,
+                                               cow2))) {
+            ok = false;
+            break;
+        }
         if (cow2) {
             ra_set_container_at_index(ra2, right, c2, type2);
         }
-        abort_if_none (
+        assert_not_none (
             ra_append(&merged, ra2->keys[right], c2, type2)
         );
     }
@@ -1301,6 +1343,7 @@ static void roaring_inplace_merge_bulk(roaring_bitmap_t *x1,
     merged.flags = ra1->flags;
     ra_clear_without_containers(ra1);
     *ra1 = merged;
+    return ok;
 }
 
 // Union of x2 into x1 when x2 has few containers compared to x1. We find each
@@ -1437,8 +1480,10 @@ void roaring_bitmap_or_inplace(roaring_bitmap_t *r1,
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
 
         } else {  // s1 > s2
-            roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
-                                       ROARING_MERGE_OR);
+            abort_if_none (
+                roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
+                                           ROARING_MERGE_OR)
+            );
             return;
         }
     }
@@ -1601,8 +1646,10 @@ void roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
                 ++pos1;
             } else {
                 container_free(c, result_type);
-                roaring_inplace_merge_bulk(r1, r2, pos1, pos1 + 1, pos2 + 1,
-                                           ROARING_MERGE_XOR);
+                abort_if_none (
+                    roaring_inplace_merge_bulk(r1, r2, pos1, pos1 + 1, pos2 + 1,
+                                               ROARING_MERGE_XOR)
+                );
                 return;
             }
 
@@ -1618,8 +1665,10 @@ void roaring_bitmap_xor_inplace(roaring_bitmap_t *r1,
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
 
         } else {  // s1 > s2
-            roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
-                                       ROARING_MERGE_XOR);
+            abort_if_none (
+                roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
+                                           ROARING_MERGE_XOR)
+            );
             return;
         }
     }
@@ -3044,8 +3093,11 @@ void roaring_bitmap_lazy_or_inplace(roaring_bitmap_t *r1,
             if (!container_is_full(c1, type1)) {
                 container_t *c2 =
                     ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
-                container_t *c = roaring_lazy_ior_pair(
-                    c1, type1, c2, type2, bitsetconversion, &result_type);
+                container_t *c;
+                abort_if_none (
+                    c = roaring_lazy_ior_pair(&c1, &type1, c2, type2,
+                                              bitsetconversion, &result_type)
+                );
                 ra_set_container_at_index(ra1, pos1, c, result_type);
             }
             ++pos1;
@@ -3061,10 +3113,12 @@ void roaring_bitmap_lazy_or_inplace(roaring_bitmap_t *r1,
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
 
         } else {  // s1 > s2
-            roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
-                                       bitsetconversion
-                                           ? ROARING_MERGE_LAZY_OR_BITSET
-                                           : ROARING_MERGE_LAZY_OR);
+            abort_if_none (
+                roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
+                                           bitsetconversion
+                                               ? ROARING_MERGE_LAZY_OR_BITSET
+                                               : ROARING_MERGE_LAZY_OR)
+            );
             return;
         }
     }
@@ -3199,15 +3253,19 @@ void roaring_bitmap_lazy_xor_inplace(roaring_bitmap_t *r1,
             container_t *c2 =
                 ra_get_container_at_index(ra2, (uint16_t)pos2, &type2);
 
-            container_t *c =
-                roaring_lazy_ixor_pair(c1, type1, c2, type2, &result_type);
+            container_t *c;
+            abort_if_none (
+                c = roaring_lazy_ixor_pair(c1, type1, c2, type2, &result_type)
+            );
             if (container_nonzero_cardinality(c, result_type)) {
                 ra_set_container_at_index(ra1, pos1, c, result_type);
                 ++pos1;
             } else {
                 container_free(c, result_type);
-                roaring_inplace_merge_bulk(r1, r2, pos1, pos1 + 1, pos2 + 1,
-                                           ROARING_MERGE_LAZY_XOR);
+                abort_if_none (
+                    roaring_inplace_merge_bulk(r1, r2, pos1, pos1 + 1, pos2 + 1,
+                                               ROARING_MERGE_LAZY_XOR)
+                );
                 return;
             }
             ++pos2;
@@ -3222,8 +3280,10 @@ void roaring_bitmap_lazy_xor_inplace(roaring_bitmap_t *r1,
             s1 = ra_get_key_at_index(ra1, (uint16_t)pos1);
 
         } else {  // s1 > s2
-            roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
-                                       ROARING_MERGE_LAZY_XOR);
+            abort_if_none (
+                roaring_inplace_merge_bulk(r1, r2, pos1, pos1, pos2,
+                                           ROARING_MERGE_LAZY_XOR)
+            );
             return;
         }
     }
